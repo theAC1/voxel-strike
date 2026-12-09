@@ -7,7 +7,7 @@ Koop-Voxel-Shooter im Browser mit vier Spielmodi: Wellen überleben, einen Reakt
 | Modus | So geht es |
 |---|---|
 | **Einzelspieler** | `index.html` doppelklicken (Chrome, Edge oder Firefox). |
-| **Android-Smartphone (APK)** | Die fertige `voxel-strike.apk` aufs Handy kopieren und installieren (läuft komplett offline im Vollbild; Koop im lokalen WLAN funktioniert ebenfalls). Selber bauen: `android/build-apk.sh` (oder über GitHub Actions → *Android APK*). |
+| **Android-Smartphone (APK)** | Die fertige `voxel-strike.apk` aufs Handy kopieren und installieren (läuft komplett offline im Vollbild). **Ohne PC/Server:** Im eigenen WLAN-Hotspot einfach ein Koop- oder *Klassisch VS*-Spiel hosten – andere Handys (Android-APK, iPhone, Browser, Laptops) treten per 1-Tipp-Suche oder QR-Code bei. |
 | **Android im Browser (WLAN)** | Alternativ ohne APK: auf dem PC `start-multiplayer.bat` starten und `http://192.168.x.x:8080` im Android-Browser öffnen (*«Zum Startbildschirm hinzufügen»* für Vollbild). |
 | **Mehrspieler im gleichen Netz** | Auf dem Host-PC `start-multiplayer.bat` doppelklicken. Braucht [Node.js](https://nodejs.org) (ab Version 18), sonst nichts. |
 
@@ -34,6 +34,7 @@ Nach «Neues Spiel» wählst du zuerst den Modus, dann die Klasse. Jeder Modus h
 | **Kernverteidigung** | Im Lager steht ein Reaktor. In der Bauphase setzt du Mauern, Fallen und Türme, in der Angriffsphase hältst du die Gegner fern. | Niederlage, wenn der Reaktor fällt. Sieg nach Welle 20, danach «Endlos weiterspielen». |
 | **Expedition** | Keine Wellen. Aufträge an der Tafel im Lager annehmen, in die Biome ziehen, Rohstoffe sammeln, an der Werkbank herstellen. | Kein Game Over. Mit Rang 5 kommt der Abschlussauftrag gegen einen Boss. |
 | **Hardcore** | Ein Leben, härtere Wellen, teurere Preise. Dafür wählst du nach jeder Welle ein Relikt. | Mit dem Tod. Punkte zählen anderthalbfach. |
+| **Klassisch VS (PvP)** | Spieler gegen Spieler im WLAN / Android-Hotspot ohne Monster, mit Arena-Pickups und schnellem Wiedereinstieg. | Wer zuerst 15 Kills holt, gewinnt (sofortige Revanche möglich). |
 
 **Kernverteidigung im Detail**
 - Bauphase 75 s vor der ersten Welle, danach 45 s, vor Boss-Wellen 60 s. Rote Lichtsäulen und Pfeile auf der Minikarte zeigen,
@@ -103,7 +104,7 @@ Raketen unter die eigenen Füsse geben einen Raketensprung (kostet Leben).
 
 **Laptop / Touchpad:** In den Einstellungen lässt sich «Zielen umschalten» aktivieren; kurze Touchpad-Tipper und Zwei-Finger-Scrollen sind abgefedert. Falls das Betriebssystem das Touchpad beim Halten von WASD blockiert (Handballenerkennung), hilft unter Windows *Einstellungen → Bluetooth und Geräte → Touchpad → Empfindlichkeit → Höchste Empfindlichkeit* (Linux: *Touchpad beim Tippen deaktivieren* ausschalten) – oder direktes Spielen mit `WASD`, Pfeiltasten, `K` und `L`.
 
-**Android / Smartphone:** Auf Touch-Geräten erscheint automatisch eine Multi-Touch-Steuerung (in den Einstellungen jederzeit über *Touch-Steuerung* umschaltbar) mit virtuellem Analog-Stick links (ganz nach vorn = automatischer Sprint), Kamera-Wischfläche rechts (auch beim Gedrückthalten von *Feuer*), direkt antippbarer Waffen-/Bauleiste sowie Vollbild-Modus. Beim ersten Start auf Smartphones werden schonende Grafikvorgaben gewählt (75 % Auflösung, 110 m Sichtweite, Bloom aus).
+**Android / Smartphone:** Das Standard-Touch-Layout orientiert sich an *Call of Duty: Mobile* (eingerückter Daumenbogen rechts, freies Sichtfeld, optionaler linker Feuer-Button, 1-Tipp *Zielen + Feuern*, sanfte Zielhilfe, Gyroskop-Feinzielen, Haptik und FPS-Begrenzung). Unter **Einstellungen → Steuerung → Touch-Layout anpassen** lässt sich jede Schaltfläche frei verschieben sowie in Grösse und Deckkraft anpassen – jederzeit mit *Standard wiederherstellen*.
 
 ## Was drin ist
 

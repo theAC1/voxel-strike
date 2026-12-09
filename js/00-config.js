@@ -254,7 +254,9 @@ const MODES={
   expedition:{name:'Expedition',desc:'Aufträge in den Biomen, Rohstoffe sammeln, an der Werkbank herstellen.',
     waves:false,missions:true,supply:false,respawn:'always',variantFrom:99},
   hardcore:{name:'Hardcore',desc:'Ein Leben, härtere Wellen – dafür nach jeder Welle ein Relikt.',
-    relics:true,respawn:'never',saves:'suspend',budgetMul:1.25,eliteFrom:2,variantFrom:2,regenBase:30,priceMul:1.5,scoreMul:1.5}
+    relics:true,respawn:'never',saves:'suspend',budgetMul:1.25,eliteFrom:2,variantFrom:2,regenBase:30,priceMul:1.5,scoreMul:1.5},
+  vs:{name:'Klassisch VS',desc:'Spieler gegen Spieler im WLAN/Hotspot · keine Monster · zuerst 15 Kills gewinnt.',
+    waves:false,core:false,missions:false,relics:false,supply:false,pvp:true,respawn:'always',saves:'none',regenBase:100,priceMul:1,scoreMul:1}
 };
 const MODE_ORDER=['waves','core','expedition','hardcore'];
 const rule=k=>{const m=MODES[G.mode]||MODES.waves;return mod('rule',Object.prototype.hasOwnProperty.call(m,k)?m[k]:MODES.waves[k],k);};

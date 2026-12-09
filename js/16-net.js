@@ -225,13 +225,16 @@ function updateRemotePlayers(dt){
   }
 }
 function netTick(dt){
+  const mob=typeof isTouchActive==='function'&&isTouchActive();
   if(NET.mode==='host'){
     NET.snapT-=dt;
-    if(NET.snapT<=0){NET.snapT=1/12;if(NET.players.size)sendSnapshot();}
+    const hz=mob?(NET.players.size>=4?9:10):12;
+    if(NET.snapT<=0){NET.snapT=1/hz;if(NET.players.size)sendSnapshot();}
   }else if(NET.mode==='client'){
     NET.sendT-=dt;
+    const hz=mob?12:15;
     if(NET.sendT<=0){
-      NET.sendT=1/15;
+      NET.sendT=1/hz;
       netSend({t:'p',d:[r2(P.x),r2(P.y),r2(P.z),r2(yaw),r2(pitch),inv.cur,playerFlags(),hpPct(),G.score,G.kills,PR.lvl,relicCount()]});
     }
   }

@@ -50,11 +50,11 @@ echo "==> classes.dex verpacken und ausrichten …"
 "$BT/zipalign" -f -p 4 "$OUT/unaligned.apk" "$OUT/aligned.apk"
 
 KS="${KEYSTORE:-$OUT/voxelstrike-debug.keystore}"
-KS_PASS="${KEYSTORE_PASS:-voxelstrike}"
+KS_PASS="${KEYSTORE_PASS:-$(date +%s)$$-vs}"
 KS_ALIAS="${KEY_ALIAS:-voxelstrike}"
 if [ ! -f "$KS" ]; then
-  echo "==> Signaturschlüssel erzeugen …"
-  keytool -genkeypair -v -keystore "$KS" -storetype PKCS12 \
+  echo "==> Temporären Signaturschlüssel erzeugen …"
+  keytool -genkeypair -keystore "$KS" -storetype PKCS12 \
     -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
     -storepass "$KS_PASS" -keypass "$KS_PASS" \
     -dname "CN=Voxel Strike, OU=Mobile, O=Voxel Strike, C=CH" >/dev/null 2>&1

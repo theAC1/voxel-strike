@@ -10,6 +10,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -20,8 +21,28 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private static final int FILE_REQ = 1001;
     private WebView webView;
+    private LanServer lanServer;
     private ValueCallback<Uri[]> fileCallback;
     private long lastBackMs = 0L;
+
+    public class LanBridge {
+        @JavascriptInterface
+        public boolean available() { return true; }
+        @JavascriptInterface
+        public String startServer(int port) { return lanServer.start(port); }
+        @JavascriptInterface
+        public void stopServer() { lanServer.stop(); }
+        @JavascriptInterface
+        public void setRoomInfo(String name, String mode) { lanServer.setRoomInfo(name, mode); }
+        @JavascriptInterface
+        public String getUrls() { return lanServer.getUrlsJson(); }
+        @JavascriptInterface
+        public void startScan() { lanServer.startScan(); }
+        @JavascriptInterface
+        public void stopScan() { lanServer.stopScan(); }
+        @JavascriptInterface
+        public String getDiscovered() { return lanServer.getDiscoveredJson(); }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @SuppressWarnings("deprecation")
@@ -35,7 +56,9 @@ public class MainActivity extends Activity {
             getWindow().setAttributes(lp);
         }
 
+        lanServer = new LanServer(this);
         webView = new WebView(this);
+        webView.addJavascriptInterface(new LanBridge(), "AndroidLan");
         webView.setBackgroundColor(0xFF05070B);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setVerticalScrollBarEnabled(false);
@@ -129,6 +152,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (lanServer != null) {
+            lanServer.stopScan();
+            lanServer.stop();
+        }
         if (webView != null) {
             webView.destroy();
             webView = null;
@@ -144,7 +171,8 @@ public class MainActivity extends Activity {
             return;
         }
         webView.evaluateJavascript(
-            "(function(){if(typeof invOpen!=='undefined'&&invOpen){closeInventory();return 'ok';}" +
+            "(function(){if(typeof MOB!=='undefined'&&MOB.editing){closeTouchEditor(false);return 'ok';}" +
+            "if(typeof invOpen!=='undefined'&&invOpen){closeInventory();return 'ok';}" +
             "if(typeof state!=='undefined'&&state==='playing'){pauseGame();return 'ok';}" +
             "if(typeof state!=='undefined'&&state==='paused'){resumeGame();return 'ok';}" +
             "return 'exit';})()",

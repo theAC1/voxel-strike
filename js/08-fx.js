@@ -4,7 +4,8 @@ const MAX_PARTICLES=900;
 const camDist=(x,y,z)=>Math.hypot(x-eyeX,y-eyeY,z-eyeZ);
 
 function addParticle(x,y,z,vx,vy,vz,life,size,col,o){
-  if(particles.length>=MAX_PARTICLES)return;
+  const cap=(typeof isTouchActive==='function'&&isTouchActive())?380:MAX_PARTICLES;
+  if(particles.length>=cap)return;
   particles.push({x,y,z,vx,vy,vz,life,max:life,size,r:col[0],g:col[1],b:col[2],
     grav:o&&o.grav!==undefined?o.grav:16,em:(o&&o.em)||0,hit:!!(o&&o.hit),grow:(o&&o.grow)||0});
 }

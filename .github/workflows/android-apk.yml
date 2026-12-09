@@ -28,7 +28,17 @@ jobs:
           java-version: '17'
 
       - name: Android APK bauen
-        run: bash android/build-apk.sh dist/voxel-strike.apk
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > /tmp/vs-release.p12
+            export KEYSTORE=/tmp/vs-release.p12
+          fi
+          bash android/build-apk.sh dist/voxel-strike.apk
+          rm -f /tmp/vs-release.p12
 
       - name: APK als Artefakt hochladen
         uses: actions/upload-artifact@v4

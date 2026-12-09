@@ -82,16 +82,20 @@ function bindSettings(){
     inp.addEventListener('input',()=>{SET[key]=+inp.value;UI[label].textContent=show(SET[key]);applySettings();});
   };
   range('setSens','sens','vSens',v=>v.toFixed(2));
+  if(UI.setTouchSens)range('setTouchSens','touchSens','vTouchSens',v=>v.toFixed(2));
   range('setFov','fov','vFov',v=>v+'°');
   range('setVol','vol','vVol',v=>Math.round(v*100)+' %');
   range('setMus','mus','vMus',v=>Math.round(v*100)+' %');
   range('setDist','dist','vDist',v=>v+' m');
   UI.setScale.value=String(SET.scale);
   UI.setScale.addEventListener('change',()=>{SET.scale=clamp(+UI.setScale.value||1,.5,1);applySettings();onResize();});
-  for(const [id,key] of [['setBloom','bloom'],['setBob','bob'],['setAutosave','autosave'],['setAdsToggle','adsToggle']]){
+  for(const [id,key] of [['setBloom','bloom'],['setBob','bob'],['setAutosave','autosave'],['setAdsToggle','adsToggle'],['setLeftFire','leftFire'],['setVibrate','vibrate'],['setAdsFire','adsFire'],['setAimAssist','aimAssist']]){
     if(!UI[id])continue;
     UI[id].checked=SET[key];
-    UI[id].addEventListener('change',()=>{SET[key]=UI[id].checked;applySettings();});
+    UI[id].addEventListener('change',()=>{
+      SET[key]=UI[id].checked;applySettings();
+      if(key==='leftFire'&&typeof syncTouchUI==='function')syncTouchUI();
+    });
   }
   if(UI.setTouchMode){
     UI.setTouchMode.value=SET.touchMode;
@@ -100,6 +104,24 @@ function bindSettings(){
       applySettings();
       if(typeof syncTouchUI==='function')syncTouchUI();
     });
+  }
+  if(UI.setGyro){
+    UI.setGyro.value=SET.gyro;
+    UI.setGyro.addEventListener('change',()=>{SET.gyro=UI.setGyro.value;applySettings();if(typeof mobSyncGyro==='function')mobSyncGyro();});
+  }
+  if(UI.setFpsCap){
+    UI.setFpsCap.value=String(SET.fpsCap);
+    UI.setFpsCap.addEventListener('change',()=>{SET.fpsCap=+UI.setFpsCap.value||0;applySettings();});
+  }
+  /* Reiter in den Einstellungen (Allgemein / Steuerung) */
+  if(UI.setTabs){
+    const switchSetTab=tab=>{
+      UI.setTabs.querySelectorAll('[data-settab]').forEach(b=>b.classList.toggle('btn-primary',b.dataset.settab===tab));
+      if(UI.setTabGeneral)UI.setTabGeneral.classList.toggle('hidden',tab!=='general');
+      if(UI.setTabControls)UI.setTabControls.classList.toggle('hidden',tab!=='controls');
+    };
+    UI.setTabs.querySelectorAll('[data-settab]').forEach(b=>b.addEventListener('click',()=>{sfx('ui');switchSetTab(b.dataset.settab);}));
+    switchSetTab('general');
   }
   UI.mpName.value=SET.name;
   UI.mpName.addEventListener('change',()=>{SET.name=cleanName(UI.mpName.value);UI.mpName.value=SET.name;saveSettings();});
@@ -239,7 +261,7 @@ function updateHUD(dt){
   slowT-=dt;
   if(slowT<=0){slowT=.2;hudSlow();}
   mapT-=dt;
-  if(mapT<=0){mapT=.1;drawMinimap();}
+  if(mapT<=0){mapT=isTouchActive()?.18:.1;drawMinimap();}
   hudNameTags();
   fire('hud',dt);
 }

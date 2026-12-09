@@ -200,5 +200,48 @@ window.addEventListener('load',()=>setTimeout(()=>{
     return 'alle Touch-Aktionen ok';
   });
 
+  T('einstellungen reiter steuerung + linker feuer-button + layout-editor',()=>{
+    /* Reiter Steuerung in Einstellungen pruefen */
+    const tabCtrl=UI.setTabs.querySelector('[data-settab="controls"]');
+    assert(!!tabCtrl,'Reiter Steuerung fehlt');
+    tabCtrl.click();
+    assert(!UI.setTabControls.classList.contains('hidden'),'Steuerung-Tab nicht sichtbar');
+    assert(UI.setTabGeneral.classList.contains('hidden'),'Allgemein-Tab nicht ausgeblendet');
+
+    /* Linker Feuer-Button (COD-Mobile-Stil) schiesst */
+    SET.touchMode='on';SET.leftFire=true;syncTouchUI();
+    switchWeapon('rifle');step(15);
+    const mag0=inv.weapons.rifle.mag;
+    fireTouch(MOB.fireL,'touchstart',40,70,170);
+    step(8);
+    fireTouch(MOB.fireL,'touchend',40,70,170);
+    assert(inv.weapons.rifle.mag<mag0,'Linker Feuer-Button hat nicht geschossen');
+
+    /* Layout-Editor oeffnen, Button verschieben, Groesse + Deckkraft aendern, speichern */
+    openTouchEditor();
+    assert(MOB.editing&&document.body.classList.contains('touch-edit'),'Editor nicht aktiv');
+    mobEditSelect('fire');
+    const fx0=MOB.layout.fire.x,fy0=MOB.layout.fire.y;
+    MOB.fire.dispatchEvent(new PointerEvent('pointerdown',{pointerId:9,clientX:fx0*innerWidth,clientY:fy0*innerHeight,bubbles:true,cancelable:true}));
+    dispatchEvent(new PointerEvent('pointermove',{pointerId:9,clientX:fx0*innerWidth-80,clientY:fy0*innerHeight-40,bubbles:true,cancelable:true}));
+    dispatchEvent(new PointerEvent('pointerup',{pointerId:9,clientX:fx0*innerWidth-80,clientY:fy0*innerHeight-40,bubbles:true,cancelable:true}));
+    assert(MOB.layout.fire.x<fx0-.02&&MOB.layout.fire.y<fy0-.02,'Drag hat Position nicht geaendert');
+    MOB.editSize.value='1.45';MOB.editSize.dispatchEvent(new Event('input'));
+    MOB.editAlpha.value='0.65';MOB.editAlpha.dispatchEvent(new Event('input'));
+    assert(Math.abs(MOB.layout.fire.s-1.45)<.01,'Groesse nicht uebernommen: '+MOB.layout.fire.s);
+    assert(Math.abs(MOB.layout.fire.a-.65)<.01,'Deckkraft nicht uebernommen: '+MOB.layout.fire.a);
+    closeTouchEditor(true);
+    assert(!MOB.editing,'Editor nach Speichern noch offen');
+
+    /* Aus localStorage neu laden und Standard wiederherstellen pruefen */
+    MOB.layout={};loadTouchLayout();
+    assert(Math.abs(MOB.layout.fire.s-1.45)<.01&&MOB.layout.fire.x<fx0-.02,'Gespeichertes Layout ging verloren');
+    resetTouchLayout(true);
+    assert(Math.abs(MOB.layout.fire.x-MOB_DEF.fire.x)<.001&&Math.abs(MOB.layout.fire.s-MOB_DEF.fire.s)<.001,'Standard wiederherstellen fehlgeschlagen');
+
+    SET.touchMode='off';syncTouchUI();
+    return 'editor + save + reset ok';
+  });
+
   o.textContent=L.join('\n')+'\nJS-FEHLER:\n'+__err.join('\n');
 },800));

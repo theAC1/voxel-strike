@@ -99,7 +99,8 @@ function bestScore(mode){
 function renderModes(){
   UI.modeTitle.textContent=modeKind==='host'?'Spielmodus für das gehostete Spiel':'Spielmodus wählen';
   UI.modeList.replaceChildren();
-  for(const id of MODE_ORDER){
+  const list=modeKind==='host'?MODE_ORDER.concat(['vs']):MODE_ORDER;
+  for(const id of list){
     const m=MODES[id],b=el('button','modeCard'+(m.soon?' soon':''));
     b.type='button';b.disabled=!!m.soon;
     const best=bestScore(id);

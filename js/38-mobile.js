@@ -1,46 +1,185 @@
 'use strict';
-/* ---------------- Android / Smartphone: Multi-Touch-Steuerung und mobiles HUD ---------------- */
+/* ---------------- Android / Smartphone: COD-Mobile-Layout, Multi-Touch & Layout-Editor ---------------- */
+const LS_TOUCH='voxelstrike.touchlayout';
+
+/* Standard-Belegung orientiert an Call of Duty: Mobile (2-Daumen-Bogen, FoV-Mitte frei).
+   x, y = Bildschirm-Anteil (0..1) · s = Grösse (0.6..1.8) · a = Deckkraft (0.3..1.0) */
+const MOB_DEF={
+  joy:    {label:'Bewegungs-Stick',   x:.135,y:.74, s:1.0, a:.90},
+  fire:   {label:'Feuer (Rechts)',    x:.815,y:.66, s:1.05,a:.92},
+  fireL:  {label:'Feuer (Links)',     x:.085,y:.46, s:1.0, a:.86},
+  aim:    {label:'Zielen / Visier',   x:.715,y:.56, s:1.0, a:.90},
+  zoom:   {label:'Zoomstufe (4×/8×)', x:.635,y:.56, s:1.0, a:.92},
+  jump:   {label:'Springen / Gleiter',x:.91, y:.54, s:1.0, a:.90},
+  crouch: {label:'Ducken / Slide',    x:.72, y:.79, s:1.0, a:.90},
+  reload: {label:'Nachladen / Form',  x:.82, y:.88, s:1.0, a:.90},
+  dash:   {label:'Dash',              x:.91, y:.74, s:1.0, a:.88},
+  thr:    {label:'Werfen (Granate)',  x:.80, y:.42, s:1.0, a:.88},
+  thrType:{label:'Wurf-Typ',          x:.725,y:.40, s:1.0, a:.86},
+  grap:   {label:'Greifhaken',        x:.90, y:.37, s:1.0, a:.88},
+  use:    {label:'Benutzen (E)',      x:.63, y:.35, s:1.0, a:.95},
+  cls:    {label:'Klassenfähigkeit',  x:.265,y:.60, s:1.0, a:.90},
+  cell:   {label:'Schildzelle',       x:.265,y:.73, s:1.0, a:.88},
+  med:    {label:'Medikit',           x:.265,y:.85, s:1.0, a:.88},
+  bld:    {label:'Baumodus',          x:.185,y:.46, s:1.0, a:.88},
+  top:    {label:'Obere Leiste',      x:.49, y:.065,s:1.0, a:.90},
+  slots:  {label:'Waffen- / Bauleiste',x:.50,y:.92, s:1.0, a:.92}
+};
+const MOB_IDS=Object.keys(MOB_DEF);
+
 const MOB={
   el:null,joyZone:null,joyBase:null,joyKnob:null,look:null,
-  fire:null,aim:null,zoom:null,jump:null,crouch:null,reload:null,
+  fire:null,fireL:null,aim:null,zoom:null,jump:null,crouch:null,reload:null,
   dash:null,grap:null,thr:null,thrType:null,use:null,bld:null,cls:null,
   med:null,cell:null,top:null,pause:null,inv:null,invBadge:null,lamp:null,
   wave:null,coreN:null,ping:null,fs:null,rotate:null,
+  items:{},layout:{},
   joyId:null,joyOx:0,joyOy:0,
   lookId:null,lookX:0,lookY:0,
-  fireId:null,fireX:0,fireY:0,
+  fireId:null,fireX:0,fireY:0,fireLId:null,
   thrId:null,thrX:0,thrY:0,
-  jumpId:null,grapId:null,useId:null,mineId:null,
-  rotDismiss:false,ready:false
+  jumpId:null,grapId:null,useId:null,mineId:null,adsFireOn:false,useLatch:false,
+  gyroOn:false,gyroA:null,gyroB:null,gyroG:null,
+  editing:false,editSel:'fire',editSnap:null,editBar:null,editBarBot:false,
+  editName:null,editSize:null,editSizeV:null,editAlpha:null,editAlphaV:null,
+  prevHudVis:false,rotDismiss:false,ready:false,lastVibe:0
 };
 
+function mobVibe(ms){
+  if(!SET.vibrate||!navigator.vibrate)return;
+  const now=performance.now();
+  if(now-MOB.lastVibe<40)return;
+  MOB.lastVibe=now;
+  try{navigator.vibrate(ms||12);}catch(e){}
+}
 function mobTouchById(list,id){
   for(let i=0;i<list.length;i++)if(list[i].identifier===id)return list[i];
   return null;
 }
+function mobCloneLayout(src){
+  const out={};
+  for(const k of MOB_IDS){
+    const d=MOB_DEF[k],v=src&&src[k];
+    out[k]={
+      x:clamp(v&&Number.isFinite(v.x)?v.x:d.x,.04,.96),
+      y:clamp(v&&Number.isFinite(v.y)?v.y:d.y,.05,.95),
+      s:clamp(v&&Number.isFinite(v.s)?v.s:d.s,.6,1.8),
+      a:clamp(v&&Number.isFinite(v.a)?v.a:d.a,.3,1)
+    };
+  }
+  return out;
+}
+function loadTouchLayout(){
+  MOB.layout=mobCloneLayout(lsGet(LS_TOUCH));
+}
+function saveTouchLayout(){
+  lsSet(LS_TOUCH,MOB.layout);
+}
+function resetTouchLayout(quiet){
+  MOB.layout=mobCloneLayout(null);
+  try{localStorage.removeItem(LS_TOUCH);}catch(e){}
+  applyTouchLayout();
+  if(MOB.editing)mobEditSyncBar();
+  if(!quiet)toast('Standard-Layout (COD Mobile) wiederhergestellt');
+}
+function resetTouchItem(id){
+  if(!has(MOB_DEF,id))return;
+  const d=MOB_DEF[id];
+  MOB.layout[id]={x:d.x,y:d.y,s:d.s,a:d.a};
+  applyTouchLayout();
+  if(MOB.editing)mobEditSyncBar();
+}
+function mobJoyRadius(){
+  const c=MOB.layout.joy||MOB_DEF.joy;
+  return 52*c.s;
+}
+function applyTouchLayout(){
+  if(!MOB.ready)return;
+  const portrait=innerHeight>innerWidth*1.05;
+  for(const id of MOB_IDS){
+    const node=MOB.items[id],c=MOB.layout[id]||MOB_DEF[id];
+    if(!node)continue;
+    let x=c.x,y=c.y,s=c.s;
+    /* Im Hochformat nur unverschobene Standard-Positionen behutsam anpassen, damit nichts kollidiert */
+    if(portrait&&!MOB.editing){
+      if(id==='slots'){y=Math.min(y,.73);}
+      else if(id==='top'){x=Math.min(x,.42);}
+      else if(id==='joy'){x=Math.max(x,.20);y=Math.max(y,.85);}
+      else if(id==='fire'){x=Math.max(x,.82);y=Math.max(y,.84);}
+      else if(id==='aim'){x=Math.min(x,.63);y=Math.max(y,.86);}
+      else if(id==='jump'){x=Math.max(x,.86);y=Math.max(y,.72);}
+      else if(id==='crouch'){x=Math.min(x,.65);y=Math.max(y,.76);}
+      else if(id==='reload'){x=Math.max(x,.85);y=Math.max(y,.62);}
+    }
+    if(id==='slots'){
+      /* Waffen- und Bauleiste teilen sich denselben Anker */
+      for(const bar of [UI.slots,UI.buildBar]){
+        if(!bar)continue;
+        bar.style.left=(x*100).toFixed(2)+'%';
+        bar.style.top=(y*100).toFixed(2)+'%';
+        bar.style.bottom='auto';bar.style.right='auto';
+        bar.style.transform='translate(-50%,-50%) scale('+s.toFixed(2)+')';
+        bar.style.opacity=c.a.toFixed(2);
+      }
+      continue;
+    }
+    node.style.left=(x*100).toFixed(2)+'%';
+    node.style.top=(y*100).toFixed(2)+'%';
+    node.style.transform='translate(-50%,-50%) scale('+s.toFixed(2)+')';
+    node.style.opacity=c.a.toFixed(2);
+    if(id==='joy'&&MOB.joyZone){
+      const zw=clamp(Math.round(210*s),150,300),zh=clamp(Math.round(180*s),140,260);
+      MOB.joyZone.style.left=(x*100).toFixed(2)+'%';
+      MOB.joyZone.style.top=(y*100).toFixed(2)+'%';
+      MOB.joyZone.style.width=zw+'px';MOB.joyZone.style.height=zh+'px';
+      MOB.joyZone.style.transform='translate(-50%,-50%)';
+    }
+  }
+  /* Linker Feuer-Button gemäss Einstellung ein-/ausblenden */
+  if(MOB.fireL)MOB.fireL.classList.toggle('hidden',!SET.leftFire&&!MOB.editing);
+  /* Munitionsanzeige sauber direkt über der Waffenleiste ausrichten */
+  if(UI.weaponBox&&isTouchActive()){
+    const sc=MOB.layout.slots||MOB_DEF.slots;
+    const sy=portrait&&!MOB.editing?Math.min(sc.y,.73):sc.y;
+    UI.weaponBox.style.left=(sc.x*100).toFixed(2)+'%';
+    UI.weaponBox.style.top='calc('+(sy*100).toFixed(2)+'% - '+Math.round(42*sc.s)+'px)';
+    UI.weaponBox.style.bottom='auto';UI.weaponBox.style.right='auto';
+  }
+}
+function mobClearInlineHUD(){
+  for(const n of [UI.slots,UI.buildBar,UI.weaponBox]){
+    if(!n)continue;
+    n.style.left='';n.style.top='';n.style.bottom='';n.style.right='';n.style.transform='';n.style.opacity='';
+  }
+}
+
 function mobResetAll(){
-  MOB.joyId=MOB.lookId=MOB.fireId=MOB.thrId=MOB.jumpId=MOB.grapId=MOB.useId=MOB.mineId=null;
+  MOB.joyId=MOB.lookId=MOB.fireId=MOB.fireLId=MOB.thrId=MOB.jumpId=MOB.grapId=MOB.useId=MOB.mineId=null;
+  if(MOB.adsFireOn){MOB.adsFireOn=false;aiming=false;}
+  MOB.useLatch=false;
   touchIn.f=0;touchIn.r=0;touchIn.sprint=false;
   setFireSource(4,false);
+  setFireSource(8,false);
   if(aimMask&4)setAimSource(4,false);
   keys.Space=false;keys.KeyE=false;
   if(MOB.joyKnob)MOB.joyKnob.style.transform='translate(0px,0px)';
-  if(MOB.joyBase)MOB.joyBase.classList.remove('active','sprint');
+  if(MOB.joyBase){MOB.joyBase.classList.remove('active','sprint');applyTouchLayout();}
   if(MOB.el)MOB.el.querySelectorAll('.tb.down').forEach(b=>b.classList.remove('down'));
 }
 function syncTouchUI(){
-  const on=isTouchActive();
+  const on=isTouchActive()||MOB.editing;
   document.body.classList.toggle('touch-ui',on);
-  if(!on)mobResetAll();
+  if(!on){mobResetAll();mobClearInlineHUD();}
   if(MOB.el)MOB.el.classList.toggle('hidden',!on);
+  if(on)applyTouchLayout();
   mobUpdateRotate();
 }
 function mobTryFullscreen(){
   if(!isTouchActive())return;
   try{
-    const el=document.documentElement;
-    if(!document.fullscreenElement&&el.requestFullscreen){
-      const p=el.requestFullscreen({navigationUI:'hide'});
+    const d=document.documentElement;
+    if(!document.fullscreenElement&&d.requestFullscreen){
+      const p=d.requestFullscreen({navigationUI:'hide'});
       if(p&&p.catch)p.catch(()=>{});
     }
     if(screen.orientation&&screen.orientation.lock){
@@ -59,7 +198,7 @@ function mobToggleFullscreen(){
 }
 function mobUpdateRotate(){
   if(!MOB.rotate)return;
-  const show=isTouchActive()&&state==='playing'&&!MOB.rotDismiss&&innerHeight>innerWidth*1.05;
+  const show=isTouchActive()&&!MOB.editing&&state==='playing'&&!MOB.rotDismiss&&innerHeight>innerWidth*1.05;
   MOB.rotate.classList.toggle('hidden',!show);
 }
 
@@ -73,16 +212,17 @@ function mobBtn(cls,label,sub){
 }
 function mobTap(btn,fn){
   btn.addEventListener('touchstart',e=>{
+    if(MOB.editing)return;
     e.preventDefault();e.stopPropagation();
     lastTouchT=performance.now();initAudio();
-    btn.classList.add('down');
+    btn.classList.add('down');mobVibe(10);
     fn();
   },{passive:false});
   const up=()=>{btn.classList.remove('down');};
   btn.addEventListener('touchend',up,{passive:true});
   btn.addEventListener('touchcancel',up,{passive:true});
   btn.addEventListener('click',e=>{
-    if(performance.now()-lastTouchT<500)return;
+    if(MOB.editing||performance.now()-lastTouchT<500)return;
     e.stopPropagation();initAudio();fn();
   });
 }
@@ -90,20 +230,22 @@ function mobTap(btn,fn){
 function buildMobileHUD(){
   if(MOB.ready||!UI.hud)return;
   MOB.ready=true;
+  loadTouchLayout();
+
   const root=el('div','touch-hud hidden');
   root.id='touchHud';
 
-  /* Blickfeld-Fläche rechts/Mitte hinter den Tasten */
+  /* Blickfeld-Fläche hinter den Tasten */
   const look=el('div','t-look');look.id='tLook';
 
   /* Virtueller Analog-Stick links */
   const jz=el('div','t-joy-zone');jz.id='tJoyZone';
-  const jb=el('div','t-joy-base');jb.id='tJoyBase';
+  const jb=el('div','t-joy-base mob-item');jb.id='tJoyBase';jb.dataset.mob='joy';
   const jk=el('div','t-joy-knob');jk.id='tJoyKnob';
-  jb.append(jk);jz.append(jb);
+  jb.append(jk);
 
-  /* Obere Leiste: Pause, Inventar, Licht, Welle, Vollbild, Ping, Impuls */
-  const top=el('div','t-top');top.id='tTop';
+  /* Obere Leiste */
+  const top=el('div','t-top mob-item');top.id='tTop';top.dataset.mob='top';
   const bPause=mobBtn('tb-sm','II');
   const bInv=mobBtn('tb-sm tb-inv','INV');
   const invBadge=el('i','tb-badge hidden');bInv.append(invBadge);
@@ -114,59 +256,94 @@ function buildMobileHUD(){
   const bFs=mobBtn('tb-sm','VOLL');
   top.append(bPause,bInv,bLamp,bWave,bCoreN,bPing,bFs);
 
-  /* Schnell-Items links über dem Stick */
-  const quick=el('div','t-quick');
-  const bMed=mobBtn('tb-pill tb-heal','+ Med','0');
-  const bCell=mobBtn('tb-pill tb-shield','◆ Zelle','0');
-  const bBuild=mobBtn('tb-pill tb-build','Bau');
-  const bCls=mobBtn('tb-pill tb-cls hidden','★');
-  quick.append(bMed,bCell,bBuild,bCls);
+  /* Alle frei positionierbaren Einzel-Buttons */
+  const mk=(id,cls,lbl,sub)=>{const b=mobBtn(cls+' mob-item',lbl,sub);b.dataset.mob=id;return b;};
+  const bFire   =mk('fire','tb-fire','FEUER');
+  const bFireL  =mk('fireL','tb-firel','FEUER');
+  const bAim    =mk('aim','tb-aim','ZIEL');
+  const bZoom   =mk('zoom','tb-zoom hidden','4×');
+  const bJump   =mk('jump','tb-jump','▲');
+  const bCrouch =mk('crouch','tb-crouch','▼');
+  const bReload =mk('reload','tb-reload','↻');
+  const bDash   =mk('dash','tb-dash','DASH');
+  const bGrap   =mk('grap','tb-grap','HAKEN');
+  const bThrow  =mk('thr','tb-throw','Gran.','2');
+  const bThrType=mk('thrType','tb-thrtype','TYP');
+  const bUse    =mk('use','tb-use hidden','BENUTZEN');
+  const bMed    =mk('med','tb-pill tb-heal','+ Med','0');
+  const bCell   =mk('cell','tb-pill tb-shield','◆ Zelle','0');
+  const bBuild  =mk('bld','tb-pill tb-build','Bau');
+  const bCls    =mk('cls','tb-pill tb-cls hidden','★ Klasse');
 
-  /* Kampf- & Bewegungs-Buttons rechts */
-  const act=el('div','t-act');
-  const bFire=mobBtn('tb-fire','FEUER');
-  const bAim=mobBtn('tb-aim','ZIEL');
-  const bZoom=mobBtn('tb-zoom hidden','4×');
-  const bJump=mobBtn('tb-jump','▲');
-  const bCrouch=mobBtn('tb-crouch','▼');
-  const bReload=mobBtn('tb-reload','↻');
-  const bDash=mobBtn('tb-dash','DASH');
-  const bGrap=mobBtn('tb-grap','HAKEN');
-  const bThrow=mobBtn('tb-throw','WURF','2');
-  const bThrType=mobBtn('tb-thrtype','TYP');
-  const bUse=mobBtn('tb-use hidden','BENUTZEN');
-  act.append(bFire,bAim,bZoom,bJump,bCrouch,bReload,bDash,bGrap,bThrow,bThrType,bUse);
-
-  /* Hochformat-Hinweis (nicht blockierend) */
+  /* Hochformat-Hinweis */
   const rot=el('div','t-rotate hidden');rot.id='tRotate';
   const rotTxt=el('span','','Querformat empfohlen · Vollbild');
   const rotX=el('button','t-rotx','×');rotX.type='button';
   rot.append(rotTxt,rotX);
 
-  root.append(look,jz,top,quick,act,rot);
+  /* Layout-Editor-Raster & schwebende Steuerleiste */
+  const grid=el('div','t-edit-grid');
+  const fovGuide=el('div','t-fov-guide');
+  fovGuide.append(el('span','','Sichtfeld (FoV)'));
+  grid.append(fovGuide);
+
+  const bar=el('div','t-edit-bar');bar.id='touchEditBar';
+  const head=el('div','te-row te-head');
+  const nm=el('b','te-name','Feuer (Rechts)');
+  const bFlip=el('button','btn btn-xs','Unten');bFlip.type='button';bFlip.title='Leiste oben/unten';
+  const bOne=el('button','btn btn-xs','Reset');bOne.type='button';
+  const bAll=el('button','btn btn-xs','Standard');bAll.type='button';
+  const bCancel=el('button','btn btn-xs','Abbrechen');bCancel.type='button';
+  const bSave=el('button','btn btn-xs btn-primary','Speichern');bSave.type='button';
+  head.append(nm,bFlip,bOne,bAll,bCancel,bSave);
+
+  const sliders=el('div','te-row te-sliders');
+  const mkSl=(lbl,min,max,step)=>{
+    const w=el('label','te-sl'),v=el('b','','100 %'),inp=document.createElement('input');
+    inp.type='range';inp.className='range range-primary range-xs';
+    inp.min=min;inp.max=max;inp.step=step;
+    w.append(el('span','',lbl),inp,v);
+    return {w,inp,v};
+  };
+  const slSize=mkSl('Grösse','0.6','1.8','0.05');
+  const slAlpha=mkSl('Deckkraft','0.3','1','0.05');
+  sliders.append(slSize.w,slAlpha.w);
+  bar.append(head,sliders);
+
+  root.append(look,grid,jz,jb,top,bFire,bFireL,bAim,bZoom,bJump,bCrouch,bReload,bDash,bGrap,bThrow,bThrType,bUse,bMed,bCell,bBuild,bCls,rot,bar);
   UI.hud.append(root);
 
   Object.assign(MOB,{
     el:root,joyZone:jz,joyBase:jb,joyKnob:jk,look,
-    fire:bFire,aim:bAim,zoom:bZoom,jump:bJump,crouch:bCrouch,reload:bReload,
+    fire:bFire,fireL:bFireL,aim:bAim,zoom:bZoom,jump:bJump,crouch:bCrouch,reload:bReload,
     dash:bDash,grap:bGrap,thr:bThrow,thrType:bThrType,use:bUse,bld:bBuild,cls:bCls,
     med:bMed,cell:bCell,top,pause:bPause,inv:bInv,invBadge,lamp:bLamp,
-    wave:bWave,coreN:bCoreN,ping:bPing,fs:bFs,rotate:rot
+    wave:bWave,coreN:bCoreN,ping:bPing,fs:bFs,rotate:rot,
+    editBar:bar,editName:nm,editSize:slSize.inp,editSizeV:slSize.v,editAlpha:slAlpha.inp,editAlphaV:slAlpha.v,
+    items:{
+      joy:jb,fire:bFire,fireL:bFireL,aim:bAim,zoom:bZoom,jump:bJump,crouch:bCrouch,reload:bReload,
+      dash:bDash,grap:bGrap,thr:bThrow,thrType:bThrType,use:bUse,cls:bCls,cell:bCell,med:bMed,
+      bld:bBuild,top,slots:UI.slots
+    }
   });
+  if(UI.slots)UI.slots.dataset.mob='slots';
 
   bindMobileControls();
   bindMobileHUDDelegation();
+  bindTouchEditor(bFlip,bOne,bAll,bCancel,bSave);
   syncTouchUI();
 }
 
 function bindMobileControls(){
+  const lookScale=()=>1.45*(SET.touchSens||1);
+
   /* --- Linker Analog-Joystick --- */
-  const JR=52;
   const setJoy=(tx,ty)=>{
+    const JR=mobJoyRadius();
     const dx=tx-MOB.joyOx,dy=ty-MOB.joyOy,d=Math.hypot(dx,dy);
     const cd=Math.min(d,JR),ux=d>0?dx/d:0,uy=d>0?dy/d:0;
-    const kx=ux*cd,ky=uy*cd;
-    MOB.joyKnob.style.transform='translate('+kx.toFixed(1)+'px,'+ky.toFixed(1)+'px)';
+    const sc=(MOB.layout.joy||MOB_DEF.joy).s||1;
+    MOB.joyKnob.style.transform='translate('+(ux*cd/sc).toFixed(1)+'px,'+(uy*cd/sc).toFixed(1)+'px)';
     const n=cd/JR;
     if(n<.12){touchIn.r=0;touchIn.f=0;touchIn.sprint=false;}
     else{
@@ -177,41 +354,40 @@ function bindMobileControls(){
     MOB.joyBase.classList.toggle('sprint',touchIn.sprint);
   };
   MOB.joyZone.addEventListener('touchstart',e=>{
-    if(state!=='playing')return;
+    if(MOB.editing||state!=='playing')return;
     e.preventDefault();e.stopPropagation();
     lastTouchT=performance.now();initAudio();
     if(MOB.joyId!==null)return;
     const t=e.changedTouches[0];
     MOB.joyId=t.identifier;
     const r=MOB.joyZone.getBoundingClientRect();
-    /* Zentrum schwebt leicht zum Daumen, bleibt aber im unteren linken Bereich */
-    const bx=clamp(t.clientX-r.left,58,Math.max(58,r.width-58));
-    const by=clamp(t.clientY-r.top,58,Math.max(58,r.height-58));
-    MOB.joyBase.style.left=bx+'px';MOB.joyBase.style.top=by+'px';
-    MOB.joyOx=r.left+bx;MOB.joyOy=r.top+by;
+    const ox=clamp(t.clientX,r.left+44,Math.max(r.left+44,r.right-44));
+    const oy=clamp(t.clientY,r.top+44,Math.max(r.top+44,r.bottom-44));
+    MOB.joyOx=ox;MOB.joyOy=oy;
+    MOB.joyBase.style.left=ox+'px';MOB.joyBase.style.top=oy+'px';
     MOB.joyBase.classList.add('active');
     setJoy(t.clientX,t.clientY);
   },{passive:false});
   MOB.joyZone.addEventListener('touchmove',e=>{
-    if(MOB.joyId===null)return;
+    if(MOB.editing||MOB.joyId===null)return;
     const t=mobTouchById(e.changedTouches,MOB.joyId);
     if(!t)return;
     e.preventDefault();
     setJoy(t.clientX,t.clientY);
   },{passive:false});
   const endJoy=e=>{
-    if(MOB.joyId===null)return;
-    if(!mobTouchById(e.changedTouches,MOB.joyId))return;
+    if(MOB.joyId===null||!mobTouchById(e.changedTouches,MOB.joyId))return;
     MOB.joyId=null;touchIn.f=0;touchIn.r=0;touchIn.sprint=false;
     MOB.joyKnob.style.transform='translate(0px,0px)';
     MOB.joyBase.classList.remove('active','sprint');
+    applyTouchLayout();
   };
   MOB.joyZone.addEventListener('touchend',endJoy,{passive:true});
   MOB.joyZone.addEventListener('touchcancel',endJoy,{passive:true});
 
   /* --- Rechte Blickfläche --- */
   MOB.look.addEventListener('touchstart',e=>{
-    if(state!=='playing')return;
+    if(MOB.editing||state!=='playing')return;
     e.preventDefault();
     lastTouchT=performance.now();initAudio();
     if(MOB.lookId!==null)return;
@@ -219,50 +395,72 @@ function bindMobileControls(){
     MOB.lookId=t.identifier;MOB.lookX=t.clientX;MOB.lookY=t.clientY;
   },{passive:false});
   MOB.look.addEventListener('touchmove',e=>{
-    if(MOB.lookId===null||state!=='playing')return;
+    if(MOB.editing||MOB.lookId===null||state!=='playing')return;
     const t=mobTouchById(e.changedTouches,MOB.lookId);
     if(!t)return;
     e.preventDefault();
-    applyLookDelta((t.clientX-MOB.lookX)*1.45,(t.clientY-MOB.lookY)*1.45);
+    const k=lookScale();
+    applyLookDelta((t.clientX-MOB.lookX)*k,(t.clientY-MOB.lookY)*k);
     MOB.lookX=t.clientX;MOB.lookY=t.clientY;
   },{passive:false});
   const endLook=e=>{if(MOB.lookId!==null&&mobTouchById(e.changedTouches,MOB.lookId))MOB.lookId=null;};
   MOB.look.addEventListener('touchend',endLook,{passive:true});
   MOB.look.addEventListener('touchcancel',endLook,{passive:true});
 
-  /* --- Feuer-Button (halten + beim Ziehen mitzielen) --- */
+  /* --- Haupt-Feuer-Button rechts (halten + beim Ziehen mitzielen) --- */
   MOB.fire.addEventListener('touchstart',e=>{
-    if(state!=='playing')return;
+    if(MOB.editing||state!=='playing')return;
     e.preventDefault();e.stopPropagation();
     lastTouchT=performance.now();initAudio();
     if(MOB.fireId!==null)return;
     const t=e.changedTouches[0];
     MOB.fireId=t.identifier;MOB.fireX=t.clientX;MOB.fireY=t.clientY;
-    MOB.fire.classList.add('down');
+    MOB.fire.classList.add('down');mobVibe(14);
+    if(SET.adsFire&&!build.on&&adsOf(inv.cur)){aiming=true;MOB.adsFireOn=true;}
     setFireSource(4,true);
   },{passive:false});
   MOB.fire.addEventListener('touchmove',e=>{
-    if(MOB.fireId===null||state!=='playing')return;
+    if(MOB.editing||MOB.fireId===null||state!=='playing')return;
     const t=mobTouchById(e.changedTouches,MOB.fireId);
     if(!t)return;
     e.preventDefault();
-    applyLookDelta((t.clientX-MOB.fireX)*1.35,(t.clientY-MOB.fireY)*1.35);
+    const k=lookScale()*.92;
+    applyLookDelta((t.clientX-MOB.fireX)*k,(t.clientY-MOB.fireY)*k);
     MOB.fireX=t.clientX;MOB.fireY=t.clientY;
   },{passive:false});
   const endFire=e=>{
     if(MOB.fireId===null||!mobTouchById(e.changedTouches,MOB.fireId))return;
     MOB.fireId=null;MOB.fire.classList.remove('down');
+    if(MOB.adsFireOn){MOB.adsFireOn=false;aiming=false;}
     setFireSource(4,false);
   };
   MOB.fire.addEventListener('touchend',endFire,{passive:true});
   MOB.fire.addEventListener('touchcancel',endFire,{passive:true});
 
-  /* --- Zielen (Umschalten) / im Baumodus: Abbauen (halten) --- */
-  MOB.aim.addEventListener('touchstart',e=>{
-    if(state!=='playing')return;
+  /* --- Linker Feuer-Button (COD-Mobile-Stil: reines Feuer ohne Kamerawackeln) --- */
+  MOB.fireL.addEventListener('touchstart',e=>{
+    if(MOB.editing||state!=='playing')return;
     e.preventDefault();e.stopPropagation();
     lastTouchT=performance.now();initAudio();
-    MOB.aim.classList.add('down');
+    if(MOB.fireLId!==null)return;
+    MOB.fireLId=e.changedTouches[0].identifier;
+    MOB.fireL.classList.add('down');mobVibe(14);
+    setFireSource(8,true);
+  },{passive:false});
+  const endFireL=e=>{
+    if(MOB.fireLId===null||!mobTouchById(e.changedTouches,MOB.fireLId))return;
+    MOB.fireLId=null;MOB.fireL.classList.remove('down');
+    setFireSource(8,false);
+  };
+  MOB.fireL.addEventListener('touchend',endFireL,{passive:true});
+  MOB.fireL.addEventListener('touchcancel',endFireL,{passive:true});
+
+  /* --- Zielen (Umschalten) / im Baumodus: Abbauen (halten) --- */
+  MOB.aim.addEventListener('touchstart',e=>{
+    if(MOB.editing||state!=='playing')return;
+    e.preventDefault();e.stopPropagation();
+    lastTouchT=performance.now();initAudio();
+    MOB.aim.classList.add('down');mobVibe(10);
     if(build.on){
       if(MOB.mineId===null){MOB.mineId=e.changedTouches[0].identifier;setAimSource(4,true);}
     }else{
@@ -278,12 +476,11 @@ function bindMobileControls(){
   MOB.aim.addEventListener('touchend',endAim,{passive:true});
   MOB.aim.addEventListener('touchcancel',endAim,{passive:true});
   MOB.aim.addEventListener('click',e=>{
-    if(performance.now()-lastTouchT<500||state!=='playing')return;
+    if(MOB.editing||performance.now()-lastTouchT<500||state!=='playing')return;
     e.stopPropagation();
     if(!build.on)aiming=!aiming;
   });
 
-  /* Zielfernrohr-Zoomstufe (4× / 8×) */
   mobTap(MOB.zoom,()=>{
     if(state!=='playing')return;
     const ads=adsOf(inv.cur);
@@ -292,11 +489,11 @@ function bindMobileControls(){
 
   /* --- Springen / Gleiter (halten = Space) --- */
   MOB.jump.addEventListener('touchstart',e=>{
-    if(state!=='playing')return;
+    if(MOB.editing||state!=='playing')return;
     e.preventDefault();e.stopPropagation();
     lastTouchT=performance.now();initAudio();
     if(MOB.jumpId===null)MOB.jumpId=e.changedTouches[0].identifier;
-    MOB.jump.classList.add('down');
+    MOB.jump.classList.add('down');mobVibe(10);
     keys.Space=true;P.jumpBuf=.13;
   },{passive:false});
   const endJump=e=>{
@@ -308,11 +505,11 @@ function bindMobileControls(){
 
   /* --- Greifhaken (halten) --- */
   MOB.grap.addEventListener('touchstart',e=>{
-    if(state!=='playing')return;
+    if(MOB.editing||state!=='playing')return;
     e.preventDefault();e.stopPropagation();
     lastTouchT=performance.now();initAudio();
     if(MOB.grapId===null)MOB.grapId=e.changedTouches[0].identifier;
-    MOB.grap.classList.add('down');
+    MOB.grap.classList.add('down');mobVibe(12);
     startGrapple();
   },{passive:false});
   const endGrap=e=>{
@@ -324,21 +521,22 @@ function bindMobileControls(){
 
   /* --- Werfen (halten = Flugbahn + beim Ziehen zielen, loslassen = werfen) --- */
   MOB.thr.addEventListener('touchstart',e=>{
-    if(state!=='playing')return;
+    if(MOB.editing||state!=='playing')return;
     e.preventDefault();e.stopPropagation();
     lastTouchT=performance.now();initAudio();
     if(MOB.thrId!==null)return;
     const t=e.changedTouches[0];
     MOB.thrId=t.identifier;MOB.thrX=t.clientX;MOB.thrY=t.clientY;
-    MOB.thr.classList.add('down');
+    MOB.thr.classList.add('down');mobVibe(10);
     throwStart();
   },{passive:false});
   MOB.thr.addEventListener('touchmove',e=>{
-    if(MOB.thrId===null||state!=='playing')return;
+    if(MOB.editing||MOB.thrId===null||state!=='playing')return;
     const t=mobTouchById(e.changedTouches,MOB.thrId);
     if(!t)return;
     e.preventDefault();
-    applyLookDelta((t.clientX-MOB.thrX)*1.2,(t.clientY-MOB.thrY)*1.2);
+    const k=lookScale()*.85;
+    applyLookDelta((t.clientX-MOB.thrX)*k,(t.clientY-MOB.thrY)*k);
     MOB.thrX=t.clientX;MOB.thrY=t.clientY;
   },{passive:false});
   const endThr=e=>{
@@ -349,24 +547,38 @@ function bindMobileControls(){
   MOB.thr.addEventListener('touchend',endThr,{passive:true});
   MOB.thr.addEventListener('touchcancel',endThr,{passive:true});
 
-  /* --- Interagieren (halten für Koop-Aufheben & Reparieren) --- */
+  /* --- Interagieren (Tipp-Umschalten beim Halten für Koop-Aufheben & Reparieren) --- */
+  const wantsHoldUse=()=>{
+    const pt=UI.prompt&&UI.prompt.classList.contains('show')?(UI.prompt._v||''):'';
+    return /halten|aufheben|reparieren/i.test(pt);
+  };
   MOB.use.addEventListener('touchstart',e=>{
-    if(state!=='playing')return;
+    if(MOB.editing||state!=='playing')return;
     e.preventDefault();e.stopPropagation();
     lastTouchT=performance.now();initAudio();
+    if(MOB.useLatch){
+      MOB.useLatch=false;keys.KeyE=false;MOB.use.classList.remove('on');
+      if(has(KEYUP,'KeyE'))KEYUP.KeyE({code:'KeyE'});
+      return;
+    }
     if(MOB.useId===null)MOB.useId=e.changedTouches[0].identifier;
-    MOB.use.classList.add('down');
-    keys.KeyE=true;interact();
+    MOB.use.classList.add('down');mobVibe(12);
+    keys.KeyE=true;
+    if(wantsHoldUse()){MOB.useLatch=true;MOB.use.classList.add('on');}
+    interact();
   },{passive:false});
   const endUse=e=>{
     if(MOB.useId!==null&&!mobTouchById(e.changedTouches,MOB.useId))return;
-    MOB.useId=null;MOB.use.classList.remove('down');keys.KeyE=false;
-    if(has(KEYUP,'KeyE'))KEYUP.KeyE({code:'KeyE'});
+    MOB.useId=null;MOB.use.classList.remove('down');
+    if(!MOB.useLatch){
+      keys.KeyE=false;
+      if(has(KEYUP,'KeyE'))KEYUP.KeyE({code:'KeyE'});
+    }
   };
   MOB.use.addEventListener('touchend',endUse,{passive:true});
   MOB.use.addEventListener('touchcancel',endUse,{passive:true});
   MOB.use.addEventListener('click',e=>{
-    if(performance.now()-lastTouchT<500||state!=='playing')return;
+    if(MOB.editing||performance.now()-lastTouchT<500||state!=='playing')return;
     e.stopPropagation();interact();
   });
 
@@ -391,20 +603,19 @@ function bindMobileControls(){
   mobTap(MOB.ping,()=>{if(state==='playing'&&has(MOUSEDOWN,1))MOUSEDOWN[1]({button:1,preventDefault(){}});});
   mobTap(MOB.fs,mobToggleFullscreen);
 
-  /* Hochformat-Banner */
   MOB.rotate.addEventListener('click',e=>{
     if(e.target.classList.contains('t-rotx')){MOB.rotDismiss=true;mobUpdateRotate();}
     else mobTryFullscreen();
   });
 }
 
-/* Waffenleiste, Bauleiste und Hinweis-Banner direkt antippbar machen */
+/* Waffenleiste, Bauleiste und Hinweis-Banner direkt antippbar */
 function bindMobileHUDDelegation(){
   const pickSlot=e=>{
-    if(!isTouchActive()||state!=='playing')return;
+    if(MOB.editing||!isTouchActive()||state!=='playing')return;
     const s=e.target&&e.target.closest?e.target.closest('.slot'):null;
     if(!s||!s.parentNode)return;
-    e.preventDefault();e.stopPropagation();
+    e.preventDefault();e.stopPropagation();mobVibe(8);
     const i=Array.prototype.indexOf.call(s.parentNode.children,s);
     if(i>=0&&i<WEAPON_ORDER.length)switchWeapon(mod('slotWeapon',WEAPON_ORDER[i],i));
   };
@@ -412,19 +623,18 @@ function bindMobileHUDDelegation(){
   UI.slots.addEventListener('click',pickSlot);
 
   const pickMat=e=>{
-    if(!isTouchActive()||state!=='playing'||!build.on)return;
+    if(MOB.editing||!isTouchActive()||state!=='playing'||!build.on)return;
     const m=e.target&&e.target.closest?e.target.closest('.mat'):null;
     if(!m||!m.parentNode)return;
-    e.preventDefault();e.stopPropagation();
+    e.preventDefault();e.stopPropagation();mobVibe(8);
     const i=Array.prototype.indexOf.call(m.parentNode.children,m);
     if(i>=0&&i<BUILD_LIST.length){build.mat=i;sfx('ui');}
   };
   UI.buildBar.addEventListener('touchstart',pickMat,{passive:false});
   UI.buildBar.addEventListener('click',pickMat);
 
-  /* Hinweis in der Mitte (z. B. Kiste, Automat, Schrein) antippbar */
   const tapPrompt=e=>{
-    if(!isTouchActive()||state!=='playing')return;
+    if(MOB.editing||!isTouchActive()||state!=='playing')return;
     e.preventDefault();e.stopPropagation();
     interact();
   };
@@ -432,11 +642,130 @@ function bindMobileHUDDelegation(){
   UI.prompt.addEventListener('click',tapPrompt);
 }
 
+/* ---------- Interaktiver Layout-Editor (COD-Mobile-Stil) ---------- */
+function mobEditSelect(id){
+  if(!has(MOB_DEF,id))return;
+  MOB.editSel=id;
+  for(const k of MOB_IDS){
+    const n=MOB.items[k];
+    if(n)n.classList.toggle('edit-sel',k===id);
+  }
+  mobEditSyncBar();
+}
+function mobEditSyncBar(){
+  const id=MOB.editSel,c=MOB.layout[id]||MOB_DEF[id];
+  if(!c)return;
+  MOB.editName.textContent=MOB_DEF[id].label;
+  MOB.editSize.value=c.s.toFixed(2);
+  MOB.editSizeV.textContent=Math.round(c.s*100)+' %';
+  MOB.editAlpha.value=c.a.toFixed(2);
+  MOB.editAlphaV.textContent=Math.round(c.a*100)+' %';
+}
+function openTouchEditor(){
+  if(!MOB.ready||MOB.editing)return;
+  MOB.editing=true;
+  MOB.editSnap=mobCloneLayout(MOB.layout);
+  MOB.prevHudVis=!UI.hud.classList.contains('hidden');
+  mobResetAll();
+  UI.menu.classList.add('hidden');
+  setHudVisible(true);
+  document.body.classList.add('touch-ui','touch-edit');
+  MOB.el.classList.remove('hidden');
+  /* Alle konfigurierbaren Schaltflächen im Editor sichtbar schalten */
+  for(const k of ['zoom','use','cls','fireL'])if(MOB.items[k])MOB.items[k].classList.remove('hidden');
+  if(UI.slots)UI.slots.classList.remove('hidden');
+  applyTouchLayout();
+  mobEditSelect(MOB.editSel||'fire');
+  sfx('ui');
+}
+function closeTouchEditor(save){
+  if(!MOB.editing)return;
+  if(save){saveTouchLayout();toast('Touch-Layout gespeichert');}
+  else if(MOB.editSnap){MOB.layout=mobCloneLayout(MOB.editSnap);}
+  MOB.editSnap=null;
+  MOB.editing=false;
+  document.body.classList.remove('touch-edit');
+  for(const k of MOB_IDS){const n=MOB.items[k];if(n)n.classList.remove('edit-sel','dragging');}
+  setHudVisible(MOB.prevHudVis);
+  syncTouchUI();
+  showScreen('settings');
+  /* Direkt wieder auf den Reiter Steuerung zurückkehren */
+  if(UI.setTabs){
+    const b=UI.setTabs.querySelector('[data-settab="controls"]');
+    if(b)b.click();
+  }
+}
+function bindTouchEditor(bFlip,bOne,bAll,bCancel,bSave){
+  bFlip.addEventListener('click',()=>{
+    MOB.editBarBot=!MOB.editBarBot;
+    MOB.editBar.classList.toggle('bottom',MOB.editBarBot);
+    bFlip.textContent=MOB.editBarBot?'Oben':'Unten';
+    sfx('ui');
+  });
+  bOne.addEventListener('click',()=>{sfx('ui');resetTouchItem(MOB.editSel);});
+  bAll.addEventListener('click',()=>{sfx('ui');resetTouchLayout();});
+  bCancel.addEventListener('click',()=>{sfx('ui');closeTouchEditor(false);});
+  bSave.addEventListener('click',()=>{sfx('ui');closeTouchEditor(true);});
+
+  MOB.editSize.addEventListener('input',()=>{
+    if(!MOB.editing)return;
+    const c=MOB.layout[MOB.editSel];if(!c)return;
+    c.s=clamp(+MOB.editSize.value||1,.6,1.8);
+    MOB.editSizeV.textContent=Math.round(c.s*100)+' %';
+    applyTouchLayout();
+  });
+  MOB.editAlpha.addEventListener('input',()=>{
+    if(!MOB.editing)return;
+    const c=MOB.layout[MOB.editSel];if(!c)return;
+    c.a=clamp(+MOB.editAlpha.value||.9,.3,1);
+    MOB.editAlphaV.textContent=Math.round(c.a*100)+' %';
+    applyTouchLayout();
+  });
+
+  /* Freies Verschieben per Finger oder Maus für jedes Element in MOB.items */
+  let dragId=null,dragPid=null,offX=0,offY=0;
+  const startDrag=e=>{
+    if(!MOB.editing)return;
+    if(MOB.editBar.contains(e.target))return;
+    const target=e.target&&e.target.closest?e.target.closest('[data-mob]'):null;
+    if(!target)return;
+    const id=target.dataset.mob;
+    if(!has(MOB_DEF,id))return;
+    e.preventDefault();e.stopPropagation();
+    mobEditSelect(id);
+    dragId=id;dragPid=e.pointerId;
+    const c=MOB.layout[id];
+    offX=c.x*innerWidth-e.clientX;
+    offY=c.y*innerHeight-e.clientY;
+    target.classList.add('dragging');
+    try{target.setPointerCapture(e.pointerId);}catch(err){}
+  };
+  const moveDrag=e=>{
+    if(!MOB.editing||!dragId||e.pointerId!==dragPid)return;
+    e.preventDefault();
+    const c=MOB.layout[dragId];if(!c)return;
+    c.x=clamp((e.clientX+offX)/Math.max(1,innerWidth),.04,.96);
+    c.y=clamp((e.clientY+offY)/Math.max(1,innerHeight),.05,.95);
+    applyTouchLayout();
+  };
+  const endDrag=e=>{
+    if(!dragId||e.pointerId!==dragPid)return;
+    const n=MOB.items[dragId];
+    if(n)n.classList.remove('dragging');
+    dragId=null;dragPid=null;
+  };
+  UI.hud.addEventListener('pointerdown',startDrag,true);
+  addEventListener('pointermove',moveDrag);
+  addEventListener('pointerup',endDrag);
+  addEventListener('pointercancel',endDrag);
+}
+
 /* HUD-Zustand der Touch-Buttons aktualisieren */
 function updateMobileHUD(){
-  if(!MOB.ready||!isTouchActive()||state!=='playing')return;
+  if(!MOB.ready||MOB.editing||!isTouchActive()||state!=='playing')return;
   const b=build.on;
   setTxt(MOB.fire.firstElementChild,b?'BAUEN':'FEUER');
+  setTxt(MOB.fireL.firstElementChild,b?'BAUEN':'FEUER');
   setTxt(MOB.aim.firstElementChild,b?'ABBAU':'ZIEL');
   setTxt(MOB.reload.firstElementChild,b?'FORM':'↻');
   MOB.aim.classList.toggle('on',!b&&aiming);
@@ -447,12 +776,10 @@ function updateMobileHUD(){
   MOB.grap.classList.toggle('cd',P.grapple.cd>0&&!P.grapple.on);
   MOB.grap.classList.toggle('on',P.grapple.on);
 
-  /* Zoom-Stufe im Zielfernrohr */
   const ads=adsOf(inv.cur),showZoom=!b&&W.zoom>.5&&ads&&!!ads.fov2;
   MOB.zoom.classList.toggle('hidden',!showZoom);
   if(showZoom)setTxt(MOB.zoom.firstElementChild,W.zlvl?'8×':'4×');
 
-  /* Wurfgegenstand */
   const tn=inv.throw[inv.thr]|0;
   const tLbl=inv.thr==='frag'?'Gran.':(inv.thr==='molotov'?'Molo.':'Frost');
   setTxt(MOB.thr.firstElementChild,tLbl);
@@ -460,22 +787,18 @@ function updateMobileHUD(){
   MOB.thr.classList.toggle('cd',tn<=0);
   MOB.thr.classList.toggle('on',W.aimThrow);
 
-  /* Medikit & Schildzelle */
   setTxt(MOB.med.lastElementChild,String(PR.med|0));
   MOB.med.classList.toggle('cd',PR.med<=0);
   setTxt(MOB.cell.lastElementChild,String(PR.cell|0));
   MOB.cell.classList.toggle('cd',PR.cell<=0);
 
-  /* Inventar-Punkte */
   MOB.invBadge.classList.toggle('hidden',PR.pts<=0);
   if(PR.pts>0)setTxt(MOB.invBadge,String(PR.pts));
 
-  /* Nächste Welle / Kernimpuls / Koop-Ping */
   MOB.wave.classList.toggle('hidden',!(isAuth()&&G.waveState==='inter'&&rule('waves')));
   MOB.coreN.classList.toggle('hidden',G.mode!=='core');
   MOB.ping.classList.toggle('hidden',NET.mode==='solo');
 
-  /* Klassenfähigkeit */
   const ab=typeof CLASSES!=='undefined'&&PR.cls&&CLASSES[PR.cls]?CLASSES[PR.cls].abil:null;
   MOB.cls.classList.toggle('hidden',!ab);
   if(ab){
@@ -484,39 +807,102 @@ function updateMobileHUD(){
     MOB.cls.classList.toggle('cd',cd>0);
   }
 
-  /* Kontext-Button «Benutzen»: erscheint, wenn ein Objekt/Mitspieler in Reichweite ist */
   const pt=UI.prompt&&UI.prompt.classList.contains('show')?(UI.prompt._v||''):'';
   const showUse=!!pt&&!P.dead&&!W.aimThrow;
+  if(MOB.useLatch&&(!showUse||!/halten|aufheben|reparieren/i.test(pt))){
+    MOB.useLatch=false;keys.KeyE=false;MOB.use.classList.remove('on');
+    if(has(KEYUP,'KeyE'))KEYUP.KeyE({code:'KeyE'});
+  }
   MOB.use.classList.toggle('hidden',!showUse);
+  MOB.use.classList.toggle('on',MOB.useLatch);
   if(showUse){
     const clean=pt.replace(/^[A-Z]\s+/,'').split('·')[0].trim();
-    setTxt(MOB.use.firstElementChild,clean.length>14?clean.slice(0,13)+'…':(clean||'BENUTZEN'));
+    setTxt(MOB.use.firstElementChild,MOB.useLatch?'AKTIV (Tippen: Stop)':(clean.length>14?clean.slice(0,13)+'…':(clean||'BENUTZEN')));
   }
 
   mobUpdateRotate();
 }
 
-/* Automatische Touch-Erkennung & Vollbild-Hilfe beim Start */
+/* ---------- Touch-Zielhilfe (sanfte Magnetik nahe Fadenkreuz) ---------- */
+function mobAimAssist(dt){
+  if(!isTouchActive()||!SET.aimAssist||MOB.editing||state!=='playing'||P.dead||build.on||W.aimThrow)return;
+  const inst=inv.weapons[inv.cur];
+  if(!inst||WEAPONS[inst.id].kind==='melee')return;
+  computeViewBasis();
+  let best=null,bestDot=.9945;                                        /* ~6° Kegel rund ums Fadenkreuz */
+  const check=(tx,ty,tz)=>{
+    const dx=tx-eyeX,dy=ty-eyeY,dz=tz-eyeZ,d=Math.hypot(dx,dy,dz);
+    if(d<1.5||d>44)return;
+    const dot=(dx*viewDir[0]+dy*viewDir[1]+dz*viewDir[2])/d;
+    if(dot>bestDot&&lineOfSight(eyeX,eyeY,eyeZ,tx,ty,tz)){bestDot=dot;best=[dx,dy,dz,d];}
+  };
+  for(const e of enemies)if(!e.dead)check(e.x,e.y+e.hh*.68,e.z);
+  if(G.mode==='vs')for(const o of NET.players.values())if(!(o.fl&FLAG.DEAD))check(o.x,o.y+1.25,o.z);
+  if(!best)return;
+  const tYaw=Math.atan2(-best[0],-best[2]);
+  const tPitch=Math.asin(clamp(best[1]/best[3],-1,1));
+  const dy=Math.atan2(Math.sin(tYaw-yaw),Math.cos(tYaw-yaw));
+  const dp=tPitch-pitch;
+  const pull=Math.min(1,dt*(firing||W.zoom>.4?4.2:2.1));
+  yaw+=dy*pull;
+  pitch=clamp(pitch+dp*pull*.85,-1.55,1.55);
+}
+
+/* ---------- Gyroskop-Feinzielen ---------- */
+function mobOnOrient(e){
+  if(!MOB.gyroOn||!isTouchActive()||MOB.editing||state!=='playing'||P.dead){MOB.gyroA=null;return;}
+  if(SET.gyro==='off'||(SET.gyro==='ads'&&W.zoom<.25)){MOB.gyroA=null;return;}
+  if(e.alpha===null||e.beta===null||e.gamma===null)return;
+  if(MOB.gyroA===null){MOB.gyroA=e.alpha;MOB.gyroB=e.beta;MOB.gyroG=e.gamma;return;}
+  let da=e.alpha-MOB.gyroA;if(da>180)da-=360;if(da<-180)da+=360;
+  const db=e.beta-MOB.gyroB,dg=e.gamma-MOB.gyroG;
+  MOB.gyroA=e.alpha;MOB.gyroB=e.beta;MOB.gyroG=e.gamma;
+  const ang=(screen.orientation&&screen.orientation.angle)||0;
+  let dyaw=da,dpitch=db;
+  if(ang===90){dyaw=da;dpitch=-dg;}
+  else if(ang===270||ang===-90){dyaw=da;dpitch=dg;}
+  if(Math.abs(dyaw)>20||Math.abs(dpitch)>20)return;
+  const k=.012*(SET.touchSens||1)*Math.min(1,Math.tan(fovCur*Math.PI/360)/Math.tan(SET.fov*Math.PI/360));
+  yaw+=dyaw*k;
+  pitch=clamp(pitch+dpitch*k,-1.55,1.55);
+}
+function mobSyncGyro(){
+  const want=SET.gyro!=='off';
+  if(want&&!MOB.gyroOn){
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted'){MOB.gyroOn=true;addEventListener('deviceorientation',mobOnOrient);}}).catch(()=>{});
+    }else{
+      MOB.gyroOn=true;MOB.gyroA=null;addEventListener('deviceorientation',mobOnOrient);
+    }
+  }else if(!want&&MOB.gyroOn){
+    MOB.gyroOn=false;MOB.gyroA=null;removeEventListener('deviceorientation',mobOnOrient);
+  }
+}
+
+/* Automatische Touch-Erkennung & Vollbild-Hilfe */
 document.addEventListener('touchstart',e=>{
   lastTouchT=performance.now();
   initAudio();
-  if(SET.touchMode==='auto'&&!touchSeen){
+  if(SET.touchMode==='auto'&&!touchSeen&&!MOB.editing){
     const t=e.target;
     if(t===canvas||(UI.hud&&UI.hud.contains(t))){touchSeen=true;syncTouchUI();}
   }
 },{capture:true,passive:true});
 
+on('update',mobAimAssist);
 on('hud',updateMobileHUD);
 on('start',mobTryFullscreen);
 on('reset',mobResetAll);
 on('died',mobResetAll);
 addEventListener('blur',mobResetAll);
-addEventListener('resize',()=>{if(MOB.ready)mobUpdateRotate();});
+addEventListener('resize',()=>{if(MOB.ready){if(isTouchActive()||MOB.editing)applyTouchLayout();mobUpdateRotate();}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)mobResetAll();});
 
 window.addEventListener('load',()=>{
   buildMobileHUD();
-  /* Beim Start/Fortsetzen auf Smartphones optional Vollbild + Querformat anfragen */
+  mobSyncGyro();
+  if(UI.btnEditTouch)UI.btnEditTouch.addEventListener('click',openTouchEditor);
+  if(UI.btnResetTouch)UI.btnResetTouch.addEventListener('click',()=>{sfx('ui');resetTouchLayout();});
   for(const id of ['btnContinue','btnResume']){
     if(UI[id])UI[id].addEventListener('click',mobTryFullscreen);
   }

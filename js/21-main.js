@@ -44,13 +44,21 @@ function hostGame(useSave,mode){
   initAudio();
   const save=useSave?latestSave():null;
   if(useSave&&!save){setMpStatus('Es gibt noch keinen Spielstand.',true);return;}
+  let addr='';
+  if(typeof lanPrepareHost==='function'){
+    const r=lanPrepareHost(mode||(save&&save.mode)||'waves');
+    if(r&&r.err){setMpStatus(r.err,true);return;}
+    if(r&&r.addr)addr=r.addr;
+  }
   setMpStatus('Verbinde mit dem Server …');
-  netConnect('','host',err=>{
-    if(err){setMpStatus(err.message+' Starte start-multiplayer.bat auf diesem PC und öffne das Spiel über http://localhost:8080.',true);return;}
+  netConnect(addr,'host',err=>{
+    if(err){setMpStatus(err.message+(typeof lanHasNative==='function'&&lanHasNative()?'':' Starte start-multiplayer.bat auf diesem PC und öffne das Spiel über http://localhost:8080.'),true);return;}
     NET.mode='host';
     setMpStatus('');
     beginRun(save?save.seed>>>0:menuSeed(),save,mode);
-    toast('Spiel gehostet – die Einladungsadresse steht im Menü (Esc)');
+    toast(typeof lanHasNative==='function'&&lanHasNative()
+      ?'Hotspot-Spiel aktiv – QR-Code & Adresse im Menü (II)'
+      :'Spiel gehostet – die Einladungsadresse steht im Menü (Esc)');
   });
 }
 function joinGame(){
@@ -71,6 +79,7 @@ function bindMenu(){
   UI.btnNew.addEventListener('click',()=>openModeScreen('solo'));
   UI.btnContinue.addEventListener('click',continueGame);
   UI.btnHostNew.addEventListener('click',()=>openModeScreen('host'));
+  if(UI.btnHostVs)UI.btnHostVs.addEventListener('click',()=>{sfx('ui');hostGame(false,'vs');});
   UI.btnHostLoad.addEventListener('click',()=>hostGame(true));
   UI.btnJoin.addEventListener('click',joinGame);
   UI.btnResume.addEventListener('click',resumeGame);
@@ -87,7 +96,7 @@ function tick(dt){
       setLoadProgress(1-pending/chunks.length);
       if(!pending){const cb=loadCb;loadCb=null;cb();}
     }
-  }else meshSome(state==='menu'?9:5,P.x,P.z);
+  }else meshSome(state==='menu'?(isTouchActive()?6:9):(isTouchActive()?3:5),P.x,P.z);
   const mp=NET.mode!=='solo';
   if(state!=='paused'||mp)time+=dt;
   if(state==='menu')yaw+=dt*.04;
@@ -96,6 +105,7 @@ function tick(dt){
 }
 function frame(now){
   requestAnimationFrame(frame);
+  if(SET.fpsCap>0&&now-lastT<(1000/SET.fpsCap-1.5))return;
   const dt=clamp((now-lastT)/1000,0,.05);
   lastT=now;lastDt=dt;
   if(!worldReady)return;

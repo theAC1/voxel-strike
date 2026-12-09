@@ -135,6 +135,7 @@ function hitscan(dir,inst,d,st,segs){
   }
   if(hits.length>=maxHits)end=hits[maxHits-1][0];
   const ex=ox+dir[0]*end,ey=oy+dir[1]*end,ez=oz+dir[2]*end;
+  res=Math.max(res,mod('hitscanPvp',0,{ox,oy,oz,dir,inst,d,st,wallT:end}));
   if(end===wallT&&bh)bulletHitBlock(bh,ex,ey,ez,inst);
   const m=W.zoom>.85&&d.ads&&d.ads.style!=='iron'?[ox+dir[0]*.6-upV[0]*.08,oy+dir[1]*.6-upV[1]*.08,oz+dir[2]*.6-upV[2]*.08]:W.muzzle;
   addTracer(m[0],m[1],m[2],ex,ey,ez,d.pierce?[.6,.9,1]:[1,.9,.5],d.pierce?.06:.03,d.pierce?.25:.07);
@@ -179,6 +180,8 @@ function meleeSwing(inst,d){
   const bh=rayVoxel(ox,oy,oz,viewDir[0],viewDir[1],viewDir[2],4.6);
   if(best&&(!bh||bt<bh.t)){
     hitEnemy(best,wstat(inst).dmg,false,viewDir,ox+viewDir[0]*bt,oy+viewDir[1]*bt,oz+viewDir[2]*bt,null);
+    G.stats.hits++;showHitmarker(false);addShake(.02);sfx('thud');
+  }else if(mod('meleePvp',false,{ox,oy,oz,inst,d,bh})){
     G.stats.hits++;showHitmarker(false);addShake(.02);sfx('thud');
   }else if(bh)mineBlock(bh);
 }
@@ -386,7 +389,7 @@ function onBoom(d){
   if(d.by===-1||!(d.dmg>0)||P.dead)return;
   const dx=P.x-d.x,dy=P.y+.9-d.y,dz=P.z-d.z,dist=Math.hypot(dx,dy,dz),reach=d.r+.5;
   if(dist>=reach)return;
-  const hostile=d.by===0||d.k==='barrel',mine=d.by===NET.id;
+  const hostile=d.by===0||d.k==='barrel'||(rule('pvp')&&d.by>0&&d.by!==NET.id),mine=d.by===NET.id;
   if(!hostile&&!mine)return;
   const f=1-clamp(dist/reach,0,1),kb=(hostile?9:17)*f/(dist||1);
   P.vx+=dx*kb;P.vy+=Math.max(dy,.4)*kb+3*f;P.vz+=dz*kb;P.grounded=false;      /* Raketensprung */

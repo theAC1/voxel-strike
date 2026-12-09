@@ -1,29 +1,35 @@
-/* VOXEL STRIKE – Android / Smartphone Layout & Multi-Touch-HUD */
+/* VOXEL STRIKE – Android / Smartphone Layout, COD-Mobile-Belegung & Layout-Editor */
 html,body{overscroll-behavior:none;touch-action:none;-webkit-tap-highlight-color:transparent}
 .overlay,.screen,#inv .inv-body{touch-action:pan-y;-webkit-overflow-scrolling:touch}
+
+/* Reiter in den Einstellungen */
+.set-tabs{gap:6px}
+.set-tab{display:flex;flex-direction:column;gap:11px}
 
 /* ---------- Touch-HUD Grundebene ---------- */
 #touchHud{position:fixed;inset:0;z-index:8;pointer-events:none;touch-action:none}
 #touchHud .t-look{position:absolute;inset:0;pointer-events:auto;touch-action:none;z-index:1}
 
-/* Virtueller Analog-Joystick links */
+/* Unsichtbare Fangzone rund um den Bewegungs-Stick */
 #touchHud .t-joy-zone{
-  position:absolute;left:0;bottom:0;
-  width:min(40vw,230px);height:min(44vh,175px);
-  pointer-events:auto;touch-action:none;z-index:3;
+  position:fixed;left:13.5%;top:74%;width:210px;height:180px;
+  transform:translate(-50%,-50%);
+  pointer-events:auto;touch-action:none;z-index:2;
 }
 #touchHud .t-joy-base{
-  position:absolute;left:calc(74px + env(safe-area-inset-left,0px));top:calc(100% - 76px - env(safe-area-inset-bottom,0px));
-  width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;
-  background:rgba(10,16,26,.34);border:2px solid rgba(255,255,255,.22);
+  position:fixed;left:13.5%;top:74%;
+  width:110px;height:110px;border-radius:50%;
+  transform:translate(-50%,-50%);transform-origin:center;
+  background:rgba(10,16,26,.34);border:2px solid rgba(255,255,255,.24);
   box-shadow:inset 0 0 18px rgba(0,0,0,.35);
+  pointer-events:none;z-index:3;
   transition:border-color .12s,background .12s;
 }
-#touchHud .t-joy-base.active{background:rgba(10,16,26,.48);border-color:rgba(185,242,58,.55)}
+#touchHud .t-joy-base.active{background:rgba(10,16,26,.50);border-color:rgba(185,242,58,.55)}
 #touchHud .t-joy-base.sprint{border-color:#b9f23a;box-shadow:0 0 16px rgba(185,242,58,.35),inset 0 0 18px rgba(185,242,58,.15)}
 #touchHud .t-joy-knob{
-  position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;
-  background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.45),rgba(185,242,58,.32));
+  position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.46),rgba(185,242,58,.32));
   border:2px solid rgba(255,255,255,.55);box-shadow:0 3px 10px rgba(0,0,0,.45);
 }
 
@@ -34,23 +40,22 @@ html,body{overscroll-behavior:none;touch-action:none;-webkit-tap-highlight-color
   margin:0;padding:0;border-radius:50%;cursor:pointer;
   background:rgba(10,15,24,.56);color:#eef3fa;
   border:1.5px solid rgba(255,255,255,.24);
-  box-shadow:0 3px 10px rgba(0,0,0,.4);
+  box-shadow:0 3px 10px rgba(0,0,0,.42);
   font-family:inherit;font-weight:800;font-size:11px;letter-spacing:.04em;line-height:1;
-  text-shadow:0 1px 2px rgba(0,0,0,.8);
+  text-shadow:0 1px 2px rgba(0,0,0,.85);
 }
-#touchHud .tb .tb-sub{font-size:9px;opacity:.85;letter-spacing:0;text-transform:none}
-#touchHud .tb.down{transform:scale(.92);background:rgba(255,255,255,.24);border-color:#fff}
-#touchHud .tb.on{background:rgba(185,242,58,.24);border-color:#b9f23a;color:#eaffb4}
-#touchHud .tb.cd{opacity:.42}
+#touchHud .tb.mob-item{position:fixed;z-index:4;transform-origin:center}
+#touchHud .tb .tb-sub{font-size:9px;opacity:.88;letter-spacing:0;text-transform:none}
+#touchHud .tb.down{background:rgba(255,255,255,.26);border-color:#fff;box-shadow:0 0 12px rgba(255,255,255,.35)}
+#touchHud .tb.on{background:rgba(185,242,58,.26);border-color:#b9f23a;color:#eaffb4}
+#touchHud .tb.cd{opacity:.42!important}
 
 /* Obere Aktionsleiste */
 #touchHud .t-top{
-  position:absolute;top:max(6px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
-  display:flex;align-items:center;gap:6px;z-index:5;pointer-events:none;
+  position:fixed;left:49%;top:6.5%;transform:translate(-50%,-50%);transform-origin:center;
+  display:flex;align-items:center;gap:5px;z-index:5;pointer-events:none;
 }
-#touchHud .tb-sm{
-  width:auto;min-width:34px;height:32px;padding:0 9px;border-radius:8px;font-size:12px;
-}
+#touchHud .tb-sm{width:auto;min-width:34px;height:31px;padding:0 9px;border-radius:8px;font-size:11.5px}
 #touchHud .tb-accent{background:rgba(185,242,58,.24);border-color:#b9f23a;color:#eaffb4}
 #touchHud .tb-warn{background:rgba(255,207,74,.24);border-color:#ffcf4a;color:#fff1ba}
 #touchHud .tb-badge{
@@ -59,60 +64,99 @@ html,body{overscroll-behavior:none;touch-action:none;-webkit-tap-highlight-color
   display:flex;align-items:center;justify-content:center;text-shadow:none;
 }
 
-/* Schnell-Items links über dem Stick */
-#touchHud .t-quick{
-  position:absolute;
-  left:max(10px,env(safe-area-inset-left,0px));
-  bottom:calc(146px + env(safe-area-inset-bottom,0px));
-  display:flex;flex-wrap:wrap;gap:5px;max-width:210px;z-index:4;pointer-events:none;
-}
+/* Pill-Buttons (Med, Zelle, Bau, Klasse) */
 #touchHud .tb-pill{
   width:auto;height:30px;padding:0 9px;border-radius:8px;
-  flex-direction:row;gap:5px;font-size:10.5px;
+  flex-direction:row;gap:5px;font-size:10.5px;white-space:nowrap;
 }
-#touchHud .tb-heal{border-color:rgba(125,255,138,.45)}
-#touchHud .tb-shield{border-color:rgba(110,195,255,.45)}
-#touchHud .tb-build{border-color:rgba(79,227,255,.5)}
-#touchHud .tb-cls{border-color:rgba(255,207,74,.65);background:rgba(255,190,50,.18)}
+#touchHud .tb-heal{border-color:rgba(125,255,138,.48)}
+#touchHud .tb-shield{border-color:rgba(110,195,255,.48)}
+#touchHud .tb-build{border-color:rgba(79,227,255,.55)}
+#touchHud .tb-cls{border-color:rgba(255,207,74,.7);background:rgba(255,190,50,.2)}
 
-/* Rechte Kampf- und Bewegungs-Tasten */
-#touchHud .t-act{
-  position:absolute;
-  right:max(10px,env(safe-area-inset-right,0px));
-  bottom:max(10px,env(safe-area-inset-bottom,0px));
-  width:210px;height:220px;z-index:4;pointer-events:none;
-}
-#touchHud .t-act .tb{position:absolute}
+/* Kampf- und Bewegungs-Buttons (COD-Mobile-Proportionen) */
 #touchHud .tb-fire{
-  right:6px;bottom:8px;width:72px;height:72px;font-size:12px;
-  background:rgba(255,86,68,.38);border:2px solid rgba(255,120,100,.85);color:#fff;
+  width:72px;height:72px;font-size:12px;
+  background:rgba(255,86,68,.40);border:2px solid rgba(255,126,106,.9);color:#fff;
 }
-#touchHud .tb-fire.down{background:rgba(255,86,68,.72)}
-#touchHud .tb-aim{right:88px;bottom:14px;width:54px;height:54px;font-size:11px;border-color:rgba(79,227,255,.65)}
-#touchHud .tb-zoom{right:150px;bottom:24px;width:44px;height:34px;border-radius:8px;font-size:11px;border-color:#4fe3ff;color:#aef3ff}
-#touchHud .tb-jump{right:8px;bottom:92px;width:54px;height:54px;font-size:18px}
-#touchHud .tb-reload{right:74px;bottom:78px;width:46px;height:46px;font-size:17px}
-#touchHud .tb-crouch{right:12px;bottom:154px;width:44px;height:44px;font-size:15px}
-#touchHud .tb-dash{right:130px;bottom:78px;width:46px;height:46px;font-size:9.5px;border-color:rgba(79,227,255,.55)}
-#touchHud .tb-throw{right:68px;bottom:134px;width:48px;height:48px;font-size:9.5px;border-color:rgba(255,176,74,.6)}
-#touchHud .tb-thrtype{right:124px;bottom:132px;width:36px;height:24px;border-radius:7px;font-size:9px}
-#touchHud .tb-grap{right:126px;bottom:162px;width:46px;height:40px;border-radius:10px;font-size:9.5px}
+#touchHud .tb-fire.down{background:rgba(255,86,68,.75)}
+#touchHud .tb-firel{
+  width:52px;height:52px;font-size:10px;
+  background:rgba(255,86,68,.30);border:1.5px solid rgba(255,126,106,.75);color:#fff;
+}
+#touchHud .tb-firel.down{background:rgba(255,86,68,.68)}
+#touchHud .tb-aim{width:54px;height:54px;font-size:11px;border-color:rgba(79,227,255,.7)}
+#touchHud .tb-zoom{width:46px;height:34px;border-radius:8px;font-size:11px;border-color:#4fe3ff;color:#aef3ff}
+#touchHud .tb-jump{width:54px;height:54px;font-size:18px}
+#touchHud .tb-crouch{width:46px;height:46px;font-size:15px}
+#touchHud .tb-reload{width:46px;height:46px;font-size:17px}
+#touchHud .tb-dash{width:46px;height:46px;font-size:9.5px;border-color:rgba(79,227,255,.58)}
+#touchHud .tb-throw{width:48px;height:48px;font-size:9.5px;border-color:rgba(255,176,74,.65)}
+#touchHud .tb-thrtype{width:38px;height:25px;border-radius:7px;font-size:9px}
+#touchHud .tb-grap{width:50px;height:36px;border-radius:10px;font-size:9.5px}
 #touchHud .tb-use{
-  right:62px;bottom:192px;width:auto;min-width:110px;height:36px;padding:0 14px;border-radius:18px;
-  background:rgba(185,242,58,.32);border:2px solid #b9f23a;color:#f5ffd6;font-size:11.5px;
-  box-shadow:0 0 14px rgba(185,242,58,.35);
+  width:auto;min-width:104px;height:34px;padding:0 13px;border-radius:17px;
+  background:rgba(185,242,58,.32);border:2px solid #b9f23a;color:#f5ffd6;font-size:11px;
+  box-shadow:0 0 14px rgba(185,242,58,.35);white-space:nowrap;
 }
 
 /* Hochformat-Hinweis */
 #touchHud .t-rotate{
-  position:absolute;top:44px;left:50%;transform:translateX(-50%);z-index:6;
+  position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:6;
   pointer-events:auto;display:flex;align-items:center;gap:8px;
   padding:4px 10px;border-radius:14px;font-size:11px;font-weight:700;
-  background:rgba(10,15,24,.82);border:1px solid rgba(185,242,58,.5);color:#eaffb4;
+  background:rgba(10,15,24,.84);border:1px solid rgba(185,242,58,.5);color:#eaffb4;
 }
-#touchHud .t-rotx{
-  background:none;border:0;color:#fff;font-size:15px;line-height:1;padding:0 2px;cursor:pointer;
+#touchHud .t-rotx{background:none;border:0;color:#fff;font-size:15px;line-height:1;padding:0 2px;cursor:pointer}
+
+/* ---------- Layout-Editor (Einstellungen -> Steuerung -> Touch-Layout anpassen) ---------- */
+#touchHud .t-edit-grid,#touchHud .t-edit-bar{display:none}
+body.touch-edit #touchHud .t-look,body.touch-edit #touchHud .t-joy-zone{pointer-events:none}
+body.touch-edit #touchHud .t-edit-grid{
+  display:block;position:fixed;inset:0;z-index:2;pointer-events:none;
+  background-image:
+    linear-gradient(to right,rgba(255,255,255,.06) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(255,255,255,.06) 1px,transparent 1px);
+  background-size:10% 10%;
+  background-color:rgba(5,8,14,.32);
 }
+body.touch-edit #touchHud .t-fov-guide{
+  position:absolute;left:50%;top:50%;width:38%;height:46%;transform:translate(-50%,-50%);
+  border:1.5px dashed rgba(79,227,255,.45);border-radius:10px;
+  display:flex;align-items:flex-start;justify-content:center;padding-top:6px;
+}
+body.touch-edit #touchHud .t-fov-guide span{
+  font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  color:rgba(79,227,255,.78);background:rgba(5,8,14,.65);padding:2px 7px;border-radius:4px;
+}
+body.touch-edit .mob-item,body.touch-edit #slots{
+  pointer-events:auto!important;cursor:grab;touch-action:none!important;
+  outline:1.5px dashed rgba(255,255,255,.35);outline-offset:2px;
+}
+body.touch-edit #touchHud .t-top{pointer-events:auto!important;padding:3px;border-radius:10px}
+body.touch-edit #touchHud .t-top .tb{pointer-events:none}
+body.touch-edit #slots .slot{pointer-events:none}
+body.touch-edit .edit-sel{
+  outline:2.5px solid #b9f23a!important;outline-offset:3px!important;
+  box-shadow:0 0 18px rgba(185,242,58,.55)!important;z-index:12!important;
+}
+body.touch-edit .dragging{cursor:grabbing}
+
+body.touch-edit #touchHud .t-edit-bar{
+  display:flex;flex-direction:column;gap:6px;
+  position:fixed;left:50%;top:max(8px,env(safe-area-inset-top,0px));transform:translateX(-50%);
+  width:min(580px,96vw);padding:8px 12px;border-radius:10px;z-index:25;pointer-events:auto;
+  background:rgba(11,16,26,.92);border:1px solid rgba(185,242,58,.45);
+  box-shadow:0 10px 30px rgba(0,0,0,.65);backdrop-filter:blur(6px);
+}
+body.touch-edit #touchHud .t-edit-bar.bottom{top:auto;bottom:max(8px,env(safe-area-inset-bottom,0px))}
+#touchHud .te-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#touchHud .te-head{justify-content:space-between}
+#touchHud .te-name{font-size:12.5px;color:#b9f23a;letter-spacing:.04em;margin-right:auto}
+#touchHud .te-sliders{gap:14px}
+#touchHud .te-sl{display:flex;align-items:center;gap:6px;flex:1 1 170px;font-size:11px;font-weight:700}
+#touchHud .te-sl input{flex:1 1 auto;min-width:80px}
+#touchHud .te-sl b{min-width:36px;text-align:right;font-variant-numeric:tabular-nums;color:#4fe3ff}
 
 /* ---------- Kompaktes HUD im Touch-Modus ---------- */
 body.touch-ui #topLeft{
@@ -129,17 +173,17 @@ body.touch-ui #hComboX{font-size:12px}
 body.touch-ui #topRight{
   right:max(8px,env(safe-area-inset-right,0px));top:max(6px,env(safe-area-inset-top,0px));gap:2px;
 }
-body.touch-ui #minimap{width:76px;height:76px}
+body.touch-ui #minimap{width:74px;height:74px}
 body.touch-ui #hClock,body.touch-ui #hBiome,body.touch-ui #fps{font-size:9.5px}
-body.touch-ui #killfeed{right:max(8px,env(safe-area-inset-right,0px));top:116px;font-size:10px}
+body.touch-ui #killfeed{right:max(8px,env(safe-area-inset-right,0px));top:114px;font-size:10px}
 
-body.touch-ui #bossBar{top:44px;width:min(320px,46vw);font-size:11px}
+body.touch-ui #bossBar{top:44px;width:min(300px,44vw);font-size:11px}
 body.touch-ui #modeHud{top:44px;font-size:11px;min-width:0}
 
-/* Lebensanzeige kompakt unter topLeft, damit der Stick frei bleibt */
+/* Lebensanzeige kompakt unter topLeft */
 body.touch-ui #vitals{
-  left:max(8px,env(safe-area-inset-left,0px));top:calc(62px + env(safe-area-inset-top,0px));bottom:auto;
-  width:154px;gap:3px;
+  left:max(8px,env(safe-area-inset-left,0px));top:calc(58px + env(safe-area-inset-top,0px));bottom:auto;
+  width:150px;gap:3px;
 }
 body.touch-ui #lvlRow{font-size:10px;gap:5px}
 body.touch-ui .vbar{height:15px}
@@ -148,55 +192,45 @@ body.touch-ui .vbar span{font-size:10px}
 body.touch-ui #hPts{display:none}
 body.touch-ui #abilities{display:none}
 
-/* Munition & Waffenleiste zentriert unten, direkt antippbar */
+/* Munition & Waffenleiste */
 body.touch-ui #weaponBox{
-  left:50%;right:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px));
-  transform:translateX(-50%);text-align:center;min-width:0;
+  position:fixed;left:50%;right:auto;bottom:auto;
+  transform:translate(-50%,-50%);text-align:center;min-width:0;
 }
-body.touch-ui #weaponBox .ammo span{font-size:26px}
-body.touch-ui #weaponBox .ammo small{font-size:13px}
-body.touch-ui #weaponName{font-size:11px}
+body.touch-ui #weaponBox .ammo span{font-size:24px}
+body.touch-ui #weaponBox .ammo small{font-size:12px}
+body.touch-ui #weaponName{font-size:10.5px}
 body.touch-ui #weaponAffix{display:none}
-body.touch-ui #reloadBar{width:110px;margin:2px auto}
+body.touch-ui #reloadBar{width:100px;margin:2px auto}
 
 body.touch-ui #slots{
-  left:50%;right:auto;bottom:max(6px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);
-  max-width:calc(100vw - 370px);overflow-x:auto;gap:4px;padding:2px;
-  pointer-events:auto;touch-action:pan-x;z-index:9;scrollbar-width:none;
+  position:fixed;max-width:min(286px,calc(100vw - 360px));overflow-x:auto;gap:4px;padding:2px;
+  pointer-events:auto;touch-action:pan-x;z-index:9;scrollbar-width:none;transform-origin:center;
 }
 body.touch-ui #slots::-webkit-scrollbar{display:none}
-body.touch-ui .slot{
-  flex:0 0 auto;width:44px;height:36px;padding:2px 4px;font-size:9px;
-}
+body.touch-ui .slot{flex:0 0 auto;width:42px;height:35px;padding:2px 4px;font-size:8.5px}
 body.touch-ui .slot b{font-size:9px}
 body.touch-ui .slot.cur{transform:translateY(-2px)}
 
 body.touch-ui #buildBar{
-  bottom:max(6px,env(safe-area-inset-bottom,0px));
-  max-width:calc(100vw - 360px);pointer-events:auto;z-index:9;
+  position:fixed;max-width:min(300px,calc(100vw - 340px));pointer-events:auto;z-index:9;transform-origin:center;
 }
 body.touch-ui #buildBar .mats{max-width:100%;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}
 body.touch-ui #buildBar .mats::-webkit-scrollbar{display:none}
-body.touch-ui .mat{flex:0 0 auto;min-width:48px;padding:3px 5px;font-size:9.5px}
+body.touch-ui .mat{flex:0 0 auto;min-width:46px;padding:3px 5px;font-size:9.5px}
 body.touch-ui .mat b{font-size:12px}
 body.touch-ui #buildBar .hint{display:none}
 
-body.touch-ui #prompt{
-  pointer-events:auto;z-index:9;top:calc(50% + 40px);font-size:12px;padding:5px 11px;
-}
+body.touch-ui #prompt{pointer-events:auto;z-index:9;top:calc(50% + 40px);font-size:12px;padding:5px 11px}
 body.touch-ui #toasts{bottom:100px}
 
 /* ---------- Schmale Hochformat-Smartphones (Portrait) ---------- */
 @media (max-width:560px){
-  #touchHud .t-top{left:8px;transform:none;gap:4px}
   #touchHud .tb-sm{height:28px;min-width:28px;padding:0 7px;font-size:10.5px}
-  body.touch-ui #topLeft{top:calc(40px + env(safe-area-inset-top,0px))}
-  body.touch-ui #vitals{top:calc(96px + env(safe-area-inset-top,0px))}
-  #touchHud .t-rotate{top:calc(150px + env(safe-area-inset-top,0px))}
-  body.touch-ui #slots{max-width:calc(100vw - 24px);bottom:calc(232px + env(safe-area-inset-bottom,0px))}
-  body.touch-ui #buildBar{max-width:calc(100vw - 24px);bottom:calc(232px + env(safe-area-inset-bottom,0px))}
-  body.touch-ui #weaponBox{bottom:calc(274px + env(safe-area-inset-bottom,0px))}
-  #touchHud .t-quick{bottom:calc(150px + env(safe-area-inset-bottom,0px));max-width:175px}
+  body.touch-ui #topLeft{top:calc(44px + env(safe-area-inset-top,0px))}
+  body.touch-ui #vitals{top:calc(98px + env(safe-area-inset-top,0px))}
+  #touchHud .t-rotate{top:calc(152px + env(safe-area-inset-top,0px))}
+  body.touch-ui #slots,body.touch-ui #buildBar{max-width:calc(100vw - 24px)}
   body.touch-ui #minimap{width:64px;height:64px}
 }
 

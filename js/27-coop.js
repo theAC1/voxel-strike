@@ -18,7 +18,7 @@ const CO={down:false,bleed:false,safeT:-9,graceT:0,rev:null,pingT:-9,myPings:[],
   dn:new Map(),                      /* Host: id -> {t Restzeit · g Frist ruht bis · up schon aufgehoben} */
   st:new Map(),                      /* Host: je Spieler Ping-Zeiten, Ping-Platz und laufendes Aufheben */
   mk:new Map()};                     /* Marken über gefallenen Mitspielern */
-const coopOn=()=>NET.mode!=='solo';
+const coopOn=()=>NET.mode!=='solo'&&!rule('pvp');
 const coopName=id=>id===NET.id?cleanName(SET.name):(NET.names.get(id)||(NET.players.get(id)||{}).name||'Spieler');
 const coopNow=()=>performance.now()/1000;
 const reviveT=by=>mod('reviveT',COOP.reviveT,by);              /* Dauer des Aufhebens je Helfer */
