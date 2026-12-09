@@ -84,6 +84,7 @@ function bindSettings(){
   range('setSens','sens','vSens',v=>v.toFixed(2));
   range('setFov','fov','vFov',v=>v+'°');
   range('setVol','vol','vVol',v=>Math.round(v*100)+' %');
+  range('setMus','mus','vMus',v=>Math.round(v*100)+' %');
   range('setDist','dist','vDist',v=>v+' m');
   UI.setScale.value=String(SET.scale);
   UI.setScale.addEventListener('change',()=>{SET.scale=clamp(+UI.setScale.value||1,.5,1);applySettings();onResize();});
