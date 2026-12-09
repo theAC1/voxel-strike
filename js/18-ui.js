@@ -353,10 +353,10 @@ function setScoreboard(v){
   if(v)renderScoreboard();
 }
 function renderScoreboard(){
-  const rows=[[cleanName(SET.name)+' (du)',G.score,G.kills,PR.lvl,hpPct()+' %']];
-  for(const o of NET.players.values())rows.push([o.name,o.score,o.kills,o.lvl||1,(o.fl&2?0:Math.ceil(o.hp))+' %']);
+  const rows=[mod('scoreRow',[cleanName(SET.name)+' (du)',G.score,G.kills,PR.lvl,hpPct()+' %'],null)];
+  for(const o of NET.players.values())rows.push(mod('scoreRow',[o.name,o.score,o.kills,o.lvl||1,(o.fl&2?0:Math.ceil(o.hp))+' %'],o));
   rows.sort((a,b)=>b[1]-a[1]);
-  const kids=[el('h3','',MODES[G.mode].name+' · Welle '+G.wave+' · '+(NET.mode==='solo'?'Einzelspieler':'Koop')),makeTable(['Spieler','Punkte','Kills','Stufe','Leben'],rows)];
+  const kids=[el('h3','',MODES[G.mode].name+' · Welle '+G.wave+' · '+(NET.mode==='solo'?'Einzelspieler':'Koop')),makeTable(mod('scoreHead',['Spieler','Punkte','Kills','Stufe','Leben']),rows)];
   if(NET.mode==='host'&&NET.invite.length)kids.push(el('div','inv','Einladung: '+NET.invite.join('  ·  ')));
   UI.scoreboard.replaceChildren(...kids);
 }

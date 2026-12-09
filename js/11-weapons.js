@@ -188,7 +188,7 @@ function mineBlock(bh){
   if(W.mineP>=bd.hp){W.mineKey=-1;W.mineP=0;harvestBlock(bh.x,bh.y,bh.z,t);}
 }
 function harvestBlock(x,y,z,t){
-  if(t===B.CRATE){request('open',{x,y,z});return;}
+  if(t===B.CRATE){fire('crateOpen',x,y,z);request('open',{x,y,z});return;}
   request('edits',{l:[bIdx(x,y,z),0]});
   const give=BLOCKS[t].give;
   if(give){addMat(give[0],give[1]);popup('+'+give[1]+' '+MAT_NAMES[give[0]],'mat');}
@@ -220,6 +220,7 @@ function throwRelease(){
   inv.throw[inv.thr]--;W.grenCd=.6;W.swing=1;
   launchProj(THROW[inv.thr].proj,t.pos,t.vel,{dmg:D.dmg*boomMul(),r:D.r,bp:D.bp});
   sfx('throw');
+  fire('thrown',inv.thr,t.pos,t.vel);
 }
 function cycleThrow(){
   const i=THROW_ORDER.indexOf(inv.thr);
@@ -256,7 +257,7 @@ function addProj(kind,x,y,z,vx,vy,vz,o){
   return p;
 }
 function launchProj(kind,pos,vel,o){
-  addProj(kind,pos[0],pos[1],pos[2],vel[0],vel[1],vel[2],Object.assign({auth:true,team:'p'},o));
+  addProj(kind,pos[0],pos[1],pos[2],vel[0],vel[1],vel[2],mod('projOpts',Object.assign({auth:true,team:'p'},o),kind));
   request('proj',{k:kind,p:pos.map(r2),v:vel.map(r2)});
 }
 function enemyProj(kind,pos,vel,dmg,st){
@@ -375,7 +376,7 @@ function onBoom(d){
   if(!hostile&&!mine)return;
   const f=1-clamp(dist/reach,0,1),kb=(hostile?9:17)*f/(dist||1);
   P.vx+=dx*kb;P.vy+=Math.max(dy,.4)*kb+3*f;P.vz+=dz*kb;P.grounded=false;      /* Raketensprung */
-  damagePlayer(Math.min(70,d.dmg*f*(hostile?1:.3)),d.x,d.z,!hostile);
+  damagePlayer(mod('boomDmgIn',Math.min(70,d.dmg*f*(hostile?1:.3)),d,hostile),d.x,d.z,!hostile);
   if(hostile&&d.st)applyStatus(d.st);
   else if(d.k==='ember')applyStatus('burn',2);
 }

@@ -39,8 +39,8 @@ const P={x:0,y:0,z:0,vx:0,vy:0,vz:0,hw:.3,hh:1.8,eye:1.62,grounded:false,hp:100,
 
 /* Inventar */
 const inv={weapons:{},cur:'pistol',last:'pick',throw:{frag:2,molotov:1,frost:0},thr:'frag',mats:{},gear:{},res:{}};   /* gear = Geräte (Gleiter, Drohne) · res = Biom-Rohstoffe */
-/* Fortschritt: Stufe, Erfahrung, Fähigkeitspunkte, Splitter (Währung), Medikits, Schildzellen, laufende Segen */
-const PR={lvl:1,xp:0,pts:0,perks:{},shards:0,med:1,cell:0,buffs:{},useCd:0};
+/* Fortschritt: Stufe, Erfahrung, Fähigkeitspunkte, Splitter (Währung), Medikits, Schildzellen, laufende Segen, Relikte */
+const PR={lvl:1,xp:0,pts:0,perks:{},shards:0,med:1,cell:0,buffs:{},useCd:0,relics:{}};
 /* Laufzeitzustand der Waffe in der Hand */
 const W={cd:0,reloading:false,reloadT:0,reloadMax:1,swing:0,recoil:0,switchT:0,flash:0,bloom:0,zoom:0,zlvl:0,grenCd:0,aimThrow:false,
   mineKey:-1,mineP:0,muzzle:[0,0,0]};

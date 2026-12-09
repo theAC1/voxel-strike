@@ -249,7 +249,7 @@ const MODES={
     core:true,respawn:'always',firstT:75,interT:45,bossT:60,budgetMul:1.15},
   expedition:{name:'Expedition',desc:'Aufträge in den Biomen, Rohstoffe sammeln, an der Werkbank herstellen.',soon:true,
     waves:false,missions:true,supply:false,respawn:'always'},
-  hardcore:{name:'Hardcore',desc:'Ein Leben, härtere Wellen – dafür nach jeder Welle ein Relikt.',soon:true,
+  hardcore:{name:'Hardcore',desc:'Ein Leben, härtere Wellen – dafür nach jeder Welle ein Relikt.',
     relics:true,respawn:'never',saves:'suspend',budgetMul:1.25,eliteFrom:2,variantFrom:2,regenBase:30,priceMul:1.5,scoreMul:1.5}
 };
 const MODE_ORDER=['waves','core','expedition','hardcore'];
