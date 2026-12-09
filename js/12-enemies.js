@@ -5,6 +5,7 @@ let frameTargets=[];
 function refreshTargets(){
   frameTargets=[{id:NET.id,x:P.x,y:P.y,z:P.z,hh:P.hh,dead:P.dead}];
   for(const o of NET.players.values())frameTargets.push({id:o.id,x:o.x,y:o.y,z:o.z,hh:1.8,dead:!!(o.fl&2)});
+  mod('targets',frameTargets);
 }
 function allTargets(){return frameTargets;}
 const playerCount=()=>1+NET.players.size;
@@ -36,7 +37,8 @@ function makeEnemy(type,x,y,z,elite,v){
 const espeed=e=>mod('enemySpeed',e.speed*(e.slowT>0?(ENEMY[e.type].boss?.7:.4):1),e);
 /* Freie Stelle 22–38 m von einem der Ziele entfernt, aber nicht direkt neben einem Spieler */
 function findSpawnSpot(type,ts){
-  const D=ENEMY[type];
+  const D=ENEMY[type],m=mod('spawnSpot',null,type,ts);
+  if(m)return m;
   for(let tries=0;tries<16;tries++){
     const t=pickRandom(ts),a=Math.random()*Math.PI*2,r=22+Math.random()*16;
     const x=clamp(Math.round(t.x+Math.cos(a)*r),3,WX-4),z=clamp(Math.round(t.z+Math.sin(a)*r),3,WZ-4);
@@ -105,7 +107,7 @@ function pickTarget(e,dt){
     }
     e.tgt=t?t.id:0;
   }
-  return t;
+  return mod('target',t,e,dt);
 }
 /* Bodenbewegung auf das Ziel zu: Stufen überspringen, Festhängen erkennen, graben oder ausweichen.
    keep = Wunschabstand (Fernkämpfer) */
@@ -178,6 +180,7 @@ function tryMelee(e,t,d){
   if(e.cd>0||d>e.hw+D.reach-.3||Math.abs(t.y-e.y)>e.hh+.6)return;
   const heavy=!!D.smash;
   e.cd=heavy?1.5:1;e.atk=1;
+  if(mod('melee',false,e,t))return;                               /* ein Modul nimmt den Schlag an (Ziel ist kein Spieler) */
   const V=variantOf(e);
   emitEv('dmg',{to:t.id,a:Math.round(e.dmg),x:r2(e.x),z:r2(e.z),kb:heavy?9:3,st:(V&&V.st)||''});
 }
@@ -369,6 +372,7 @@ function damageEnemy(e,dmg,head,dx,dz,by,km){
   if(e.dead||!(dmg>0))return;
   dmg=mod('enemyDmg',dmg,e,by);
   e.hp-=dmg;e.flash=.18;
+  fire('enemyDmg',e,dmg,by);
   const l=Math.hypot(dx,dz)||1,k=clamp(dmg*.09*(km||1)/(e.hw*e.hw*11),0,9);
   e.kx=clamp(e.kx+dx/l*k,-10,10);e.kz=clamp(e.kz+dz/l*k,-10,10);
   if(e.hp<=0)killEnemy(e,by,head);

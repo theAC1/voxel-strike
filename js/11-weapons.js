@@ -193,6 +193,7 @@ function mineBlock(bh){
 }
 function harvestBlock(x,y,z,t){
   if(t===B.CRATE){fire('crateOpen',x,y,z);request('open',{x,y,z});return;}
+  if(mod('harvest',false,bIdx(x,y,z),t))return;                   /* ein Modul baut diesen Block selbst ab (Geräte) */
   request('edits',{l:[bIdx(x,y,z),0]});
   const give=BLOCKS[t].give;
   if(give){addMat(give[0],give[1]);popup('+'+give[1]+' '+MAT_NAMES[give[0]],'mat');}
@@ -367,6 +368,7 @@ function doBoom(d,by){
     }
     if(out.length)emitEv('edits',{l:out});
   }
+  fire('boomAuth',{x,y,z,r,dmg,by,k});
   emitEv('boom',{x,y,z,r,dmg,by,k,st:typeof d.st==='string'?d.st:''});
 }
 function explodeBarrel(x,y,z,by){

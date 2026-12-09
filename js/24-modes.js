@@ -39,6 +39,10 @@
      camp(at,y,put)        Weltgenerator baut das Startlager: at(u,v)->[x,z] · y = Boden · put(u,v,dy,block) ohne Änderungsprotokoll
      harvest([x,y,z],block) eigener Spieler hat einen Block abgebaut (nach dem Wunsch 'edits')
      missionDone(auftrag)  Auftrag der Expedition erfüllt (bei allen) · auftrag={id,k,bio,lv,rep,sh,rs,bp}
+     gen(lager)            Weltgenerator ist fertig: eigene Bauten mit gset() setzen (lager = {ox,oz,bx,bz} des Startlagers)
+     blockSet(i,alt,neu)   ein Block ändert sich (Generator, Spielstand, Netz, Bauen) – bei allen
+     enemyDmg(e,dmg,von)   Gegner nimmt Schaden (nur Host/Solo) · von = Spieler-ID, 0 = Gegner, −1 = Geschütz/Gerät
+     boomAuth(d)           Explosion beim Host/Solo, vor dem Ereignis 'boom' · d={x,y,z,r,dmg,by,k}
 
    Rechenwerte  addMod(name,fn(v,a,b)->v) – abgefragt mit mod(name,v,a,b)
      maxHp · maxArmor · throwMax(v,sorte) · boomMul · dashCd · medMax · cellMax · medHeal · regenCap · moveSpeed · airJumps
@@ -65,6 +69,12 @@
      lootValid(false,beute)->true = eigene Beuteart ist gültig (Prüfung bei allen) · waveLabel(text) Wellenangabe der Punktetafel
      regenWorld(false)->true = newRun() erzeugt die Welt auch bei gleichem Seed neu (Lager hängt vom Modus ab)
      pickOk(true,beute,von)->false = Host lehnt den Wunsch 'pick' dieses Spielers ab (Beute gehört jemand anderem)
+     regen(false,seed)->true = die Welt entsteht beim Start neu, auch wenn Seed und Welt unberührt sind
+     targets(liste) weitere Ziele für Gegner anhängen, z. B. {id:0,core:true,x,y,z,hh,dead} · target(ziel,gegner,dt) Zielwahl je Gegner
+     spawnSpot(null,typ,ziele)->[x,y,z] eigener Ort für neue Gegner · melee(false,gegner,ziel)->true = Modul nimmt den Nahkampftreffer an
+     place(false,baustoff)->true = Modul setzt den gewählten Baustoff selbst · tilePainters(tabelle) eigene Texturen (siehe addTile)
+     harvest(false,i,typ)->true = Modul baut den Block selbst ab (eigener Spieler, statt Wunsch 'edits' und Ertrag)
+     energyMax(v) Energie-Kapazität · devAnchor(null)->{x,z,r,name} Umkreis, in dem Geräte stehen dürfen (32-devices.js)
 
    Tabellen  REQ[k]=fn(d,from) · EV[k]=fn(d) · FX[k]=fn(d) · KEYDOWN/KEYUP[code]=fn(e) · MOUSEDOWN[taste]=fn(e)
              INTERACT.push(fn()->bool) · PROMPTS.push(fn()->text) · BUY[k]=fn()->bool (+ Eintrag in SHOP)

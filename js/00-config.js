@@ -242,14 +242,15 @@ const MAX_MED=3,MAX_CELL=3;
    Der Code fragt Regeln ab (rule('respawn')), nie den Modusnamen. Fehlt eine Regel, gilt der Wert von «waves».
    waves = Wellen laufen automatisch · respawn = 'solo-end' | 'always' | 'never' · saves = 'free' | 'suspend'
    firstT/interT/bossT = Pause vor der ersten Welle / zwischen Wellen / vor Boss-Wellen (0 = wie interT)
+   core = Reaktor im Lager (33-core.js) · devices = Fallen, Türme und Energie (32-devices.js)
    soon = Modus ist noch nicht spielbar (Karte im Menü gesperrt) */
 const GEN_VERSION=2;               /* Version des Weltgenerators: weicht sie im Spielstand ab, entsteht die Welt neu */
 const MODES={
   waves:{name:'Überleben',desc:'Welle um Welle überleben, plündern, bauen und aufsteigen.',
     waves:true,core:false,missions:false,relics:false,supply:true,respawn:'solo-end',saves:'free',
     firstT:14,interT:15,bossT:0,budgetMul:1,eliteFrom:4,variantFrom:4,regenBase:60,priceMul:1,scoreMul:1},
-  core:{name:'Kernverteidigung',desc:'Beschütze den Reaktor im Lager mit Mauern, Fallen und Türmen.',soon:true,
-    core:true,respawn:'always',firstT:75,interT:45,bossT:60,budgetMul:1.15},
+  core:{name:'Kernverteidigung',desc:'Beschütze den Reaktor im Lager mit Mauern, Fallen und Türmen.',
+    core:true,devices:true,respawn:'always',firstT:75,interT:45,bossT:60,budgetMul:1.15},
   expedition:{name:'Expedition',desc:'Aufträge in den Biomen, Rohstoffe sammeln, an der Werkbank herstellen.',
     waves:false,missions:true,supply:false,respawn:'always',variantFrom:99},
   hardcore:{name:'Hardcore',desc:'Ein Leben, härtere Wellen – dafür nach jeder Welle ein Relikt.',

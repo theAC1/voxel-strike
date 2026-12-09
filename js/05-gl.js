@@ -246,7 +246,7 @@ function onResize(){
 /* ---------- Prozedurale Texturen (16x16 je Block-Seite, als Textur-Array) ---------- */
 function buildTextures(){
   const N=TILES.length,data=new Uint8Array(16*16*4*N),rnd=mulberry32(1337);
-  const painters=tilePainters(rnd);
+  const painters=mod('tilePainters',tilePainters(rnd));
   TILES.forEach((name,layer)=>{
     const put=(x,y,c,a)=>{
       const i=((layer*16+y)*16+x)*4;
