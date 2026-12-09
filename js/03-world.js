@@ -33,6 +33,7 @@ function trackBlock(i,x,y,z,old,t){
   if(old===B.TURRET)turrets.delete(i);
   if(emitsLight(t,x,z))lamps.set(i,[x+.5,y+.5,z+.5,t]);
   if(t===B.TURRET)turrets.set(i,{x:x+.5,y:y+.5,z:z+.5,cd:0,yaw:0});
+  fire('blockSet',i,old,t);
 }
 /* Generator-Setzer: ohne Änderungsprotokoll */
 function gset(x,y,z,t){
@@ -74,6 +75,7 @@ function genWorld(seed){
   const camp=campSpot(rnd);
   genPlants(rnd,worldSeed,camp);
   genStructures(rnd,camp);
+  fire('gen',camp);                                                  /* Module setzen eigene Bauten (nach allem anderen: der Zufallsstrom bleibt gleich) */
   for(let z=0;z<WZ;z++)for(let x=0;x<WX;x++)updTop(x,z);
 }
 function rndShuffle(a,rnd){
@@ -448,6 +450,7 @@ function buildCamp(c){
   }
   put(0,1,0,B.VENDOR);put(1,1,0,B.CRATE);
   put(3,-1,0,B.LOG);put(3,-1,1,B.LOG);put(3,-1,2,B.LAMP);
+  fire('camp',at,y,put);
 }
 /* Schrein: Sockel 5×5, Podest 3×3, darauf der Schreinblock; an den Ecken 2–4 niedrige Säulen */
 function buildShrine(rnd,s){

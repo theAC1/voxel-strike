@@ -1,0 +1,6 @@
+/* Wetter-Ereignisse: Name des Ereignisses unter der Wellenanzeige */
+#hEvent{grid-column:1/-1;display:none;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+  text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.7)}
+#hEvent.on{display:block}
+#hEvent.pre{animation:wxPulse 1s ease-in-out infinite}
+@keyframes wxPulse{50%{opacity:.45}}

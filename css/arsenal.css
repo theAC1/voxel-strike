@@ -1,0 +1,4 @@
+/* arsenal: Waffenleiste und Ladebalken für Flammenwerfer, Armbrust, Tesla-Kanone, Kettensäge (Issue #8) */
+.slot.ars:not(.own){display:none}              /* die vier neuen Plätze erscheinen erst mit der Waffe – bis zu elf Plätze */
+#arsCharge{left:50%;top:calc(50% + 34px);width:70px;height:5px;margin-left:-35px;background:rgba(0,0,0,.55);border-radius:3px;opacity:0;overflow:hidden}
+#arsCharge i{display:block;height:100%;width:0;background:var(--cyan);box-shadow:0 0 6px var(--cyan)}

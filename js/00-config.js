@@ -3,13 +3,14 @@
    VOXEL STRIKE – Konstanten und Datentabellen
    (Blöcke, Waffen, Gegner, Seltenheiten, Beute)
    ============================================================ */
-const VERSION='3.0';
+const VERSION='4.0';
 const WX=256,WY=64,WZ=256,CH=16,NCX=WX/CH,NCZ=WZ/CH,SEA=13,GRAV=26;
 
 const B={AIR:0,GRASS:1,DIRT:2,STONE:3,LOG:4,LEAF:5,SAND:6,BEDROCK:7,WATER:8,SNOW:9,PLANK:10,BRICK:11,
   METAL:12,GLASS:13,LAMP:14,CRATE:15,BARREL:16,ORE:17,PAD:18,MOSS:19,CACTUS:20,PINE:21,
   MUD:22,ASH:23,BASALT:24,LAVA:25,ICE:26,MYCEL:27,STEM:28,CAP:29,CRYSTAL:30,DEADWOOD:31,AUTUMN:32,SWLEAF:33,
-  SHRINE:34,VENDOR:35,TURRET:36,SANDSTONE:37};
+  SHRINE:34,VENDOR:35,TURRET:36,SANDSTONE:37,
+  BOARD:48,BENCH:49,NEST:50,MAST:51,MASTON:52,GEODE:53};       /* 48–55: Expedition (34-expedition.js) */
 
 /* Reihenfolge = Layer-Index im Textur-Array. Ab 'lamp' leuchten alle Texturen selbst (Shader: uLamp = erster leuchtender Layer) */
 const TILES=['grass_top','grass_side','dirt','stone','log_side','log_top','leaf','sand','bedrock','water','snow',
@@ -17,7 +18,9 @@ const TILES=['grass_top','grass_side','dirt','stone','log_side','log_top','leaf'
   'pad_top','moss','cactus_side','cactus_top','pine',
   'mud','ash','basalt','ice','mycel_top','mycel_side','stem','cap_side','cap_top','deadwood','autumn','swleaf',
   'shrine_side','vendor_side','vendor_top','turret_side','turret_top','sandstone',
-  'lamp','lava','crystal','cap_glow','shrine_top'];
+  'board_side','bench_side','bench_top','mast_side',
+  'lamp','lava','crystal','cap_glow','shrine_top',
+  'nest','mast_on','geode'];
 function tileIndex(n){const i=TILES.indexOf(n);if(i<0)throw new Error('Unbekannte Textur: '+n);return i;}
 
 /* hp = Spitzhacken-Schläge · soft = normale Gegner können den Block einreissen · give = [Block,Anzahl] beim Abbau
@@ -234,5 +237,26 @@ const SHOP=[
   {k:'weapon', name:'Waffenkiste',     desc:'zufällige Waffe, mindestens selten',cost:90}
 ];
 const MAX_MED=3,MAX_CELL=3;
+
+/* ---------- Spielmodi ----------
+   Der Code fragt Regeln ab (rule('respawn')), nie den Modusnamen. Fehlt eine Regel, gilt der Wert von «waves».
+   waves = Wellen laufen automatisch · respawn = 'solo-end' | 'always' | 'never' · saves = 'free' | 'suspend'
+   firstT/interT/bossT = Pause vor der ersten Welle / zwischen Wellen / vor Boss-Wellen (0 = wie interT)
+   core = Reaktor im Lager (33-core.js) · devices = Fallen, Türme und Energie (32-devices.js)
+   soon = Modus ist noch nicht spielbar (Karte im Menü gesperrt) */
+const GEN_VERSION=3;               /* Version des Weltgenerators: weicht sie im Spielstand ab, entsteht die Welt neu */
+const MODES={
+  waves:{name:'Überleben',desc:'Welle um Welle überleben, plündern, bauen und aufsteigen.',
+    waves:true,core:false,missions:false,relics:false,supply:true,respawn:'solo-end',saves:'free',
+    firstT:14,interT:15,bossT:0,budgetMul:1,eliteFrom:4,variantFrom:4,regenBase:60,priceMul:1,scoreMul:1},
+  core:{name:'Kernverteidigung',desc:'Beschütze den Reaktor im Lager mit Mauern, Fallen und Türmen.',
+    core:true,devices:true,respawn:'always',firstT:75,interT:45,bossT:60,budgetMul:1.15},
+  expedition:{name:'Expedition',desc:'Aufträge in den Biomen, Rohstoffe sammeln, an der Werkbank herstellen.',
+    waves:false,missions:true,supply:false,respawn:'always',variantFrom:99},
+  hardcore:{name:'Hardcore',desc:'Ein Leben, härtere Wellen – dafür nach jeder Welle ein Relikt.',
+    relics:true,respawn:'never',saves:'suspend',budgetMul:1.25,eliteFrom:2,variantFrom:2,regenBase:30,priceMul:1.5,scoreMul:1.5}
+};
+const MODE_ORDER=['waves','core','expedition','hardcore'];
+const rule=k=>{const m=MODES[G.mode]||MODES.waves;return mod('rule',Object.prototype.hasOwnProperty.call(m,k)?m[k]:MODES.waves[k],k);};
 const DAY_LENGTH=420;              /* Sekunden für einen ganzen Tag */
 const SAVE_SLOTS=3;

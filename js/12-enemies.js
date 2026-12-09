@@ -5,6 +5,7 @@ let frameTargets=[];
 function refreshTargets(){
   frameTargets=[{id:NET.id,x:P.x,y:P.y,z:P.z,hh:P.hh,dead:P.dead}];
   for(const o of NET.players.values())frameTargets.push({id:o.id,x:o.x,y:o.y,z:o.z,hh:1.8,dead:!!(o.fl&2)});
+  mod('targets',frameTargets);
 }
 function allTargets(){return frameTargets;}
 const playerCount=()=>1+NET.players.size;
@@ -14,16 +15,16 @@ const sizeOf=(type,id)=>ENEMY[type].boss?1:.92+hash2(id,7,3)*.16;
 /* Biom-Variante: die meisten Gegner passen sich dem Biom an, in dem sie erscheinen */
 function rollVariant(x,z){
   const v=(BIOMES[biomeAt(Math.floor(x),Math.floor(z))]||BIOMES[0]).variant;
-  if(v)return Math.random()<.7?v:0;
+  if(v)return runRnd('variant',G.wave,G.queue.length)<.7?v:0;
   const wv=waveVariant(G.wave);                                       /* neutrales Biom (Wiese, Fels, Herbst): Variante der Welle mischt sich ein */
-  return wv&&Math.random()<Math.min(.5,.14+.04*(G.wave-4))?wv:0;
+  return wv&&runRnd('variant',G.wave,G.queue.length)<Math.min(.5,.14+.04*(G.wave-rule('variantFrom')))?wv:0;
 }
 /* Ab Welle 4 bringt jede Welle eine eigene Variante mit – je Welt in anderer Reihenfolge */
-const waveVariant=w=>w<4?0:1+Math.floor(hash2(w,worldSeed%977,17)*(VARIANTS.length-1))%(VARIANTS.length-1);
+const waveVariant=w=>w<rule('variantFrom')?0:1+Math.floor(hash2(w,worldSeed%977,17)*(VARIANTS.length-1))%(VARIANTS.length-1);
 const variantOf=e=>VARIANTS[e.v]||null;
 function makeEnemy(type,x,y,z,elite,v){
   const D=ENEMY[type],id=nextEnemyId++,sz=sizeOf(type,id),sc=(elite?1.2:1)*sz,lvl=Math.max(0,G.wave-1);
-  if(v===undefined)v=D.boss?0:rollVariant(x,z);
+  if(v===undefined)v=D.boss?0:mod('variant',rollVariant(x,z),x,z);
   const V=VARIANTS[v]||{hp:1,speed:1,dmg:1};
   const hp=D.hp*(1+.08*lvl)*(elite?2.5:1)*(D.boss?1+.5*(playerCount()-1):1)*V.hp;
   return {id,type,v,sz,x,y,z,vx:0,vy:0,vz:0,hw:D.hw*sc,hh:D.hh*sc,yaw:0,phase:Math.random()*6,hp,maxHp:hp,
@@ -33,10 +34,11 @@ function makeEnemy(type,x,y,z,elite,v){
     burnT:0,burnBy:0,burnTick:0,slowT:0};
 }
 /* Tempo inkl. Frost-Verlangsamung */
-const espeed=e=>e.speed*(e.slowT>0?(ENEMY[e.type].boss?.7:.4):1);
+const espeed=e=>mod('enemySpeed',e.speed*(e.slowT>0?(ENEMY[e.type].boss?.7:.4):1),e);
 /* Freie Stelle 22–38 m von einem der Ziele entfernt, aber nicht direkt neben einem Spieler */
 function findSpawnSpot(type,ts){
-  const D=ENEMY[type];
+  const D=ENEMY[type],m=mod('spawnSpot',null,type,ts);
+  if(m)return m;
   for(let tries=0;tries<16;tries++){
     const t=pickRandom(ts),a=Math.random()*Math.PI*2,r=22+Math.random()*16;
     const x=clamp(Math.round(t.x+Math.cos(a)*r),3,WX-4),z=clamp(Math.round(t.z+Math.sin(a)*r),3,WZ-4);
@@ -88,7 +90,7 @@ function updateEnemies(dt){
     }
     const t=pickTarget(e,dt);
     if(t){ENEMY_AI[e.type](e,t,dt);rescueLost(e,t,dt);}
-    else{e.vx=0;e.vz=0;if(!ENEMY[e.type].fly){e.vy-=GRAV*dt;moveEntity(e,dt);}}
+    else{e.vx=0;e.vz=0;if(!ENEMY[e.type].fly){e.vy-=gravNow()*dt;moveEntity(e,dt);}}
     if(e.y<-8)e.dead=true;
   }
   enemies=enemies.filter(e=>!e.dead);
@@ -105,7 +107,7 @@ function pickTarget(e,dt){
     }
     e.tgt=t?t.id:0;
   }
-  return t;
+  return mod('target',t,e,dt);
 }
 /* Bodenbewegung auf das Ziel zu: Stufen überspringen, Festhängen erkennen, graben oder ausweichen.
    keep = Wunschabstand (Fernkämpfer) */
@@ -132,7 +134,7 @@ function groundMove(e,t,dt,keep){
   const gap=e.hw+.95-d;
   if(gap>0){e.vx-=dx/d*gap*8;e.vz-=dz/d*gap*8;}                    /* Abstand halten statt im Ziel zu stehen */
   const kd=Math.max(0,1-7*dt);e.kx*=kd;e.kz*=kd;
-  if(wet)e.vy=Math.min(e.vy+30*dt,2.5);else e.vy-=GRAV*dt;
+  if(wet)e.vy=Math.min(e.vy+30*dt,2.5);else e.vy-=gravNow()*dt;
   if(e.vy<-40)e.vy=-40;
   const res=moveEntity(e,dt);
   e.x=clamp(e.x,1,WX-1);e.z=clamp(e.z,1,WZ-1);e.gr=res.grounded;
@@ -178,6 +180,7 @@ function tryMelee(e,t,d){
   if(e.cd>0||d>e.hw+D.reach-.3||Math.abs(t.y-e.y)>e.hh+.6)return;
   const heavy=!!D.smash;
   e.cd=heavy?1.5:1;e.atk=1;
+  if(mod('melee',false,e,t))return;                               /* ein Modul nimmt den Schlag an (Ziel ist kein Spieler) */
   const V=variantOf(e);
   emitEv('dmg',{to:t.id,a:Math.round(e.dmg),x:r2(e.x),z:r2(e.z),kb:heavy?9:3,st:(V&&V.st)||''});
 }
@@ -367,7 +370,9 @@ const ENEMY_AI={
 /* ---------- Schaden und Tod (Authority) ---------- */
 function damageEnemy(e,dmg,head,dx,dz,by,km){
   if(e.dead||!(dmg>0))return;
+  dmg=mod('enemyDmg',dmg,e,by);
   e.hp-=dmg;e.flash=.18;
+  fire('enemyDmg',e,dmg,by);
   const l=Math.hypot(dx,dz)||1,k=clamp(dmg*.09*(km||1)/(e.hw*e.hw*11),0,9);
   e.kx=clamp(e.kx+dx/l*k,-10,10);e.kz=clamp(e.kz+dz/l*k,-10,10);
   if(e.hp<=0)killEnemy(e,by,head);
@@ -401,6 +406,7 @@ function onKill(d){
   sfxAt(D.boss?'boss':'kill',d.x,d.y,d.z);
   if(D.boss)addLight(d.x,d.y+2,d.z,[1,.3,.6],30,.8);
   killFeed(d);
+  fire('kill',d);
   if(d.by===NET.id)addKillScore(d);
 }
 /* Mitspieler: Gegner aus Schnappschüssen weich nachführen */

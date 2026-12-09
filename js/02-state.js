@@ -5,8 +5,25 @@ let state='menu';                    /* menu | loading | playing | paused | over
 let worldReady=false;
 let time=0,lastDt=0.016;
 
+/* ---------- Erweiterungspunkte ----------
+   Module (Modi, Relikte, Geräte, …) hängen sich hier ein, statt gemeinsame Funktionen zu ändern.
+   on/fire    = Ereignisse ohne Rückgabe, z. B. 'update', 'kill', 'save' (Liste siehe js/24-modes.js)
+   addMod/mod = Rechenwerte, die mehrere Module verändern dürfen, z. B. 'maxHp', 'price' */
+const HOOKS={},MODS={};
+function on(name,fn){(HOOKS[name]||(HOOKS[name]=[])).push(fn);}
+function fire(name,a,b,c){const l=HOOKS[name];if(l)for(let i=0;i<l.length;i++)l[i](a,b,c);}
+function addMod(name,fn){(MODS[name]||(MODS[name]=[])).push(fn);}
+function mod(name,v,a,b){const l=MODS[name];if(l)for(let i=0;i<l.length;i++)v=l[i](v,a,b);return v;}
+const gravNow=()=>mod('gravity',GRAV);     /* Schwerkraft für Spieler und Gegner */
+const REQ={},EV={},FX={};                 /* weitere Wünsche fn(d,from), Ereignisse fn(d) und Effekte fn(d) */
+const KEYDOWN={},KEYUP={},MOUSEDOWN={};   /* weitere Tasten: e.code -> fn(e) · Maustasten: e.button -> fn(e) */
+const INTERACT=[],PROMPTS=[];             /* Taste E: fn() -> true, wenn behandelt · Hinweis unten: fn() -> Text oder '' */
+const BUY={};                             /* weitere Automaten-Artikel: k -> fn() -> true, wenn geliefert (Eintrag in SHOP ergänzen) */
+/* Bits im Spielerzustand, den Mitspieler sehen (o.fl) */
+const FLAG={CROUCH:1,DEAD:2,DOWN:4,GLIDE:8,CARRY:16,DRONE:32,DRONE_OFF:64,FIRE:128};
+
 /* Einstellungen (werden in localStorage gespeichert) */
-const SET={sens:1,fov:80,vol:.7,dist:150,bloom:true,scale:1,bob:true,name:'Spieler',autosave:true};
+const SET={sens:1,fov:80,vol:.7,mus:.5,dist:150,bloom:true,scale:1,bob:true,name:'Spieler',autosave:true,adsToggle:false,touchMode:'auto'};
 
 /* Kamera */
 let yaw=0,pitch=0,kick=0,kickYaw=0,shake=0,camRoll=0,fovCur=80,fovPunch=0,bobU=0,walkPhase=0,landDip=0;
@@ -22,9 +39,9 @@ const P={x:0,y:0,z:0,vx:0,vy:0,vz:0,hw:.3,hh:1.8,eye:1.62,grounded:false,hp:100,
   burnT:0,slowT:0,poisonT:0,dotT:0,prickT:0,onIce:false,onMud:false,onLava:false,biome:0};
 
 /* Inventar */
-const inv={weapons:{},cur:'pistol',last:'pick',throw:{frag:2,molotov:1,frost:0},thr:'frag',mats:{}};
-/* Fortschritt: Stufe, Erfahrung, Fähigkeitspunkte, Splitter (Währung), Medikits, Schildzellen, laufende Segen */
-const PR={lvl:1,xp:0,pts:0,perks:{},shards:0,med:1,cell:0,buffs:{},useCd:0};
+const inv={weapons:{},cur:'pistol',last:'pick',throw:{frag:2,molotov:1,frost:0},thr:'frag',mats:{},gear:{},res:{}};   /* gear = Geräte (Gleiter, Drohne) · res = Biom-Rohstoffe */
+/* Fortschritt: Stufe, Erfahrung, Fähigkeitspunkte, Splitter (Währung), Medikits, Schildzellen, laufende Segen, Relikte */
+const PR={lvl:1,xp:0,pts:0,perks:{},shards:0,med:1,cell:0,buffs:{},useCd:0,relics:{}};
 /* Laufzeitzustand der Waffe in der Hand */
 const W={cd:0,reloading:false,reloadT:0,reloadMax:1,swing:0,recoil:0,switchT:0,flash:0,bloom:0,zoom:0,zlvl:0,grenCd:0,aimThrow:false,
   mineKey:-1,mineP:0,muzzle:[0,0,0]};
@@ -37,13 +54,14 @@ let nextEnemyId=1,nextLootId=1,nextProjId=1;
 const blockDmg=new Map();
 
 /* Partie */
-const G={wave:0,waveState:'inter',interT:12,queue:[],spawnT:0,waveHit:false,dayT:.07,
+const G={mode:'waves',wave:0,waveState:'inter',interT:12,queue:[],spawnT:0,waveHit:false,dayT:.07,event:'',eventT:0,
   score:0,kills:0,combo:0,comboT:0,maxCombo:0,multiT:0,multiN:0,bossId:0,over:false,
   stats:{shots:0,hits:0,heads:0,built:0,mined:0,looted:0,dmgTaken:0,time:0}};
 
 /* Eingabe */
 const keys={};
-let firing=false,fireEdge=false,aiming=false;
+const touchIn={f:0,r:0,sprint:false};
+let firing=false,fireEdge=false,aiming=false,aimEdge=false;
 
 /* Effekte am Bildschirm */
 let vig=0,hitDirT=0,hitDirA=0;
@@ -51,11 +69,14 @@ let vig=0,hitDirT=0,hitDirA=0;
 function resetRunState(){
   enemies=[];projs=[];loot=[];particles=[];tracers=[];lights=[];timers=[];fires=[];blockDmg.clear();shrineCd.clear();
   nextEnemyId=1;nextLootId=1;nextProjId=1;
-  Object.assign(G,{wave:0,waveState:'inter',interT:12,queue:[],spawnT:0,waveHit:false,dayT:.07,
+  Object.assign(G,{wave:0,waveState:'inter',interT:12,queue:[],spawnT:0,waveHit:false,dayT:.07,event:'',eventT:0,
     score:0,kills:0,combo:0,comboT:0,maxCombo:0,multiT:0,multiN:0,bossId:0,over:false,
     stats:{shots:0,hits:0,heads:0,built:0,mined:0,looted:0,dmgTaken:0,time:0}});
   Object.assign(W,{cd:0,reloading:false,reloadT:0,swing:0,recoil:0,switchT:0,flash:0,bloom:0,zoom:0,zlvl:0,grenCd:0,aimThrow:false,mineKey:-1,mineP:0});
   Object.assign(PR,{lvl:1,xp:0,pts:0,perks:{},shards:0,med:1,cell:0,buffs:{},useCd:0});
   Object.assign(build,{on:false,mat:0,shape:0,cd:0,cells:[],rot:0});
-  kick=0;kickYaw=0;shake=0;camRoll=0;fovPunch=0;vig=0;firing=false;fireEdge=false;aiming=false;
+  kick=0;kickYaw=0;shake=0;camRoll=0;fovPunch=0;vig=0;firing=false;fireEdge=false;aiming=false;aimEdge=false;
+  touchIn.f=0;touchIn.r=0;touchIn.sprint=false;
+  inv.gear={};inv.res={};
+  fire('reset');                      /* G.mode bleibt stehen: der Modus wird vor newRun() gesetzt */
 }

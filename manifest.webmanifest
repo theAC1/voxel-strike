@@ -1,0 +1,18 @@
+{
+  "name": "VOXEL STRIKE",
+  "short_name": "Voxel Strike",
+  "description": "Koop-Voxel-Shooter – vier Modi, bauen, plündern, aufsteigen",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#05070b",
+  "theme_color": "#05070b",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

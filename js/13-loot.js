@@ -43,7 +43,7 @@ function validLoot(it){
   if(it.k==='mats')return BUILD_LIST.includes(it.b)&&it.n>0&&it.n<100;
   if(it.k==='shard')return it.n>0&&it.n<=200;
   if(it.k==='grenade')return it.t===undefined||has(THROW,it.t);
-  return it.k==='ammo'||it.k==='health'||it.k==='armor';
+  return it.k==='ammo'||it.k==='health'||it.k==='armor'||mod('lootValid',false,it);
 }
 function onLootAdd(d){
   if(!Array.isArray(d.l))return;
@@ -89,10 +89,12 @@ function updateLoot(dt){
   if(isAuth())for(const id of expired)emitEv('lootDel',{id,by:0});
 }
 function canUseLoot(l){
+  const x=mod('lootCan',null,l);
+  if(x!==null)return x;
   switch(l.k){
     case 'ammo':return Object.values(inv.weapons).some(w=>{const d=WEAPONS[w.id];return d.kind!=='melee'&&d.res!==Infinity&&w.res<wstat(w).resMax;});
-    case 'health':return P.hp<maxHp()||PR.med<MAX_MED;
-    case 'armor':return P.armor<maxArmor()||PR.cell<MAX_CELL;
+    case 'health':return P.hp<maxHp()||PR.med<medMax();
+    case 'armor':return P.armor<maxArmor()||PR.cell<cellMax();
     case 'grenade':{const t=l.t||'frag';return (inv.throw[t]|0)<throwMax(t);}
     default:return true;
   }
@@ -106,16 +108,17 @@ function addAmmo(w,mags){
 function weaponLabel(w){return RARITY[w.rar].name+' · '+WEAPONS[w.id].name+(w.lvl?' +'+w.lvl:'')+(w.affix?' ['+AFFIX[w.affix].name+']':'');}
 function applyLoot(l){
   G.stats.looted++;
+  if(mod('lootApply',false,l))return;
   switch(l.k){
     case 'weapon':applyWeaponLoot(l.w);break;
     case 'ammo':for(const id in inv.weapons)addAmmo(inv.weapons[id],1.5);popup('+Munition','ammo');sfx('pickup');break;
     case 'health':                                              /* bei vollem Leben wandert die Heilung als Medikit in den Rucksack */
       if(P.hp<maxHp()){healPlayer(35);popup('+35 LP','heal');}
-      else{PR.med=Math.min(MAX_MED,PR.med+1);popup('+Medikit (H)','heal');}
+      else{PR.med=Math.min(medMax(),PR.med+1);popup('+Medikit (H)','heal');}
       sfx('pickup');break;
     case 'armor':
       if(P.armor<maxArmor()){P.armor=Math.min(maxArmor(),P.armor+35);popup('+35 Schild','armor');}
-      else{PR.cell=Math.min(MAX_CELL,PR.cell+1);popup('+Schildzelle (J)','armor');}
+      else{PR.cell=Math.min(cellMax(),PR.cell+1);popup('+Schildzelle (J)','armor');}
       sfx('pickup');break;
     case 'grenade':{
       const t=has(THROW,l.t)?l.t:'frag';

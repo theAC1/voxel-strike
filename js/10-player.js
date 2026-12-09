@@ -28,25 +28,27 @@ function updatePlayer(dt){
   if(P.dead){updateDead(dt);updateCamera(dt,0);return;}
   if(overlaps(P.x,P.y,P.z,P.hw,P.hh))P.y+=.25;                    /* aus Blöcken befreien */
   const inp=state==='playing';
-  const mf=inp?(keys.KeyW?1:0)-(keys.KeyS?1:0):0,mr=inp?(keys.KeyD?1:0)-(keys.KeyA?1:0):0;
+  if(inp&&typeof updateKeyLook==='function')updateKeyLook(dt);
+  let mf=inp?(keys.KeyW?1:0)-(keys.KeyS?1:0):0,mr=inp?(keys.KeyD?1:0)-(keys.KeyA?1:0):0;
+  if(inp&&(touchIn.f||touchIn.r)){mf=clamp(mf+touchIn.f,-1,1);mr=clamp(mr+touchIn.r,-1,1);}
   const sy=Math.sin(yaw),cy=Math.cos(yaw);
   let wx=-sy*mf+cy*mr,wz=-cy*mf-sy*mr;
-  const wl=Math.hypot(wx,wz);
+  const wl=Math.hypot(wx,wz),wmag=Math.min(1,wl);
   if(wl>0){wx/=wl;wz/=wl;}
   P.inWater=getB(Math.floor(P.x),Math.floor(P.y+.7),Math.floor(P.z))===B.WATER;
   P.headWater=getB(Math.floor(P.x),Math.floor(P.y+P.eye),Math.floor(P.z))===B.WATER;
   const crouch=inp&&!!keys.KeyC;
   updateStance(crouch,dt);
   const low=P.hh<1.5;
-  P.sprinting=inp&&!!(keys.ShiftLeft||keys.ShiftRight)&&mf>0&&!low&&!P.inWater&&W.zoom<.3&&!W.aimThrow;
+  P.sprinting=inp&&((keys.ShiftLeft||keys.ShiftRight)||touchIn.sprint)&&mf>.25&&!low&&!P.inWater&&W.zoom<.3&&!W.aimThrow;
   if(P.wantDash){P.wantDash=false;if(inp)tryDash(wx,wz);}
   handleJump(wx,wz,wl);
   if(P.dashT>0){
     P.dashT-=dt;P.vx=P.dashX*20;P.vz=P.dashZ*20;P.vy=0;
     if(P.dashT<=0){P.vx=P.dashX*9.5;P.vz=P.dashZ*9.5;}
     if(Math.random()<.7)addParticle(P.x,P.y+.9,P.z,rr(-1,1),rr(-1,1),rr(-1,1),.3,.08,[.6,.9,1],{em:1,grav:0});
-  }else{
-    moveHorizontal(wx,wz,low,dt);
+  }else if(!mod('airMove',false,dt,inp)){                           /* airMove: ein Modul fliegt selbst (Gleiter) und meldet true */
+    moveHorizontal(wx,wz,low,dt,wmag);
     updateGrapple(dt,inp);
     if(P.inWater){
       P.vy=(P.vy-7*dt)*Math.max(0,1-2.6*dt);
@@ -54,7 +56,7 @@ function updatePlayer(dt){
       if(inp&&keys.Space)P.vy=Math.min(P.vy+26*dt,3.8);
       if(crouch)P.vy-=10*dt;
     }else{
-      P.vy-=GRAV*dt;
+      P.vy-=gravNow()*dt;
       if(P.wallT>0&&!P.grounded&&wl>0&&P.vy<-3.2)P.vy=-3.2;      /* an der Wand herabgleiten */
     }
     if(P.vy<-46)P.vy=-46;
@@ -62,7 +64,7 @@ function updatePlayer(dt){
   const pvy=P.vy,res=moveEntity(P,dt);
   P.x=clamp(P.x,.35,WX-.35);P.z=clamp(P.z,.35,WZ-.35);
   postMove(res,pvy,mf,inp);
-  const rg=perk('regen'),cap=Math.min(maxHp(),60+10*rg);
+  const rg=perk('regen'),cap=Math.min(maxHp(),mod('regenCap',rule('regenBase')+10*rg));
   if(time-P.lastHitT>7-rg*.8&&P.hp<cap)P.hp=Math.min(cap,P.hp+(5+1.5*rg)*dt);
   updateStatus(dt);
   updateCamera(dt,mr);
@@ -92,7 +94,7 @@ function handleJump(wx,wz,wl){
     sfx('jump');
   }else if(P.wallT>0){
     P.vy=8.6;P.vx=P.vx*.5+P.wallNx*7;P.vz=P.vz*.5+P.wallNz*7;
-    P.wallT=0;P.jumpBuf=0;P.airJumps=1;
+    P.wallT=0;P.jumpBuf=0;P.airJumps=mod('airJumps',1);
     burst(P.x-P.wallNx*.3,P.y+.3,P.z-P.wallNz*.3,[.85,.85,.85],6,2,null,{grav:4});
     sfx('jump');
   }else if(P.airJumps>0){
@@ -102,12 +104,13 @@ function handleJump(wx,wz,wl){
     sfx('djump');
   }
 }
-function moveHorizontal(wx,wz,low,dt){
+function moveHorizontal(wx,wz,low,dt,wmag){
   const hs=Math.hypot(P.vx,P.vz);
   let maxSp=(P.inWater?3.6:(low?2.7:(P.sprinting?7.6:5.2)))*(1+.04*perk('speed'))*(buffOn('haste')?1.25:1);
   if(W.zoom>.5)maxSp*=adsOf(inv.cur).style==='scope'?.5:.75;
   if(P.onMud&&P.grounded)maxSp*=.55;
   if(P.slowT>0)maxSp*=.6;
+  maxSp=mod('moveSpeed',maxSp)*(wmag===undefined?1:wmag);
   const ice=P.onIce&&P.grounded;
   if(P.sliding){
     if(hs>0){const k=Math.max(0,hs-3.4*dt)/hs;P.vx*=k;P.vz*=k;}
@@ -126,16 +129,17 @@ function postMove(res,pvy,mf,inp){
   if(res.grounded&&!P.grounded){
     if(pvy<-8){landDip=Math.min(.35,-pvy*.014);sfx('land',clamp(-pvy/20,.2,1));}
     if(pvy<-22&&!P.inWater&&ufx!=='bounce')damagePlayer((-pvy-22)*4.5,P.x,P.z,true);
+    fire('land',pvy);
   }
   P.grounded=res.grounded;
   P.onIce=ufx==='slip';P.onMud=ufx==='slow';P.onLava=ufx==='burn';
   if(P.grounded){
-    P.airJumps=1;P.coyote=.1;
+    P.airJumps=mod('airJumps',1);P.coyote=.1;
     if(ub===B.PAD){
       P.vy=19.5;P.grounded=false;P.coyote=0;fovPunch=10;
       burst(P.x,P.y,P.z,COL.plasma,14,4,[0,1,0],{em:1,grav:4});sfx('pad');
     }else if(ufx==='bounce'&&pvy<-5&&!P.crouchHeld){                 /* Pilzhut federt (Ducken = stehen bleiben) */
-      P.vy=clamp(-pvy*.85,8,17);P.grounded=false;P.coyote=0;
+      P.vy=mod('bounce',clamp(-pvy*.85,8,17));P.grounded=false;P.coyote=0;
       burst(P.x,P.y,P.z,BLOCKS[B.CAP].col,8,3,[0,1,0],{grav:6});sfx('pad',.6);
     }
     if(ufx==='prick')prick();
@@ -158,7 +162,7 @@ function tryMantle(res){
     const by=fy+h;
     if(solid(cx,by,cz)&&!solid(cx,by+1,cz)&&!solid(cx,by+2,cz)){
       const need=by+1-P.y;
-      if(need>.25&&need<=2.3){const v=Math.sqrt(2*GRAV*(need+.3));if(P.vy<v)P.vy=v;P.mantleT=.45;}
+      if(need>.25&&need<=2.3){const v=Math.sqrt(2*gravNow()*(need+.3));if(P.vy<v)P.vy=v;P.mantleT=.45;}
       return;
     }
   }
@@ -167,14 +171,16 @@ function tryDash(wx,wz){
   if(P.dashCd>0)return;
   let dx=wx,dz=wz;
   if(!dx&&!dz){dx=-Math.sin(yaw);dz=-Math.cos(yaw);}
-  P.dashX=dx;P.dashZ=dz;P.dashT=.15;P.dashCd=dashCdMax();P.sliding=false;fovPunch=14;
+  P.dashX=dx;P.dashZ=dz;P.dashT=.15;P.dashCd=mod('dashUse',dashCdMax());P.sliding=false;fovPunch=14;
   sfx('dash');
+  fire('dash',dx,dz);
 }
 function startGrapple(){
   const g=P.grapple;
   if(g.on||g.cd>0||P.dead||state!=='playing')return;
   computeViewBasis();
   const h=rayVoxel(eyeX,eyeY,eyeZ,viewDir[0],viewDir[1],viewDir[2],48);
+  if(mod('grapple',false,h))return;                               /* Modul hat den Haken verbraucht (z. B. Gegner herangerissen) */
   if(!h){sfx('empty');return;}
   g.on=true;g.t=0;g.x=eyeX+viewDir[0]*h.t;g.y=eyeY+viewDir[1]*h.t;g.z=eyeZ+viewDir[2]*h.t;
   sfx('grapple');
@@ -187,15 +193,15 @@ function updateGrapple(dt,inp){
   const dx=g.x-P.x,dy=g.y-(P.y+1),dz=g.z-P.z,d=Math.hypot(dx,dy,dz);
   if(d<1.8||g.t>4||!inp){stopGrapple();return;}
   const a=60*dt;
-  P.vx+=dx/d*a;P.vy+=dy/d*a+GRAV*dt*.8;P.vz+=dz/d*a;
+  P.vx+=dx/d*a;P.vy+=dy/d*a+gravNow()*dt*.8;P.vz+=dz/d*a;
   const sp=Math.hypot(P.vx,P.vy,P.vz);
   if(sp>24){const k=24/sp;P.vx*=k;P.vy*=k;P.vz*=k;}
-  P.airJumps=1;
+  P.airJumps=mod('airJumps',1);
 }
 function updateCamera(dt,mr){
   const hs=Math.hypot(P.vx,P.vz);
   P.eye+=((P.dead?.4:(P.hh<1.5?(P.sliding?.72:1.0):1.62))-P.eye)*Math.min(1,dt*14);
-  if(P.grounded&&hs>.5&&!P.sliding&&!P.dead){walkPhase+=dt*hs*1.75;bobU=SET.bob?Math.sin(walkPhase*2)*.04*Math.min(1,hs/5):0;}
+  if(P.grounded&&hs>.5&&!P.sliding&&!P.dead){walkPhase+=dt*hs*1.75;bobU=mod('viewBob',SET.bob?Math.sin(walkPhase*2)*.04*Math.min(1,hs/5):0);}
   else bobU*=Math.max(0,1-dt*8);
   landDip*=Math.max(0,1-dt*9);
   let rollT=-mr*.022*Math.min(1,hs/5)+(P.sliding?.07:0);
@@ -217,6 +223,8 @@ function damagePlayer(d,sx,sz,self){
   if(P.dead||G.over||!(d>0))return;
   if(P.dashT>0&&!self)return;                                     /* Dash macht kurz unverwundbar */
   if(buffOn('guard'))d*=.6;
+  d=mod('dmgIn',d,self);
+  if(!(d>0))return;
   const ab=Math.min(P.armor,d*.7);
   P.armor-=ab;P.hp-=d-ab;
   P.lastHitT=time;G.waveHit=true;G.stats.dmgTaken+=d;
@@ -225,7 +233,7 @@ function damagePlayer(d,sx,sz,self){
     const dx=sx-P.x,dz=sz-P.z,cy=Math.cos(yaw),sy=Math.sin(yaw);
     hitDirA=Math.atan2(dx*cy-dz*sy,-dx*sy-dz*cy);hitDirT=1;
   }
-  if(P.hp<=0){P.hp=0;playerDied();}
+  if(P.hp<=0&&!mod('surviveDeath',false)){P.hp=0;playerDied();}     /* surviveDeath: Modul setzt P.hp selbst und meldet true */
 }
 function healPlayer(n){P.hp=Math.min(maxHp(),P.hp+n);}
 function prick(){
@@ -260,13 +268,17 @@ function updateStatus(dt){
 }
 function playerDied(){
   P.dead=true;firing=false;aiming=false;build.on=false;W.aimThrow=false;stopGrapple();
+  if(mod('goDown',false))return;                                  /* Koop: erst «am Boden», ein Modul ruft playerDied() später erneut */
   sfx('death');
-  if(NET.mode==='solo'){endGame();return;}
-  P.respawnT=12;
-  showBanner('AM BODEN','Wiedereinstieg in 12 Sekunden',3000);
+  fire('died');
+  const r=rule('respawn');
+  if(NET.mode==='solo'&&r!=='always'){endGame();return;}
+  if(r==='never'){P.respawnT=Infinity;showBanner('AUSGESCHIEDEN','Deine Mitspieler kämpfen weiter',3200);return;}
+  P.respawnT=mod('respawnT',12);
+  showBanner('AM BODEN','Wiedereinstieg in '+Math.ceil(P.respawnT)+' Sekunden',3000);
 }
 function updateDead(dt){
-  P.vx=0;P.vz=0;P.vy-=GRAV*dt;moveEntity(P,dt);
+  P.vx=0;P.vz=0;P.vy-=gravNow()*dt;moveEntity(P,dt);
   if(G.over)return;
   P.respawnT-=dt;
   if(P.respawnT<=0)respawnPlayer();
@@ -277,5 +289,6 @@ function respawnPlayer(){
   if(overlaps(x,y,z,P.hw,1.8))y=surfaceFeet(Math.floor(x),Math.floor(z));
   P.x=x;P.y=y;P.z=z;P.vx=P.vy=P.vz=0;P.hp=Math.round(maxHp()*.7);P.armor=0;P.dead=false;P.lastHitT=time;
   P.burnT=P.slowT=P.poisonT=0;
+  fire('respawn');
   showBanner('ZURÜCK IM KAMPF','',1800);
 }

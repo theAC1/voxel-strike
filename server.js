@@ -13,8 +13,8 @@ const MAX_MSG=16*1024*1024;          /* grösste Nachricht (Welt-Änderungen bei
 const MAX_BACKLOG=24*1024*1024;      /* Sendestau, ab dem ein Client getrennt wird */
 const MAX_PLAYERS=8;
 const WS_GUID='258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
-const ALLOWED=/^\/(index\.html|js\/[\w.-]+\.js|css\/[\w.-]+\.css|vendor\/[\w.-]+\.css)$/;
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json; charset=utf-8','.svg':'image/svg+xml'};
+const ALLOWED=/^\/(index\.html|manifest\.webmanifest|icon\.svg|js\/[\w.-]+\.js|css\/[\w.-]+\.css|vendor\/[\w.-]+\.css)$/;
 
 const clients=new Map();             /* id -> Verbindung */
 let host=null,nextId=2;

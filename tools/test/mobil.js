@@ -1,0 +1,204 @@
+window.addEventListener('load',()=>setTimeout(()=>{
+  const o=document.getElementById('__out'),L=[];
+  const log=(...a)=>L.push(a.join(' '));
+  const step=(n,dt)=>{for(let i=0;i<n;i++){time+=dt||.033;simUpdate(dt||.033);}};
+  const assert=(c,m)=>{if(!c)throw new Error(m||'Assertion fehlgeschlagen');};
+  const T=(name,fn)=>{try{const r=fn();log('OK  '+name+(r!==undefined?' -> '+r:''));}catch(e){log('ERR '+name+': '+e.message+' | '+String(e.stack).split('\n').slice(1,4).join(' < '));}};
+  const mkTouch=(target,id,x,y)=>new Touch({identifier:id,target,clientX:x,clientY:y,pageX:x,pageY:y,screenX:x,screenY:y});
+  const fireTouch=(el,type,id,x,y)=>{
+    const t=mkTouch(el,id,x,y);
+    const ev=new TouchEvent(type,{cancelable:true,bubbles:true,touches:type==='touchend'||type==='touchcancel'?[]:[t],targetTouches:type==='touchend'||type==='touchcancel'?[]:[t],changedTouches:[t]});
+    el.dispatchEvent(ev);
+  };
+
+  T('start',()=>{
+    startSolo();meshSome(5000,P.x,P.z);loadCb=null;enterPlay();
+    inv.weapons.rifle=newWeapon('rifle',1);
+    inv.weapons.sniper=newWeapon('sniper',1);
+    P.hp=1e5;step(5);
+    assert(state==='playing','state='+state);
+    assert(!isTouchActive(),'Desktop-Test darf nicht im Touch-Modus starten');
+    return 'desktop ready';
+  });
+
+  T('tastatur gleichzeitig: WASD + Pfeile + K/L',()=>{
+    const x0=P.x,z0=P.z,yaw0=yaw,pitch0=pitch,mag0=inv.weapons.rifle.mag;
+    switchWeapon('rifle');step(12);
+    dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));
+    dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowLeft'}));
+    dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowUp'}));
+    dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));
+    dispatchEvent(new KeyboardEvent('keydown',{code:'KeyK'}));
+    step(15);
+    dispatchEvent(new KeyboardEvent('keyup',{code:'KeyK'}));
+    dispatchEvent(new KeyboardEvent('keyup',{code:'KeyL'}));
+    dispatchEvent(new KeyboardEvent('keyup',{code:'ArrowUp'}));
+    dispatchEvent(new KeyboardEvent('keyup',{code:'ArrowLeft'}));
+    dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
+    const dist=Math.hypot(P.x-x0,P.z-z0);
+    assert(dist>.5,'Keine Bewegung mit WASD: '+dist);
+    assert(yaw>yaw0+.3,'Pfeil links hat Kamera nicht gedreht: '+yaw0+'->'+yaw);
+    assert(pitch>pitch0+.1,'Pfeil hoch hat Kamera nicht gehoben: '+pitch0+'->'+pitch);
+    assert(inv.weapons.rifle.mag<mag0,'Taste K hat nicht geschossen');
+    assert(W.zoom>.2,'Taste L hat nicht gezielt: zoom='+W.zoom);
+    return 'dist='+dist.toFixed(2)+' dyaw='+(yaw-yaw0).toFixed(2)+' mag='+mag0+'->'+inv.weapons.rifle.mag;
+  });
+
+  T('touchpad tipp-klick (Auto-Waffe & Spitzhacke im selben Frame)',()=>{
+    const prevLock=window.isPointerLocked;
+    window.isPointerLocked=()=>true;
+    switchWeapon('rifle');step(15);
+    const mag0=inv.weapons.rifle.mag;
+    document.dispatchEvent(new MouseEvent('mousedown',{button:0,bubbles:true}));
+    document.dispatchEvent(new MouseEvent('mouseup',{button:0,bubbles:true}));
+    step(2);
+    assert(inv.weapons.rifle.mag===mag0-1,'Auto-Waffe hat kurzen Touchpad-Tipp verschluckt: '+mag0+'->'+inv.weapons.rifle.mag);
+
+    switchWeapon('pick');step(15);
+    W.swing=0;
+    document.dispatchEvent(new MouseEvent('mousedown',{button:0,bubbles:true}));
+    document.dispatchEvent(new MouseEvent('mouseup',{button:0,bubbles:true}));
+    step(1);
+    assert(W.swing>0,'Spitzhacke hat kurzen Touchpad-Tipp verschluckt');
+    window.isPointerLocked=prevLock;
+    return 'rifle & pick tap ok';
+  });
+
+  T('touchpad zielen umschalten (adsToggle)',()=>{
+    const prevLock=window.isPointerLocked;
+    window.isPointerLocked=()=>true;
+    SET.adsToggle=true;
+    switchWeapon('rifle');step(15);
+    assert(!aiming,'aiming anfangs aus');
+    document.dispatchEvent(new MouseEvent('mousedown',{button:2,bubbles:true}));
+    document.dispatchEvent(new MouseEvent('mouseup',{button:2,bubbles:true}));
+    assert(aiming,'Rechtsklick-Tipp muss Zielen einschalten');
+    step(15);
+    assert(W.zoom>.6,'Zoom aktiv: '+W.zoom);
+    document.dispatchEvent(new MouseEvent('mousedown',{button:2,bubbles:true}));
+    document.dispatchEvent(new MouseEvent('mouseup',{button:2,bubbles:true}));
+    assert(!aiming,'Zweiter Tipp muss Zielen ausschalten');
+    /* Waffenwechsel beendet Umschalt-Zielen ebenfalls */
+    document.dispatchEvent(new MouseEvent('mousedown',{button:2,bubbles:true}));
+    document.dispatchEvent(new MouseEvent('mouseup',{button:2,bubbles:true}));
+    assert(aiming,'erneut an');
+    switchWeapon('pistol');
+    assert(!aiming,'Waffenwechsel muss Umschalt-Zielen beenden');
+    SET.adsToggle=false;
+    window.isPointerLocked=prevLock;
+    return 'adsToggle ok';
+  });
+
+  T('touchpad zwei-finger-scroll geglaettet',()=>{
+    switchWeapon('pistol');step(15);
+    const cur0=inv.cur;
+    /* Drei winzige Scroll-Events (je 5 px) duerfen noch nicht umschalten */
+    for(let i=0;i<3;i++)document.dispatchEvent(new WheelEvent('wheel',{deltaY:5,cancelable:true}));
+    assert(inv.cur===cur0,'Winzige Scroll-Events schalteten zu frueh um');
+    /* Weiter bis ueber Schwelle (50 px) -> genau 1 Schritt */
+    for(let i=0;i<10;i++)document.dispatchEvent(new WheelEvent('wheel',{deltaY:5,cancelable:true}));
+    assert(inv.cur!==cur0,'Scroll ueber Schwelle hat Waffe nicht gewechselt');
+    const cur1=inv.cur;
+    /* Pinch-to-Zoom (ctrlKey) wird ignoriert */
+    document.dispatchEvent(new WheelEvent('wheel',{deltaY:120,ctrlKey:true,cancelable:true}));
+    assert(inv.cur===cur1,'Pinch-Zoom darf Waffe nicht wechseln');
+    return cur0+'->'+cur1;
+  });
+
+  T('android touch-modus aktivieren & HUD pruefen',()=>{
+    SET.touchMode='on';syncTouchUI();
+    assert(isTouchActive(),'isTouchActive muss true sein');
+    assert(document.body.classList.contains('touch-ui'),'body.touch-ui fehlt');
+    assert(!MOB.el.classList.contains('hidden'),'touchHud nicht sichtbar');
+    updateHUD(.033);
+    assert(!UI.prompt.textContent.includes('Maus einzufangen'),'Maus-Hinweis darf im Touch-Modus nicht erscheinen');
+    return 'touch-ui aktiv';
+  });
+
+  T('android analog-stick bewegung + auto-sprint',()=>{
+    const r=MOB.joyZone.getBoundingClientRect();
+    const cx=r.left+74,cy=r.bottom-76;
+    const x0=P.x,z0=P.z;
+    fireTouch(MOB.joyZone,'touchstart',10,cx,cy);
+    fireTouch(MOB.joyZone,'touchmove',10,cx,cy-52);
+    assert(touchIn.f>.9,'Stick vorwaerts: '+touchIn.f);
+    assert(touchIn.sprint,'Auto-Sprint bei vollem Ausschlag aktiv');
+    step(15);
+    const sprinting=P.sprinting;
+    fireTouch(MOB.joyZone,'touchend',10,cx,cy-52);
+    assert(touchIn.f===0&&!touchIn.sprint,'Stick nach Loslassen zentriert');
+    const d=Math.hypot(P.x-x0,P.z-z0);
+    assert(d>1,'Stick hat Spieler nicht bewegt: '+d);
+    assert(sprinting,'Spieler sprintete nicht mit vollem Stick');
+    return 'dist='+d.toFixed(2)+' sprint='+sprinting;
+  });
+
+  T('android blick + schiessen mit mitzielen (multi-touch)',()=>{
+    switchWeapon('rifle');step(15);
+    const yaw0=yaw,mag0=inv.weapons.rifle.mag;
+    fireTouch(MOB.look,'touchstart',20,500,200);
+    fireTouch(MOB.look,'touchmove',20,580,180);
+    fireTouch(MOB.look,'touchend',20,580,180);
+    const yaw1=yaw;
+    assert(Math.abs(yaw1-yaw0)>.1,'Blickflaeche hat Kamera nicht gedreht');
+    /* Feuer halten + beim Halten Finger ziehen -> schiesst UND dreht Kamera */
+    fireTouch(MOB.fire,'touchstart',21,740,300);
+    fireTouch(MOB.fire,'touchmove',21,700,300);
+    step(10);
+    fireTouch(MOB.fire,'touchend',21,700,300);
+    assert(inv.weapons.rifle.mag<mag0,'Touch-Feuer hat nicht geschossen');
+    assert(Math.abs(yaw-yaw1)>.05,'Ziehen auf Feuer-Button hat nicht mitgezielt');
+    return 'dyaw1='+(yaw1-yaw0).toFixed(2)+' dyaw2='+(yaw-yaw1).toFixed(2)+' mag='+mag0+'->'+inv.weapons.rifle.mag;
+  });
+
+  T('android aktions-tasten: sprung, zielen, sniper-zoom, bauen, slot-tipp',()=>{
+    /* Sprung / Gleiter halten */
+    fireTouch(MOB.jump,'touchstart',30,750,240);
+    assert(keys.Space&&P.jumpBuf>0,'Jump-Button setzt Space/jumpBuf');
+    fireTouch(MOB.jump,'touchend',30,750,240);
+    assert(!keys.Space,'Jump loslassen gibt Space frei');
+
+    /* Sniper Zielen + 4x/8x Zoom-Button */
+    switchWeapon('sniper');step(15);
+    fireTouch(MOB.aim,'touchstart',31,680,310);
+    fireTouch(MOB.aim,'touchend',31,680,310);
+    assert(aiming,'Touch-Ziel schaltet aiming ein');
+    step(20);updateHUD(.033);
+    assert(!MOB.zoom.classList.contains('hidden'),'Sniper Zoom-Button sichtbar');
+    const z0=W.zlvl;
+    fireTouch(MOB.zoom,'touchstart',32,620,310);
+    fireTouch(MOB.zoom,'touchend',32,620,310);
+    assert(W.zlvl!==z0,'Zoom-Button wechselt 4x/8x');
+
+    /* Slot direkt antippen */
+    const s1=UI.slots.children[0];
+    fireTouch(s1,'touchstart',33,300,340);
+    assert(inv.cur==='pick'||inv.cur==='saw','Slot 1 antippen waehlt Werkzeug: '+inv.cur);
+
+    /* Baumodus umschalten & Material antippen */
+    fireTouch(MOB.bld,'touchstart',34,120,180);
+    fireTouch(MOB.bld,'touchend',34,120,180);
+    assert(build.on,'Bau-Button schaltet Baumodus ein');
+    step(2);updateHUD(.033);hudSlow();
+    assert(MOB.fire.firstElementChild.textContent==='BAUEN','Feuer-Button heisst im Baumodus BAUEN');
+    const m1=UI.buildBar.querySelectorAll('.mat')[1];
+    if(m1){fireTouch(m1,'touchstart',35,340,340);assert(build.mat===1,'Bau-Material 2 angetippt');}
+    fireTouch(MOB.bld,'touchstart',36,120,180);
+    fireTouch(MOB.bld,'touchend',36,120,180);
+    assert(!build.on,'Bau-Button schaltet Baumodus wieder aus');
+
+    /* Pause-Button */
+    fireTouch(MOB.pause,'touchstart',37,350,20);
+    fireTouch(MOB.pause,'touchend',37,350,20);
+    assert(state==='paused','Pause-Button pausiert Spiel');
+    resumeGame();
+    assert(state==='playing','resumeGame setzt fort');
+
+    /* Touch-Modus sauber abschalten */
+    SET.touchMode='off';syncTouchUI();
+    assert(!isTouchActive()&&MOB.el.classList.contains('hidden'),'Touch-Modus sauber aus');
+    return 'alle Touch-Aktionen ok';
+  });
+
+  o.textContent=L.join('\n')+'\nJS-FEHLER:\n'+__err.join('\n');
+},800));

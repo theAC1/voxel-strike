@@ -122,7 +122,7 @@ function collectLights(){
 /* ---------- Biom-Stimmung: Wetterpartikel um die Kamera, Nebelfarbe ---------- */
 const amb={fog:[0,0,0],k:0,acc:0};
 function updateAmbience(dt){
-  const bi=biomeAt(Math.floor(P.x),Math.floor(P.z)),bm=BIOMES[bi]||BIOMES[0],kk=Math.min(1,dt*.9);
+  const bi=biomeAt(Math.floor(P.x),Math.floor(P.z)),bm=mod('ambience',BIOMES[bi]||BIOMES[0]),kk=Math.min(1,dt*.9);
   P.biome=bi;
   const tf=bm.fog||amb.fog;
   for(let i=0;i<3;i++)amb.fog[i]+=(tf[i]-amb.fog[i])*kk;

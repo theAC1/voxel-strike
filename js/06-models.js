@@ -394,7 +394,7 @@ const ENEMY_DRAW={
 
 /* Mitspieler */
 function drawRemotePlayer(p){
-  const col=TEAM_COLS[p.id%TEAM_COLS.length],dark=[col[0]*.5,col[1]*.5,col[2]*.5],skin=[.86,.68,.52];
+  const col=mod('playerCol',TEAM_COLS[p.id%TEAM_COLS.length],p),dark=[col[0]*.5,col[1]*.5,col[2]*.5],skin=[.86,.68,.52];
   const ym=p.yaw+Math.PI,down=p.fl&2,low=p.fl&1;
   if(down){mBegin(batOpaque,p.x,p.y+.2,p.z,ym,1,0);mBox(0,.1,-.5,.56,.3,1.5,dark);mBox(0,.15,.45,.46,.4,.46,skin);return;}
   mBegin(batOpaque,p.x,p.y,p.z,ym,1,0);
@@ -538,6 +538,7 @@ function drawTurret(t){
 function drawLootItem(l){
   const y=l.y+.45+Math.sin(l.age*3+l.id)*.08,spin=l.age*2+l.id;
   if(LOOT_LIFE-l.age<8&&Math.floor(l.age*6)%2===0)return;
+  if(mod('lootDraw',false,l,y))return;
   let rar=0;
   switch(l.k){
     case 'weapon':rar=l.w.rar;drawGunWorld(batOpaque,WEAPONS[l.w.id],rar,l.x,y+.15,l.z,spin,.2,1.5,-.1);break;

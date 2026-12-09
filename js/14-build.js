@@ -6,15 +6,18 @@ function updateLook(){
   look=P.dead?null:rayVoxel(eyeX,eyeY,eyeZ,viewDir[0],viewDir[1],viewDir[2],6);
 }
 function interact(){
-  if(!look||state!=='playing'||P.dead||look.t>4.6)return;
+  if(state!=='playing'||P.dead)return;
+  for(const f of INTERACT)if(f())return;                           /* Module zuerst (Mitspieler aufheben, Reaktor, Auftragstafel …) */
+  if(!look||look.t>4.6)return;
   const t=getB(look.x,look.y,look.z);
-  if(t===B.CRATE)request('open',{x:look.x,y:look.y,z:look.z});
+  if(t===B.CRATE){fire('crateOpen',look.x,look.y,look.z);request('open',{x:look.x,y:look.y,z:look.z});}
   else if(t===B.SHRINE)request('shrine',{x:look.x,y:look.y,z:look.z});
   else if(t===B.VENDOR)openInventory('shop',true);
 }
 function toggleBuild(){
   if(P.dead)return;
   build.on=!build.on;W.zoom=0;W.reloading=false;W.aimThrow=false;
+  if(SET.adsToggle||(typeof isTouchActive==='function'&&isTouchActive()))aiming=false;
   sfx('ui');
 }
 const boxHitsCell=(px,py,pz,hw,hh,x,y,z)=>px+hw>x&&px-hw<x+1&&pz+hw>z&&pz-hw<z+1&&py+hh>y&&py<y+1;
@@ -45,12 +48,14 @@ function updateBuild(dt){
   if(!build.on||P.dead){build.cells=[];return;}
   build.cells=buildCells();
   if(state!=='playing'||build.cd>0)return;
-  if(firing)placeBlocks();
-  else if(aiming&&look){build.cd=.2;W.swing=1;mineBlock(look);}       /* Rechtsklick: abbauen */
+  if(firing||(fireEdge&&fireBufT>0)){fireEdge=false;placeBlocks();}
+  else if((aiming||(aimEdge&&aimBufT>0))&&look){aimEdge=false;build.cd=.2;W.swing=1;mineBlock(look);}       /* Rechtsklick: abbauen */
 }
 function placeBlocks(){
   const mat=BUILD_LIST[build.mat],have=inv.mats[mat]||0;
   build.cd=.16;
+  if(!mod('canPlace',true,mat))return;                             /* ein Modul verbietet diesen Baustoff (Sonderregel) */
+  if(mod('place',false,mat))return;                                /* ein Modul setzt diesen Baustoff selbst (Geräte) */
   if(!build.cells.length)return;
   if(have<=0){popup('Kein Material: '+MAT_NAMES[mat],'warn');sfx('empty');build.cd=.45;return;}
   const cells=build.cells.slice(0,have),l=[];

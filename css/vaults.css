@@ -1,0 +1,6 @@
+/* Gewölbe (Issue #11): Zeile unter der Minikarte – steht nur, solange der eigene Spieler unter Tage ist */
+#vtHud{display:none;flex-direction:column;align-items:flex-end;gap:1px;padding:4px 9px;border-radius:5px;background:rgba(8,12,20,.62);
+  border-right:3px solid #ffd23f;text-align:right;text-shadow:0 1px 3px #000}
+#vtHud.on{display:flex}
+#vtHud b{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ffd23f}
+#vtHud span{font-size:12px;font-weight:700;color:#d6dde8}
