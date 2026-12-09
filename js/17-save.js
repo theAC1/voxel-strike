@@ -1,0 +1,112 @@
+'use strict';
+/* ---------------- Spielstände, Einstellungen, Bestenliste (localStorage) ---------------- */
+const LS={save:'voxelstrike.save.',set:'voxelstrike.settings',hs:'voxelstrike.scores'};
+const SAVE_IDS=['auto','1','2','3'];
+function lsGet(k){
+  try{const v=localStorage.getItem(k);return v?JSON.parse(v):null;}
+  catch(e){console.warn('Lesen fehlgeschlagen:',k,e.message);return null;}
+}
+function lsSet(k,v){
+  try{localStorage.setItem(k,JSON.stringify(v));return true;}
+  catch(e){console.warn('Speichern fehlgeschlagen:',k,e.message);return false;}
+}
+function loadSettings(){
+  const s=lsGet(LS.set);
+  if(!s||typeof s!=='object')return;
+  const num=(k,a,b)=>{if(Number.isFinite(s[k]))SET[k]=clamp(s[k],a,b);};
+  num('sens',.2,3);num('fov',60,110);num('vol',0,1);num('dist',80,220);num('scale',.5,1);
+  for(const k of ['bloom','bob','autosave'])if(typeof s[k]==='boolean')SET[k]=s[k];
+  if(typeof s.name==='string')SET.name=cleanName(s.name);
+}
+function saveSettings(){lsSet(LS.set,SET);}
+
+function snapshotGame(){
+  return {v:1,ts:Date.now(),seed:worldSeed,edits:editsToFlat(),dayT:G.dayT,
+    wave:G.waveState==='combat'?G.wave-1:G.wave,                    /* laufende Welle beginnt nach dem Laden neu */
+    score:G.score,kills:G.kills,maxCombo:G.maxCombo,stats:Object.assign({},G.stats),
+    player:{x:P.x,y:P.y,z:P.z,yaw,pitch,hp:P.hp,armor:P.armor},
+    inv:{weapons:Object.values(inv.weapons).map(w=>Object.assign({},w)),cur:inv.cur,grenades:inv.grenades,mats:Object.assign({},inv.mats)}};
+}
+function validSave(d){
+  const num=Number.isFinite,obj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
+  return obj(d)&&d.v===1&&num(d.seed)&&num(d.ts)&&num(d.wave)&&num(d.score)&&Array.isArray(d.edits)&&d.edits.length<=4e6&&
+    obj(d.player)&&obj(d.inv)&&Array.isArray(d.inv.weapons)&&d.inv.weapons.length<=16;
+}
+function saveGame(slot,quiet){
+  if(!SAVE_IDS.includes(slot))return false;
+  if(NET.mode==='client'){if(!quiet)toast('Nur der Host kann die Welt speichern');return false;}
+  if(G.over||P.dead){if(!quiet)toast('Jetzt kann nicht gespeichert werden');return false;}
+  const ok=lsSet(LS.save+slot,snapshotGame());
+  if(!ok)toast('Speichern fehlgeschlagen (Speicher voll?)');
+  else toast(quiet?'Automatisch gespeichert':'Spielstand gespeichert');
+  return ok;
+}
+function readSave(slot){const d=lsGet(LS.save+slot);return validSave(d)?d:null;}
+function deleteSave(slot){
+  try{localStorage.removeItem(LS.save+slot);}catch(e){console.warn('Löschen fehlgeschlagen:',e.message);}
+}
+/* Spielstand auf einen frisch erzeugten Lauf (newRun mit gleichem Seed) anwenden */
+function restoreGame(d){
+  applyEditList(d.edits);
+  G.dayT=clamp(+d.dayT||0,0,1);G.wave=clamp(d.wave|0,0,9999);
+  G.score=Math.max(0,d.score|0);G.kills=Math.max(0,d.kills|0);G.maxCombo=Math.max(0,d.maxCombo|0);
+  if(d.stats)for(const k in G.stats)if(Number.isFinite(d.stats[k]))G.stats[k]=d.stats[k];
+  const p=d.player;
+  if(Number.isFinite(p.x+p.y+p.z)){
+    P.x=clamp(p.x,1,WX-1);P.z=clamp(p.z,1,WZ-1);P.y=clamp(p.y,1,WY+10);
+    if(overlaps(P.x,P.y,P.z,P.hw,P.hh))P.y=surfaceFeet(Math.floor(P.x),Math.floor(P.z));
+  }
+  yaw=+p.yaw||0;pitch=clamp(+p.pitch||0,-1.55,1.55);
+  P.hp=clamp(+p.hp||100,1,100);P.armor=clamp(+p.armor||0,0,100);
+  inv.weapons={};
+  for(const w of d.inv.weapons){
+    if(!w||!has(WEAPONS,w.id))continue;
+    const n=newWeapon(w.id,w.rar,w.affix),s=wstat(n);
+    n.mag=clamp(w.mag|0,0,s.mag);
+    n.res=s.resMax===Infinity?0:clamp(w.res|0,0,s.resMax);
+    inv.weapons[w.id]=n;
+  }
+  if(!inv.weapons.pick)inv.weapons.pick=newWeapon('pick',0);
+  if(!inv.weapons.pistol)inv.weapons.pistol=newWeapon('pistol',0);
+  inv.cur=has(inv.weapons,d.inv.cur)?d.inv.cur:'pistol';
+  inv.grenades=clamp(d.inv.grenades|0,0,6);
+  const mats=d.inv.mats||{};
+  for(const b of BUILD_LIST)inv.mats[b]=clamp(mats[b]|0,0,999);
+}
+function exportSave(slot){
+  const d=readSave(slot);
+  if(!d){toast('Kein Spielstand in diesem Platz');return;}
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));
+  a.download='voxel-strike-'+slot+'.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+function importSave(file,slot,cb){
+  if(!file||file.size>12e6){cb(false);return;}
+  const r=new FileReader();
+  r.onerror=()=>cb(false);
+  r.onload=()=>{
+    let ok=false;
+    try{
+      const d=JSON.parse(String(r.result));
+      ok=validSave(d)&&lsSet(LS.save+slot,d);
+    }catch(e){ok=false;}
+    cb(ok);
+  };
+  r.readAsText(file);
+}
+/* Einträge werden beim Lesen bereinigt – der Speicher könnte von Hand verändert sein */
+function getHighscores(){
+  const l=lsGet(LS.hs);
+  if(!Array.isArray(l))return [];
+  return l.filter(e=>e&&typeof e==='object'&&Number.isFinite(e.score)).slice(0,10)
+    .map(e=>({name:cleanName(e.name),score:e.score,wave:e.wave|0,kills:e.kills|0,combo:e.combo|0,mode:e.mode==='Koop'?'Koop':'Solo',ts:+e.ts||0}));
+}
+/* Rückgabe: Platz in den Top 10 (1-basiert) oder 0 */
+function addHighscore(){
+  const entry={name:cleanName(SET.name),score:G.score,wave:G.wave,kills:G.kills,combo:G.maxCombo,mode:NET.mode==='solo'?'Solo':'Koop',ts:Date.now()};
+  const top=getHighscores().concat([entry]).sort((a,b)=>b.score-a.score).slice(0,10);
+  lsSet(LS.hs,top);
+  return top.indexOf(entry)+1;
+}

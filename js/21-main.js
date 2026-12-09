@@ -1,0 +1,138 @@
+'use strict';
+/* ---------------- Start, Hauptschleife, Spielstart-Abläufe ---------------- */
+let lastT=0,loadCb=null,bgWorker=null;
+const freshSeed=()=>(Math.random()*0x7fffffff)|0;
+
+function beginLoading(text,cb){
+  state='loading';loadCb=cb;
+  setHudVisible(false);showLoading(text);
+}
+function enterPlay(){
+  state='playing';
+  showScreen(null);setHudVisible(true);
+  lockPointer();
+  showBanner('VOXEL STRIKE',G.wave?'Weiter geht es mit Welle '+(G.wave+1):'Die erste Welle kommt gleich – such dir Ausrüstung',3600);
+}
+/* Neuen Lauf beginnen (Einzelspieler oder Host), optional aus einem Spielstand */
+function beginRun(seed,save){
+  initAudio();
+  newRun(seed);
+  if(save)restoreGame(save);
+  else spawnLoot([{k:'weapon',w:{id:'rifle',rar:0,affix:null}},{k:'ammo'}],P.x+1.5,P.y+1,P.z+1.5);
+  G.interT=save?10:14;
+  beginLoading('Welt wird aufgebaut …',enterPlay);
+}
+const menuSeed=()=>edits.size?freshSeed():worldSeed;       /* unberührte Menüwelt direkt weiterverwenden */
+function startSolo(){NET.mode='solo';NET.id=1;beginRun(menuSeed(),null);}
+function continueGame(){
+  const d=latestSave();
+  if(!d)return;
+  NET.mode='solo';NET.id=1;
+  beginRun(d.seed>>>0,d);
+}
+function loadSlot(id){
+  const d=readSave(id);
+  if(!d){toast('Spielstand ist leer oder beschädigt');return;}
+  NET.mode='solo';NET.id=1;
+  beginRun(d.seed>>>0,d);
+}
+function hostGame(useSave){
+  initAudio();
+  const save=useSave?latestSave():null;
+  if(useSave&&!save){setMpStatus('Es gibt noch keinen Spielstand.',true);return;}
+  setMpStatus('Verbinde mit dem Server …');
+  netConnect('','host',err=>{
+    if(err){setMpStatus(err.message+' Starte start-multiplayer.bat auf diesem PC und öffne das Spiel über http://localhost:8080.',true);return;}
+    NET.mode='host';
+    setMpStatus('');
+    beginRun(save?save.seed>>>0:menuSeed(),save);
+    toast('Spiel gehostet – die Einladungsadresse steht im Menü (Esc)');
+  });
+}
+function joinGame(){
+  initAudio();
+  setMpStatus('Verbinde …');
+  netConnect(UI.mpAddr.value,'join',err=>{
+    if(err){setMpStatus(err.message,true);return;}
+    NET.mode='client';
+    setMpStatus('');
+    state='loading';loadCb=null;
+    showLoading('Warte auf die Welt des Hosts …');
+    setTimeout(()=>{
+      if(NET.mode==='client'&&!NET.ready){netClose();NET.mode='solo';state='menu';showScreen('multi');setMpStatus('Der Host antwortet nicht.',true);}
+    },9000);
+  });
+}
+function bindMenu(){
+  UI.btnNew.addEventListener('click',startSolo);
+  UI.btnContinue.addEventListener('click',continueGame);
+  UI.btnHostNew.addEventListener('click',()=>hostGame(false));
+  UI.btnHostLoad.addEventListener('click',()=>hostGame(true));
+  UI.btnJoin.addEventListener('click',joinGame);
+  UI.btnResume.addEventListener('click',resumeGame);
+  UI.btnQuit.addEventListener('click',()=>location.reload());
+  UI.btnAgain.addEventListener('click',()=>location.reload());
+}
+
+/* ---------- Hauptschleife ---------- */
+function tick(dt){
+  if(state==='loading'){
+    const pending=meshSome(14,P.x,P.z);
+    if(loadCb){
+      setLoadProgress(1-pending/chunks.length);
+      if(!pending){const cb=loadCb;loadCb=null;cb();}
+    }
+  }else meshSome(state==='menu'?9:5,P.x,P.z);
+  const mp=NET.mode!=='solo';
+  if(state!=='paused'||mp)time+=dt;
+  if(state==='menu')yaw+=dt*.04;
+  if(state==='playing'||(state==='paused'&&mp))simUpdate(dt);
+  else if(state==='over'){updateFx(dt);updateCamera(dt,0);}
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=clamp((now-lastT)/1000,0,.05);
+  lastT=now;lastDt=dt;
+  if(!worldReady)return;
+  tick(dt);
+  render();
+  updateHUD(dt);
+}
+/* Im Mehrspieler läuft die Simulation weiter, auch wenn der Tab im Hintergrund liegt (Worker-Takt statt
+   requestAnimationFrame): der Host steuert die Gegner, Mitspieler melden weiter Position und Zustand */
+function startBackgroundTicker(){
+  try{
+    const url=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'}));
+    bgWorker=new Worker(url);
+    bgWorker.onmessage=()=>{
+      if(!document.hidden||NET.mode==='solo'||!worldReady||(state!=='playing'&&state!=='paused'))return;
+      time+=.033;simUpdate(.033);
+    };
+  }catch(e){console.warn('Hintergrund-Takt nicht verfügbar:',e.message);}
+}
+function showFatal(msg){
+  const d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;padding:30px;background:#05070b;color:#ff8b7a;font:16px Segoe UI,sans-serif;text-align:center';
+  d.textContent='VOXEL STRIKE konnte nicht starten: '+msg;
+  document.body.append(d);
+}
+function init(){
+  try{
+    loadSettings();
+    initGL();initBatches();initChunks();initUI();bindInput();bindMenu();onResize();
+    genWorld(freshSeed());rebuildMinimap();
+    giveStartKit();
+    const s=spawnPoint();
+    resetPlayer(s[0],s[1]+7,s[2]);
+    pitch=-.18;yaw=.6;G.dayT=.10;fovCur=SET.fov;
+    meshSome(260,P.x,P.z);
+    worldReady=true;state='menu';
+    showScreen('main');
+    startBackgroundTicker();
+    requestAnimationFrame(t=>{lastT=t;requestAnimationFrame(frame);});
+  }catch(err){
+    console.error(err);
+    showFatal(err&&err.message?err.message:String(err));
+  }
+}
+window.addEventListener('load',init);

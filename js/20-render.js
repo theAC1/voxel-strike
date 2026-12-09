@@ -1,0 +1,149 @@
+'use strict';
+/* ---------------- Bildaufbau: Himmel, Welt, Figuren, Wasser, Glühen, Waffe, Nachbearbeitung ---------------- */
+const v3mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+/* Tageszeit -> Sonnenstand, Lichtfarben, Himmel und Nebel */
+function computeEnv(){
+  const a=G.dayT*Math.PI*2;
+  let sx=Math.cos(a),sy=Math.sin(a),sz=.35;
+  const l=Math.hypot(sx,sy,sz);sx/=l;sy/=l;sz/=l;
+  const day=sstep(-.12,.25,sy),dusk=clamp(1-Math.abs(sy)/.3,0,1);
+  let zen=v3mix([.012,.02,.06],[.20,.45,.90],day),hor=v3mix([.035,.05,.11],[.64,.80,.96],day);
+  hor=v3mix(hor,[.98,.52,.26],dusk*.7*sstep(-.25,.05,sy));
+  zen=v3mix(zen,[.30,.26,.46],dusk*.4);
+  const sunI=sstep(-.02,.2,sy)*.80,moonI=sstep(.05,.3,-sy)*.24,sunC=v3mix([1,.55,.25],[1,.95,.84],sstep(0,.4,sy));
+  const up=sy>0,disc=sstep(-.08,.05,sy);
+  const env={sun:[sx,sy,sz],lightDir:up?[sx,sy,sz]:[-sx,-sy,-sz],
+    lightCol:up?[sunC[0]*sunI,sunC[1]*sunI,sunC[2]*sunI]:[.55*moonI,.66*moonI,moonI],
+    amb:v3mix([.11,.13,.22],[.37,.42,.52],day),zen,hor,fog:hor,fogNear:SET.dist*.5,fogFar:SET.dist,
+    night:1-day,cloud:lerp(.14,1,day),sunC:[sunC[0]*disc,sunC[1]*disc,sunC[2]*disc],water:false};
+  if(P.headWater&&state!=='menu'){env.fog=v3mix([.02,.08,.14],[.06,.26,.40],day);env.fogNear=1;env.fogFar=24;env.water=true;}
+  return env;
+}
+function setCommon(pr,env,mvp){
+  const u=pr.u;
+  gl.useProgram(pr.p);
+  gl.uniformMatrix4fv(u.uMVP,false,mvp);
+  gl.uniform3fv(u.uSunDir,env.lightDir);gl.uniform3fv(u.uSunCol,env.lightCol);gl.uniform3fv(u.uAmb,env.amb);
+  gl.uniform3fv(u.uFogCol,env.fog);gl.uniform3f(u.uCam,eyeX,eyeY,eyeZ);gl.uniform2f(u.uFog,env.fogNear,env.fogFar);
+  gl.uniform4fv(u.uLP,lightPos);gl.uniform3fv(u.uLC,lightCol);
+  gl.uniform4f(u.uFlash,viewDir[0],viewDir[1],viewDir[2],P.flashlight&&state!=='menu'?1.3:0);
+}
+function drawChunks(water){
+  gl.uniform1f(progWorld.u.uWater,water?1:0);
+  const maxD=SET.dist+CH*1.5,cullBack=Math.abs(pitch)<.9,fx=-Math.sin(yaw),fz=-Math.cos(yaw);
+  for(const c of chunks){
+    const n=water?c.wcount:c.count;
+    if(!n)continue;
+    const dx=c.cx*CH+8-eyeX,dz=c.cz*CH+8-eyeZ;
+    if(dx*dx+dz*dz>maxD*maxD||(cullBack&&dx*fx+dz*fz<-18))continue;
+    gl.uniform3f(progWorld.u.uOrg,c.cx*CH,0,c.cz*CH);
+    gl.bindVertexArray(water?c.wvao:c.vao);
+    gl.drawElements(gl.TRIANGLES,n*6,gl.UNSIGNED_INT,0);
+  }
+}
+function drawSky(env,view,fov,aspect){
+  const u=progSky.u,th=Math.tan(fov/2);
+  gl.useProgram(progSky.p);
+  gl.uniform3f(u.uR,view[0],view[4],view[8]);gl.uniform3f(u.uU,view[1],view[5],view[9]);gl.uniform3f(u.uF,-view[2],-view[6],-view[10]);
+  gl.uniform2f(u.uTan,th*aspect,th);
+  gl.uniform3fv(u.uZen,env.zen);gl.uniform3fv(u.uHor,env.hor);gl.uniform3fv(u.uSunP,env.sun);gl.uniform3fv(u.uSunC,env.sunC);
+  gl.uniform3f(u.uCam,eyeX,eyeY,eyeZ);
+  gl.uniform1f(u.uTime,time);gl.uniform1f(u.uNight,env.night);gl.uniform1f(u.uCloud,env.cloud);
+  drawFullscreen();
+}
+/* Alle beweglichen Dinge in die Quader-Batches schreiben */
+function buildScene(){
+  batOpaque.n=batGlow.n=batShadow.n=batVM.n=batVMGlow.n=0;
+  const far=SET.dist+12;
+  for(const e of enemies){
+    if(e.dead)continue;
+    const d=camDist(e.x,e.y,e.z);
+    if(d>far)continue;
+    drawEnemy(e);
+    if(d<50)blobShadow(e.x,e.y,e.z,e.hw*1.4);
+  }
+  for(const o of NET.players.values()){drawRemotePlayer(o);blobShadow(o.x,o.y,o.z,.45);}
+  for(const l of loot)if(camDist(l.x,l.y,l.z)<80)drawLootItem(l);
+  for(const p of projs)drawProjectile(p);
+  drawFx();
+  drawBuildGhost();
+  const g=P.grapple;
+  if(g.on){
+    const hx=eyeX+rightV[0]*.25-upV[0]*.25+viewDir[0]*.4,hy=eyeY-upV[1]*.25+viewDir[1]*.4,hz=eyeZ+rightV[2]*.25-upV[2]*.25+viewDir[2]*.4;
+    segBox(batOpaque,hx,hy,hz,g.x,g.y,g.z,.035,[.12,.12,.14],0);
+    boxAA(batGlow,g.x,g.y,g.z,.18,.18,.18,[.3,.8,1],1);
+  }
+  swayX*=Math.max(0,1-lastDt*10);swayY*=Math.max(0,1-lastDt*10);
+  drawViewModel();
+}
+function render(){
+  computeViewBasis();
+  collectLights();
+  const w=canvas.width,h=canvas.height,usePost=SET.bloom&&post.ok,env=computeEnv();
+  const fov=fovCur*Math.PI/180,aspect=w/h;
+  const view=m4_mul(m4_rotZ(-camRoll),m4_mul(m4_rotX(-(pitch+kick)),m4_mul(m4_rotY(-(yaw+kickYaw)),m4_translate(-eyeX,-eyeY,-eyeZ))));
+  const mvp=m4_mul(m4_perspective(fov,aspect,.06,460),view);
+  lastMVP=mvp;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,usePost?post.fbScene:null);
+  gl.viewport(0,0,w,h);
+  gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
+  gl.clearColor(env.fog[0],env.fog[1],env.fog[2],0);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  if(!env.water){gl.disable(gl.DEPTH_TEST);drawSky(env,view,fov,aspect);}
+  gl.enable(gl.DEPTH_TEST);
+  /* Welt */
+  setCommon(progWorld,env,mvp);
+  gl.uniform1f(progWorld.u.uTime,time);gl.uniform1f(progWorld.u.uLamp,tileIndex('lamp'));
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texArray);gl.uniform1i(progWorld.u.uTex,0);
+  gl.enable(gl.CULL_FACE);drawChunks(false);gl.disable(gl.CULL_FACE);
+  /* Figuren und Effekte */
+  buildScene();
+  const um=progEnt.u.uMode;
+  setCommon(progEnt,env,mvp);
+  gl.uniform1f(um,0);drawBatch(batOpaque);
+  gl.enable(gl.BLEND);gl.depthMask(false);
+  gl.blendFuncSeparate(gl.DST_COLOR,gl.ZERO,gl.ZERO,gl.ONE);
+  gl.uniform1f(um,2);drawBatch(batShadow);
+  gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
+  gl.useProgram(progWorld.p);drawChunks(true);
+  gl.useProgram(progEnt.p);
+  gl.blendFunc(gl.ONE,gl.ONE);
+  gl.uniform1f(um,1);drawBatch(batGlow);
+  gl.disable(gl.BLEND);gl.depthMask(true);
+  /* Waffe in der Hand: eigener Tiefenpuffer und festes Sichtfeld */
+  if(batVM.n){
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(progEnt.u.uMVP,false,m4_mul(m4_perspective(62*Math.PI/180,aspect,.02,12),view));
+    gl.uniform1f(um,0);drawBatch(batVM);
+    if(batVMGlow.n){gl.enable(gl.BLEND);gl.uniform1f(um,1);drawBatch(batVMGlow);gl.disable(gl.BLEND);}
+  }
+  gl.bindVertexArray(null);
+  if(usePost)postProcess(env,w,h);
+}
+function postProcess(env,w,h){
+  const qw=Math.max(2,w>>2),qh=Math.max(2,h>>2);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,post.fbScene);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,post.fbResolve);
+  gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+  gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
+  gl.activeTexture(gl.TEXTURE0);
+  /* helle Bereiche herausziehen */
+  gl.bindFramebuffer(gl.FRAMEBUFFER,post.fbA);gl.viewport(0,0,qw,qh);
+  gl.useProgram(progBright.p);gl.bindTexture(gl.TEXTURE_2D,post.texScene);
+  gl.uniform1i(progBright.u.uT,0);gl.uniform2f(progBright.u.uPx,1/w,1/h);
+  drawFullscreen();
+  /* zweimal weichzeichnen (horizontal, vertikal) */
+  gl.useProgram(progBlur.p);gl.uniform1i(progBlur.u.uT,0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,post.fbB);gl.bindTexture(gl.TEXTURE_2D,post.texA);gl.uniform2f(progBlur.u.uDir,1/qw,0);drawFullscreen();
+  gl.bindFramebuffer(gl.FRAMEBUFFER,post.fbA);gl.bindTexture(gl.TEXTURE_2D,post.texB);gl.uniform2f(progBlur.u.uDir,0,1/qh);drawFullscreen();
+  /* zusammensetzen */
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);
+  const u=progComp.u;
+  gl.useProgram(progComp.p);
+  gl.bindTexture(gl.TEXTURE_2D,post.texScene);gl.uniform1i(u.uS,0);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,post.texA);gl.uniform1i(u.uB,1);
+  gl.uniform1f(u.uBloom,1.15);gl.uniform1f(u.uDmg,0);gl.uniform1f(u.uWaterT,env.water?1:0);
+  gl.uniform1f(u.uTime,time);gl.uniform1f(u.uLow,P.hp<30&&state!=='menu'?(30-P.hp)/30:0);
+  drawFullscreen();
+  gl.activeTexture(gl.TEXTURE0);
+  gl.enable(gl.DEPTH_TEST);
+}
