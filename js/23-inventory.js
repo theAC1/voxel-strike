@@ -346,10 +346,10 @@ function _invShop(){
 
   const grid=el('div','inv-sgrid');
   for(const it of SHOP){
-    const cost=priceOf(it),can=PR.shards>=cost;
+    const cost=priceOf(it),lock=mod('shopLock',null,it.k),can=PR.shards>=cost&&!lock;
     const card=el('div','inv-scard'+(can?'':' inv-cant'));
     const top=el('div','inv-scard-top');
-    top.append(el('div','inv-sname',it.name),el('div','inv-sdesc',it.desc));
+    top.append(el('div','inv-sname',it.name),el('div','inv-sdesc',lock||it.desc));
     const foot=el('div','inv-scard-foot');
     foot.append(
       el('span','inv-sprice','◆ '+fmt(cost)),

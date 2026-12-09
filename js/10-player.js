@@ -169,7 +169,7 @@ function tryDash(wx,wz){
   if(P.dashCd>0)return;
   let dx=wx,dz=wz;
   if(!dx&&!dz){dx=-Math.sin(yaw);dz=-Math.cos(yaw);}
-  P.dashX=dx;P.dashZ=dz;P.dashT=.15;P.dashCd=dashCdMax();P.sliding=false;fovPunch=14;
+  P.dashX=dx;P.dashZ=dz;P.dashT=.15;P.dashCd=mod('dashUse',dashCdMax());P.sliding=false;fovPunch=14;
   sfx('dash');
   fire('dash',dx,dz);
 }
@@ -199,7 +199,7 @@ function updateGrapple(dt,inp){
 function updateCamera(dt,mr){
   const hs=Math.hypot(P.vx,P.vz);
   P.eye+=((P.dead?.4:(P.hh<1.5?(P.sliding?.72:1.0):1.62))-P.eye)*Math.min(1,dt*14);
-  if(P.grounded&&hs>.5&&!P.sliding&&!P.dead){walkPhase+=dt*hs*1.75;bobU=SET.bob?Math.sin(walkPhase*2)*.04*Math.min(1,hs/5):0;}
+  if(P.grounded&&hs>.5&&!P.sliding&&!P.dead){walkPhase+=dt*hs*1.75;bobU=mod('viewBob',SET.bob?Math.sin(walkPhase*2)*.04*Math.min(1,hs/5):0);}
   else bobU*=Math.max(0,1-dt*8);
   landDip*=Math.max(0,1-dt*9);
   let rollT=-mr*.022*Math.min(1,hs/5)+(P.sliding?.07:0);

@@ -394,7 +394,7 @@ const ENEMY_DRAW={
 
 /* Mitspieler */
 function drawRemotePlayer(p){
-  const col=TEAM_COLS[p.id%TEAM_COLS.length],dark=[col[0]*.5,col[1]*.5,col[2]*.5],skin=[.86,.68,.52];
+  const col=mod('playerCol',TEAM_COLS[p.id%TEAM_COLS.length],p),dark=[col[0]*.5,col[1]*.5,col[2]*.5],skin=[.86,.68,.52];
   const ym=p.yaw+Math.PI,down=p.fl&2,low=p.fl&1;
   if(down){mBegin(batOpaque,p.x,p.y+.2,p.z,ym,1,0);mBox(0,.1,-.5,.56,.3,1.5,dark);mBox(0,.15,.45,.46,.4,.46,skin);return;}
   mBegin(batOpaque,p.x,p.y,p.z,ym,1,0);

@@ -20,6 +20,7 @@ function giveStartKit(){
   inv.cur='pistol';inv.last='pick';inv.throw={frag:2,molotov:1,frost:0};inv.thr='frag';inv.mats={};
   for(const b of BUILD_LIST)inv.mats[b]=0;
   inv.mats[B.PLANK]=24;inv.mats[B.BRICK]=12;inv.mats[B.PAD]=2;
+  fire('startKit');
 }
 function addMat(b,n){inv.mats[b]=Math.min(999,(inv.mats[b]||0)+n);}
 function switchWeapon(id){
@@ -187,7 +188,7 @@ function mineBlock(bh){
   burst(eyeX+viewDir[0]*bh.t+bh.nx*.03,eyeY+viewDir[1]*bh.t+bh.ny*.03,eyeZ+viewDir[2]*bh.t+bh.nz*.03,bd.col,5,2.2,[bh.nx,bh.ny,bh.nz]);
   sfx('thud',.7);addShake(.012);
   if(bd.hp===Infinity)return;
-  W.mineP++;
+  W.mineP+=mod('mineSpeed',1);
   if(W.mineP>=bd.hp){W.mineKey=-1;W.mineP=0;harvestBlock(bh.x,bh.y,bh.z,t);}
 }
 function harvestBlock(x,y,z,t){

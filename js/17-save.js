@@ -91,6 +91,7 @@ function restoreGame(d){
 function exportSave(slot){
   const d=readSave(slot);
   if(!d){toast('Kein Spielstand in diesem Platz');return;}
+  fire('export',d);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));
   a.download='voxel-strike-'+slot+'.json';
@@ -105,7 +106,8 @@ function importSave(file,slot,cb){
     let ok=false;
     try{
       const d=JSON.parse(String(r.result));
-      ok=validSave(d)&&lsSet(LS.save+slot,d);
+      ok=validSave(d);
+      if(ok){fire('import',d);ok=lsSet(LS.save+slot,d);}
     }catch(e){ok=false;}
     cb(ok);
   };

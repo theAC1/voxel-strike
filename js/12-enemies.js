@@ -403,6 +403,7 @@ function onKill(d){
   if(D.boss)addLight(d.x,d.y+2,d.z,[1,.3,.6],30,.8);
   killFeed(d);
   if(d.by===NET.id)addKillScore(d);
+  fire('kill',d);
 }
 /* Mitspieler: Gegner aus Schnappschüssen weich nachführen */
 function updateEnemiesRemote(dt){
