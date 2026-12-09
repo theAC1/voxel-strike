@@ -88,9 +88,18 @@ function bindSettings(){
   range('setDist','dist','vDist',v=>v+' m');
   UI.setScale.value=String(SET.scale);
   UI.setScale.addEventListener('change',()=>{SET.scale=clamp(+UI.setScale.value||1,.5,1);applySettings();onResize();});
-  for(const [id,key] of [['setBloom','bloom'],['setBob','bob'],['setAutosave','autosave']]){
+  for(const [id,key] of [['setBloom','bloom'],['setBob','bob'],['setAutosave','autosave'],['setAdsToggle','adsToggle']]){
+    if(!UI[id])continue;
     UI[id].checked=SET[key];
     UI[id].addEventListener('change',()=>{SET[key]=UI[id].checked;applySettings();});
+  }
+  if(UI.setTouchMode){
+    UI.setTouchMode.value=SET.touchMode;
+    UI.setTouchMode.addEventListener('change',()=>{
+      SET.touchMode=UI.setTouchMode.value;
+      applySettings();
+      if(typeof syncTouchUI==='function')syncTouchUI();
+    });
   }
   UI.mpName.value=SET.name;
   UI.mpName.addEventListener('change',()=>{SET.name=cleanName(UI.mpName.value);UI.mpName.value=SET.name;saveSettings();});
@@ -212,7 +221,7 @@ function updateHUD(dt){
   if(state==='menu'||state==='loading'||state==='over')return;
   setTxt(UI.hWave,G.wave?String(G.wave):'–');setTxt(UI.hScore,fmt(G.score));setTxt(UI.hKills,String(G.kills));
   setTxt(UI.hWaveSub,mod('waveSub',!rule('waves')?'':(G.waveState==='inter'
-    ?'Nächste Welle in '+Math.max(0,Math.ceil(G.interT))+' s'+(isAuth()?' · Enter = sofort':'')
+    ?'Nächste Welle in '+Math.max(0,Math.ceil(G.interT))+' s'+(isAuth()&&!isTouchActive()?' · Enter = sofort':'')
     :(enemies.length+G.queue.length)+' Gegner übrig')));
   UI.hCombo.classList.toggle('on',G.combo>=2);
   setTxt(UI.hComboX,'×'+comboMult().toFixed(2)+'  ·  '+G.combo+' Kills');setW(UI.hComboBar,G.comboT/5*100);
@@ -250,7 +259,7 @@ function hudWeapon(){
   if(UI.scope._v!==cls){UI.scope._v=cls;UI.scope.className=cls;}
   UI.scope.style.opacity=String(zoomed>.5?(zoomed-.5)*2:0);
   UI.crosshair.style.opacity=zoomed>.5||P.dead||W.aimThrow?'0':'1';
-  if(zoomed>.5)setTxt(UI.scopeInfo,(scopeRange?scopeRange+' m':'– m')+(ads.fov2?'  ·  '+(W.zlvl?'8×':'4×')+'  Mausrad':''));
+  if(zoomed>.5)setTxt(UI.scopeInfo,(scopeRange?scopeRange+' m':'– m')+(ads.fov2?'  ·  '+(W.zlvl?'8×':'4×')+(isTouchActive()?'':'  Mausrad'):''));
   UI.crosshair.classList.toggle('build',build.on);
   let spread=melee||build.on?0:(d.spread+W.bloom)*(P.grounded?(Math.hypot(P.vx,P.vz)>6?1.4:1):1.8)*(ads?lerp(1,ads.spr,W.zoom):1);
   if(d.kind==='proj')spread=.01;
@@ -279,8 +288,8 @@ function hudPrompt(){
   else if(look&&look.t<4.6&&getB(look.x,look.y,look.z)===B.CRATE)text='E  Kiste öffnen';
   else if(look&&look.t<4.6&&getB(look.x,look.y,look.z)===B.SHRINE)text='E  Schrein berühren';
   else if(look&&look.t<4.6&&getB(look.x,look.y,look.z)===B.VENDOR)text='E  Automat öffnen  ·  ◆ '+PR.shards;
-  else if(W.aimThrow)text='G loslassen: '+THROW[inv.thr].name+' werfen  ·  V wechseln';
-  else if(state==='playing'&&!isPointerLocked())text='Ins Spiel klicken, um die Maus einzufangen';
+  else if(W.aimThrow)text=isTouchActive()?'Loslassen: '+THROW[inv.thr].name+' werfen':'G loslassen: '+THROW[inv.thr].name+' werfen  ·  V wechseln';
+  else if(state==='playing'&&!isPointerLocked()&&!isTouchActive())text='Ins Spiel klicken, um die Maus einzufangen';
   UI.prompt.classList.toggle('show',!!text);
   if(text)setTxt(UI.prompt,text);
 }

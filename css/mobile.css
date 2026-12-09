@@ -1,0 +1,233 @@
+/* VOXEL STRIKE – Android / Smartphone Layout & Multi-Touch-HUD */
+html,body{overscroll-behavior:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+.overlay,.screen,#inv .inv-body{touch-action:pan-y;-webkit-overflow-scrolling:touch}
+
+/* ---------- Touch-HUD Grundebene ---------- */
+#touchHud{position:fixed;inset:0;z-index:8;pointer-events:none;touch-action:none}
+#touchHud .t-look{position:absolute;inset:0;pointer-events:auto;touch-action:none;z-index:1}
+
+/* Virtueller Analog-Joystick links */
+#touchHud .t-joy-zone{
+  position:absolute;left:0;bottom:0;
+  width:min(40vw,230px);height:min(44vh,175px);
+  pointer-events:auto;touch-action:none;z-index:3;
+}
+#touchHud .t-joy-base{
+  position:absolute;left:calc(74px + env(safe-area-inset-left,0px));top:calc(100% - 76px - env(safe-area-inset-bottom,0px));
+  width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;
+  background:rgba(10,16,26,.34);border:2px solid rgba(255,255,255,.22);
+  box-shadow:inset 0 0 18px rgba(0,0,0,.35);
+  transition:border-color .12s,background .12s;
+}
+#touchHud .t-joy-base.active{background:rgba(10,16,26,.48);border-color:rgba(185,242,58,.55)}
+#touchHud .t-joy-base.sprint{border-color:#b9f23a;box-shadow:0 0 16px rgba(185,242,58,.35),inset 0 0 18px rgba(185,242,58,.15)}
+#touchHud .t-joy-knob{
+  position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.45),rgba(185,242,58,.32));
+  border:2px solid rgba(255,255,255,.55);box-shadow:0 3px 10px rgba(0,0,0,.45);
+}
+
+/* Gemeinsamer Button-Stil */
+#touchHud .tb{
+  position:relative;pointer-events:auto;touch-action:none;
+  display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  margin:0;padding:0;border-radius:50%;cursor:pointer;
+  background:rgba(10,15,24,.56);color:#eef3fa;
+  border:1.5px solid rgba(255,255,255,.24);
+  box-shadow:0 3px 10px rgba(0,0,0,.4);
+  font-family:inherit;font-weight:800;font-size:11px;letter-spacing:.04em;line-height:1;
+  text-shadow:0 1px 2px rgba(0,0,0,.8);
+}
+#touchHud .tb .tb-sub{font-size:9px;opacity:.85;letter-spacing:0;text-transform:none}
+#touchHud .tb.down{transform:scale(.92);background:rgba(255,255,255,.24);border-color:#fff}
+#touchHud .tb.on{background:rgba(185,242,58,.24);border-color:#b9f23a;color:#eaffb4}
+#touchHud .tb.cd{opacity:.42}
+
+/* Obere Aktionsleiste */
+#touchHud .t-top{
+  position:absolute;top:max(6px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:6px;z-index:5;pointer-events:none;
+}
+#touchHud .tb-sm{
+  width:auto;min-width:34px;height:32px;padding:0 9px;border-radius:8px;font-size:12px;
+}
+#touchHud .tb-accent{background:rgba(185,242,58,.24);border-color:#b9f23a;color:#eaffb4}
+#touchHud .tb-warn{background:rgba(255,207,74,.24);border-color:#ffcf4a;color:#fff1ba}
+#touchHud .tb-badge{
+  position:absolute;right:-5px;top:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;
+  background:#b9f23a;color:#10160a;font-style:normal;font-size:10px;font-weight:900;
+  display:flex;align-items:center;justify-content:center;text-shadow:none;
+}
+
+/* Schnell-Items links über dem Stick */
+#touchHud .t-quick{
+  position:absolute;
+  left:max(10px,env(safe-area-inset-left,0px));
+  bottom:calc(146px + env(safe-area-inset-bottom,0px));
+  display:flex;flex-wrap:wrap;gap:5px;max-width:210px;z-index:4;pointer-events:none;
+}
+#touchHud .tb-pill{
+  width:auto;height:30px;padding:0 9px;border-radius:8px;
+  flex-direction:row;gap:5px;font-size:10.5px;
+}
+#touchHud .tb-heal{border-color:rgba(125,255,138,.45)}
+#touchHud .tb-shield{border-color:rgba(110,195,255,.45)}
+#touchHud .tb-build{border-color:rgba(79,227,255,.5)}
+#touchHud .tb-cls{border-color:rgba(255,207,74,.65);background:rgba(255,190,50,.18)}
+
+/* Rechte Kampf- und Bewegungs-Tasten */
+#touchHud .t-act{
+  position:absolute;
+  right:max(10px,env(safe-area-inset-right,0px));
+  bottom:max(10px,env(safe-area-inset-bottom,0px));
+  width:210px;height:220px;z-index:4;pointer-events:none;
+}
+#touchHud .t-act .tb{position:absolute}
+#touchHud .tb-fire{
+  right:6px;bottom:8px;width:72px;height:72px;font-size:12px;
+  background:rgba(255,86,68,.38);border:2px solid rgba(255,120,100,.85);color:#fff;
+}
+#touchHud .tb-fire.down{background:rgba(255,86,68,.72)}
+#touchHud .tb-aim{right:88px;bottom:14px;width:54px;height:54px;font-size:11px;border-color:rgba(79,227,255,.65)}
+#touchHud .tb-zoom{right:150px;bottom:24px;width:44px;height:34px;border-radius:8px;font-size:11px;border-color:#4fe3ff;color:#aef3ff}
+#touchHud .tb-jump{right:8px;bottom:92px;width:54px;height:54px;font-size:18px}
+#touchHud .tb-reload{right:74px;bottom:78px;width:46px;height:46px;font-size:17px}
+#touchHud .tb-crouch{right:12px;bottom:154px;width:44px;height:44px;font-size:15px}
+#touchHud .tb-dash{right:130px;bottom:78px;width:46px;height:46px;font-size:9.5px;border-color:rgba(79,227,255,.55)}
+#touchHud .tb-throw{right:68px;bottom:134px;width:48px;height:48px;font-size:9.5px;border-color:rgba(255,176,74,.6)}
+#touchHud .tb-thrtype{right:124px;bottom:132px;width:36px;height:24px;border-radius:7px;font-size:9px}
+#touchHud .tb-grap{right:126px;bottom:162px;width:46px;height:40px;border-radius:10px;font-size:9.5px}
+#touchHud .tb-use{
+  right:62px;bottom:192px;width:auto;min-width:110px;height:36px;padding:0 14px;border-radius:18px;
+  background:rgba(185,242,58,.32);border:2px solid #b9f23a;color:#f5ffd6;font-size:11.5px;
+  box-shadow:0 0 14px rgba(185,242,58,.35);
+}
+
+/* Hochformat-Hinweis */
+#touchHud .t-rotate{
+  position:absolute;top:44px;left:50%;transform:translateX(-50%);z-index:6;
+  pointer-events:auto;display:flex;align-items:center;gap:8px;
+  padding:4px 10px;border-radius:14px;font-size:11px;font-weight:700;
+  background:rgba(10,15,24,.82);border:1px solid rgba(185,242,58,.5);color:#eaffb4;
+}
+#touchHud .t-rotx{
+  background:none;border:0;color:#fff;font-size:15px;line-height:1;padding:0 2px;cursor:pointer;
+}
+
+/* ---------- Kompaktes HUD im Touch-Modus ---------- */
+body.touch-ui #topLeft{
+  left:max(8px,env(safe-area-inset-left,0px));top:max(6px,env(safe-area-inset-top,0px));
+  padding:4px 9px;min-width:0;gap:1px 12px;
+}
+body.touch-ui #topLeft .stat{padding:0;border:0;min-width:0}
+body.touch-ui #topLeft .stat span{font-size:15px}
+body.touch-ui #topLeft small{font-size:8.5px}
+body.touch-ui #hWaveSub{font-size:9.5px;min-height:11px}
+body.touch-ui #hCombo:not(.on){display:none}
+body.touch-ui #hComboX{font-size:12px}
+
+body.touch-ui #topRight{
+  right:max(8px,env(safe-area-inset-right,0px));top:max(6px,env(safe-area-inset-top,0px));gap:2px;
+}
+body.touch-ui #minimap{width:76px;height:76px}
+body.touch-ui #hClock,body.touch-ui #hBiome,body.touch-ui #fps{font-size:9.5px}
+body.touch-ui #killfeed{right:max(8px,env(safe-area-inset-right,0px));top:116px;font-size:10px}
+
+body.touch-ui #bossBar{top:44px;width:min(320px,46vw);font-size:11px}
+body.touch-ui #modeHud{top:44px;font-size:11px;min-width:0}
+
+/* Lebensanzeige kompakt unter topLeft, damit der Stick frei bleibt */
+body.touch-ui #vitals{
+  left:max(8px,env(safe-area-inset-left,0px));top:calc(62px + env(safe-area-inset-top,0px));bottom:auto;
+  width:154px;gap:3px;
+}
+body.touch-ui #lvlRow{font-size:10px;gap:5px}
+body.touch-ui .vbar{height:15px}
+body.touch-ui .vbar.armor{height:7px}
+body.touch-ui .vbar span{font-size:10px}
+body.touch-ui #hPts{display:none}
+body.touch-ui #abilities{display:none}
+
+/* Munition & Waffenleiste zentriert unten, direkt antippbar */
+body.touch-ui #weaponBox{
+  left:50%;right:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);text-align:center;min-width:0;
+}
+body.touch-ui #weaponBox .ammo span{font-size:26px}
+body.touch-ui #weaponBox .ammo small{font-size:13px}
+body.touch-ui #weaponName{font-size:11px}
+body.touch-ui #weaponAffix{display:none}
+body.touch-ui #reloadBar{width:110px;margin:2px auto}
+
+body.touch-ui #slots{
+  left:50%;right:auto;bottom:max(6px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+  max-width:calc(100vw - 370px);overflow-x:auto;gap:4px;padding:2px;
+  pointer-events:auto;touch-action:pan-x;z-index:9;scrollbar-width:none;
+}
+body.touch-ui #slots::-webkit-scrollbar{display:none}
+body.touch-ui .slot{
+  flex:0 0 auto;width:44px;height:36px;padding:2px 4px;font-size:9px;
+}
+body.touch-ui .slot b{font-size:9px}
+body.touch-ui .slot.cur{transform:translateY(-2px)}
+
+body.touch-ui #buildBar{
+  bottom:max(6px,env(safe-area-inset-bottom,0px));
+  max-width:calc(100vw - 360px);pointer-events:auto;z-index:9;
+}
+body.touch-ui #buildBar .mats{max-width:100%;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}
+body.touch-ui #buildBar .mats::-webkit-scrollbar{display:none}
+body.touch-ui .mat{flex:0 0 auto;min-width:48px;padding:3px 5px;font-size:9.5px}
+body.touch-ui .mat b{font-size:12px}
+body.touch-ui #buildBar .hint{display:none}
+
+body.touch-ui #prompt{
+  pointer-events:auto;z-index:9;top:calc(50% + 40px);font-size:12px;padding:5px 11px;
+}
+body.touch-ui #toasts{bottom:100px}
+
+/* ---------- Schmale Hochformat-Smartphones (Portrait) ---------- */
+@media (max-width:560px){
+  #touchHud .t-top{left:8px;transform:none;gap:4px}
+  #touchHud .tb-sm{height:28px;min-width:28px;padding:0 7px;font-size:10.5px}
+  body.touch-ui #topLeft{top:calc(40px + env(safe-area-inset-top,0px))}
+  body.touch-ui #vitals{top:calc(96px + env(safe-area-inset-top,0px))}
+  #touchHud .t-rotate{top:calc(150px + env(safe-area-inset-top,0px))}
+  body.touch-ui #slots{max-width:calc(100vw - 24px);bottom:calc(232px + env(safe-area-inset-bottom,0px))}
+  body.touch-ui #buildBar{max-width:calc(100vw - 24px);bottom:calc(232px + env(safe-area-inset-bottom,0px))}
+  body.touch-ui #weaponBox{bottom:calc(274px + env(safe-area-inset-bottom,0px))}
+  #touchHud .t-quick{bottom:calc(150px + env(safe-area-inset-bottom,0px));max-width:175px}
+  body.touch-ui #minimap{width:64px;height:64px}
+}
+
+/* ---------- Menüs & Inventar auf kompakten Handy-Bildschirmen ---------- */
+@media (max-height:480px){
+  .overlay{padding:8px 12px}
+  .screen[data-screen=main]{
+    display:grid;grid-template-columns:1fr minmax(210px,290px);
+    align-items:start;align-content:start;gap:6px 14px;max-width:780px;
+  }
+  .screen[data-screen=main] .brand{grid-column:1/-1;grid-row:1}
+  .screen[data-screen=main] .mainnav{grid-column:1;grid-row:2;display:grid;grid-template-columns:1fr 1fr;width:100%;gap:5px}
+  .screen[data-screen=main] #dailyCard{grid-column:2;grid-row:2;width:100%;margin:0;padding:10px 12px;gap:6px}
+  .screen[data-screen=main] #dailyCard .daily-card-head b{font-size:16px}
+  .screen[data-screen=main] .foot{grid-column:1/-1;grid-row:3}
+  .brand h1{font-size:28px;line-height:.95}
+  .brand h1 span{display:inline;margin-left:8px}
+  .brand p{margin-top:2px;font-size:11px}
+  .mainnav .btn{height:34px;min-height:34px;font-size:12px;padding:0 10px}
+  .pane .card-body{padding:12px;gap:8px}
+  .card-title{font-size:17px}
+  #inv .inv-head{padding:8px 12px 0;gap:6px}
+  #inv .inv-top{gap:8px;flex-wrap:wrap}
+  #inv .inv-lvlbox{min-width:0}
+  #inv .inv-body{padding:10px 12px}
+}
+@media (max-width:600px){
+  .overlay{padding:10px}
+  .pane .card-body{padding:14px;gap:9px}
+  .saveRow{grid-template-columns:1fr;gap:6px}
+  #inv .inv-top{flex-wrap:wrap;gap:8px}
+  #inv .inv-stats{flex-wrap:wrap}
+  #inv .inv-tabs{overflow-x:auto;flex-wrap:nowrap}
+}

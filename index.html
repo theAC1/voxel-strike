@@ -2,8 +2,12 @@
 <html lang="de" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05070b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
 <title>VOXEL STRIKE</title>
 <link rel="stylesheet" href="vendor/daisyui.css">
 <link rel="stylesheet" href="css/game.css">
@@ -20,6 +24,7 @@
 <link rel="stylesheet" href="css/vaults.css">
 <link rel="stylesheet" href="css/profile.css">
 <link rel="stylesheet" href="css/daily.css">
+<link rel="stylesheet" href="css/mobile.css">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -159,6 +164,9 @@
       <label class="field inline"><span>Bloom und Nachbearbeitung</span><input type="checkbox" class="toggle toggle-primary" id="setBloom"></label>
       <label class="field inline"><span>Kopfwackeln beim Laufen</span><input type="checkbox" class="toggle toggle-primary" id="setBob"></label>
       <label class="field inline"><span>Automatisch speichern nach jeder Welle</span><input type="checkbox" class="toggle toggle-primary" id="setAutosave"></label>
+      <label class="field inline"><span>Zielen umschalten (Touchpad / Rechtsklick)</span><input type="checkbox" class="toggle toggle-primary" id="setAdsToggle"></label>
+      <label class="field"><span>Touch-Steuerung (Smartphone)</span>
+        <select class="select" id="setTouchMode"><option value="auto">Automatisch</option><option value="on">Ein</option><option value="off">Aus</option></select></label>
       <div class="row end"><button class="btn" data-back>Zurück</button></div>
     </div></div>
   </section>
@@ -177,15 +185,15 @@
       <h2 class="card-title">Steuerung</h2>
       <div class="keys">
         <div><kbd class="kbd">W</kbd><kbd class="kbd">A</kbd><kbd class="kbd">S</kbd><kbd class="kbd">D</kbd><span>Bewegen</span></div>
-        <div><kbd class="kbd">Maus</kbd><span>Umsehen</span></div>
+        <div><kbd class="kbd">Maus</kbd><span>Umsehen · alternativ <kbd class="kbd">←</kbd><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd><kbd class="kbd">→</kbd></span></div>
         <div><kbd class="kbd">Shift</kbd><span>Sprinten</span></div>
         <div><kbd class="kbd">Leertaste</kbd><span>Springen · in der Luft: Doppelsprung · an der Wand: Wandsprung</span></div>
         <div><kbd class="kbd">Leertaste</kbd><span>halten (in der Luft, nach dem Doppelsprung): Gleiter · Blick steuert, tief = Sturzflug, hoch = Tempo in Höhe</span></div>
         <div><kbd class="kbd">C</kbd><span>Ducken · im Sprint: Slide</span></div>
         <div><kbd class="kbd">Q</kbd><span>Dash (kurz unverwundbar)</span></div>
         <div><kbd class="kbd">F</kbd><span>Greifhaken (halten)</span></div>
-        <div><kbd class="kbd">Linksklick</kbd><span>Schiessen · Hacke: schlagen und abbauen · halten: Flammenwerfer, Kettensäge, Tesla-Kanone aufladen (0,8 s)</span></div>
-        <div><kbd class="kbd">Rechtsklick</kbd><span>Zielen mit Visier (alle Schusswaffen) · im Baumodus: abbauen</span></div>
+        <div><kbd class="kbd">Linksklick</kbd><kbd class="kbd">K</kbd><span>Schiessen · Hacke: schlagen und abbauen · halten: Flammenwerfer, Kettensäge, Tesla-Kanone aufladen (0,8 s)</span></div>
+        <div><kbd class="kbd">Rechtsklick</kbd><kbd class="kbd">L</kbd><span>Zielen mit Visier (alle Schusswaffen) · im Baumodus: abbauen</span></div>
         <div><kbd class="kbd">Mausrad</kbd><span>Waffe wählen · im Zielfernrohr: Zoomstufe</span></div>
         <div><kbd class="kbd">1</kbd>–<kbd class="kbd">7</kbd><span>Waffe direkt wählen · <kbd class="kbd">1</kbd> nochmals: Spitzhacke ↔ Kettensäge</span></div>
         <div><kbd class="kbd">8</kbd><kbd class="kbd">9</kbd><kbd class="kbd">0</kbd><span>Flammenwerfer · Armbrust · Tesla-Kanone</span></div>
@@ -211,6 +219,8 @@
         Schildträger triffst du am Kopf oder von der Seite. Feuer frisst Laub und Holz, Eis ist rutschig, Lava brennt, Pilzhüte federn.
         Den Gleiter gibt es am Automaten: Er übernimmt den Schwung aus Greifhaken und Sprungfeld, steigt über Lava und Feuer, schliesst beim Schiessen – werfen kannst du im Flug.
         Bolzen der Armbrust lassen sich wieder einsammeln. Der Blitz der Tesla-Kanone springt von Gegner zu Gegner und trifft im Wasser härter. Die Kettensäge fällt Bäume, für Fels braucht es die Spitzhacke.</p>
+      <p class="muted"><b>Laptop / Touchpad:</b> In den Einstellungen hilft «Zielen umschalten». Blockiert der Laptop das Touchpad beim Drücken von WASD (Handballenerkennung des Systems), stelle unter Windows die Touchpad-Empfindlichkeit auf «Höchste Empfindlichkeit» (Linux: «Touchpad beim Tippen deaktivieren» aus) – oder spiele gleichzeitig mit <kbd class="kbd">WASD</kbd>, <kbd class="kbd">Pfeiltasten</kbd>, <kbd class="kbd">K</kbd> und <kbd class="kbd">L</kbd>.<br>
+        <b>Android / Smartphone:</b> Links bewegt der virtuelle Stick (ganz nach vorn = Sprint), rechts drehst du die Kamera – auch beim Gedrückthalten von «Feuer». Waffenleiste, Bauleiste und Hinweise sind direkt antippbar.</p>
       <div class="row end"><button class="btn" data-back>Zurück</button></div>
     </div></div>
   </section>
@@ -291,5 +301,6 @@
 <script src="js/35-vaults.js"></script>
 <script src="js/36-profile.js"></script>
 <script src="js/37-daily.js"></script>
+<script src="js/38-mobile.js"></script>
 </body>
 </html>

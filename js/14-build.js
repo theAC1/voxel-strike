@@ -17,6 +17,7 @@ function interact(){
 function toggleBuild(){
   if(P.dead)return;
   build.on=!build.on;W.zoom=0;W.reloading=false;W.aimThrow=false;
+  if(SET.adsToggle||(typeof isTouchActive==='function'&&isTouchActive()))aiming=false;
   sfx('ui');
 }
 const boxHitsCell=(px,py,pz,hw,hh,x,y,z)=>px+hw>x&&px-hw<x+1&&pz+hw>z&&pz-hw<z+1&&py+hh>y&&py<y+1;
@@ -47,8 +48,8 @@ function updateBuild(dt){
   if(!build.on||P.dead){build.cells=[];return;}
   build.cells=buildCells();
   if(state!=='playing'||build.cd>0)return;
-  if(firing)placeBlocks();
-  else if(aiming&&look){build.cd=.2;W.swing=1;mineBlock(look);}       /* Rechtsklick: abbauen */
+  if(firing||(fireEdge&&fireBufT>0)){fireEdge=false;placeBlocks();}
+  else if((aiming||(aimEdge&&aimBufT>0))&&look){aimEdge=false;build.cd=.2;W.swing=1;mineBlock(look);}       /* Rechtsklick: abbauen */
 }
 function placeBlocks(){
   const mat=BUILD_LIST[build.mat],have=inv.mats[mat]||0;

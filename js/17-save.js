@@ -12,10 +12,15 @@ function lsSet(k,v){
 }
 function loadSettings(){
   const s=lsGet(LS.set);
-  if(!s||typeof s!=='object')return;
+  if(!s||typeof s!=='object'){
+    /* Auf Smartphones beim ersten Start schonende Grafikvorgaben wählen */
+    if(typeof isTouchDevice==='function'&&isTouchDevice()){SET.scale=.75;SET.dist=110;SET.bloom=false;}
+    return;
+  }
   const num=(k,a,b)=>{if(Number.isFinite(s[k]))SET[k]=clamp(s[k],a,b);};
   num('sens',.2,3);num('fov',60,110);num('vol',0,1);num('mus',0,1);num('dist',80,220);num('scale',.5,1);
-  for(const k of ['bloom','bob','autosave'])if(typeof s[k]==='boolean')SET[k]=s[k];
+  for(const k of ['bloom','bob','autosave','adsToggle'])if(typeof s[k]==='boolean')SET[k]=s[k];
+  if(s.touchMode==='auto'||s.touchMode==='on'||s.touchMode==='off')SET.touchMode=s.touchMode;
   if(typeof s.name==='string')SET.name=cleanName(s.name);
 }
 function saveSettings(){lsSet(LS.set,SET);}

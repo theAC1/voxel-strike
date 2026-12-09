@@ -29,6 +29,7 @@ function switchWeapon(id){
   if(id===inv.cur)return;
   inv.last=inv.cur;inv.cur=id;
   W.switchT=.25*(1-.1*perk('hands'));W.reloading=false;W.mineKey=-1;W.mineP=0;W.zoom=0;W.zlvl=0;
+  if(SET.adsToggle||(typeof isTouchActive==='function'&&isTouchActive()))aiming=false;
   sfx('ui');
 }
 function cycleWeapon(dir){
@@ -43,6 +44,7 @@ function startReload(){
   if(d.kind==='melee'||inst.mag>=st.mag)return false;
   if(d.res!==Infinity&&inst.res<=0)return false;
   W.reloading=true;W.reloadT=W.reloadMax=st.reload;
+  if(SET.adsToggle||(typeof isTouchActive==='function'&&isTouchActive()))aiming=false;
   sfx('reload');
   return true;
 }
@@ -65,13 +67,13 @@ function updateWeapons(dt){
   if(!want&&W.zoom<.05)W.zlvl=0;
   W.zoom+=(want-W.zoom)*Math.min(1,dt*(ads&&ads.style==='scope'?10:16));
   if(W.reloading){W.reloadT-=dt;if(W.reloadT<=0)finishReload(inst);}
-  fireBufT-=dt;
+  fireBufT-=dt;aimBufT-=dt;
   if(build.on||state!=='playing'||W.cd>0||W.switchT>0||W.aimThrow)return;
   if(has(FIRE_KIND,d.kind)){FIRE_KIND[d.kind](inst,d,dt);return;}
-  if(d.kind==='melee'){if(firing)meleeSwing(inst,d);return;}
+  if(d.kind==='melee'){if(firing||(fireEdge&&fireBufT>0)){fireEdge=false;meleeSwing(inst,d);}return;}
   if(W.reloading)return;
-  /* Dauerfeuer: Taste halten · Einzelfeuer: ein Klick, kurz gepuffert */
-  if(d.auto?!firing:!(fireEdge&&(firing||fireBufT>0)))return;
+  /* Dauerfeuer: Taste halten oder kurzer Tipp (Touchpad) · Einzelfeuer: ein Klick, kurz gepuffert */
+  if(d.auto?!(firing||(fireEdge&&fireBufT>0)):!(fireEdge&&(firing||fireBufT>0)))return;
   fireEdge=false;
   if(inst.mag>0)fireWeapon(inst,d);
   else if(!startReload()){sfx('empty');W.cd=.3;popup('Keine Munition','warn');}
@@ -211,6 +213,7 @@ function throwStart(){
     inv.thr=k;
   }
   W.aimThrow=true;
+  if(SET.adsToggle||(typeof isTouchActive==='function'&&isTouchActive()))aiming=false;
 }
 function throwPath(){
   computeViewBasis();

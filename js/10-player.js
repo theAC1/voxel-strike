@@ -28,17 +28,19 @@ function updatePlayer(dt){
   if(P.dead){updateDead(dt);updateCamera(dt,0);return;}
   if(overlaps(P.x,P.y,P.z,P.hw,P.hh))P.y+=.25;                    /* aus Blöcken befreien */
   const inp=state==='playing';
-  const mf=inp?(keys.KeyW?1:0)-(keys.KeyS?1:0):0,mr=inp?(keys.KeyD?1:0)-(keys.KeyA?1:0):0;
+  if(inp&&typeof updateKeyLook==='function')updateKeyLook(dt);
+  let mf=inp?(keys.KeyW?1:0)-(keys.KeyS?1:0):0,mr=inp?(keys.KeyD?1:0)-(keys.KeyA?1:0):0;
+  if(inp&&(touchIn.f||touchIn.r)){mf=clamp(mf+touchIn.f,-1,1);mr=clamp(mr+touchIn.r,-1,1);}
   const sy=Math.sin(yaw),cy=Math.cos(yaw);
   let wx=-sy*mf+cy*mr,wz=-cy*mf-sy*mr;
-  const wl=Math.hypot(wx,wz);
+  const wl=Math.hypot(wx,wz),wmag=Math.min(1,wl);
   if(wl>0){wx/=wl;wz/=wl;}
   P.inWater=getB(Math.floor(P.x),Math.floor(P.y+.7),Math.floor(P.z))===B.WATER;
   P.headWater=getB(Math.floor(P.x),Math.floor(P.y+P.eye),Math.floor(P.z))===B.WATER;
   const crouch=inp&&!!keys.KeyC;
   updateStance(crouch,dt);
   const low=P.hh<1.5;
-  P.sprinting=inp&&!!(keys.ShiftLeft||keys.ShiftRight)&&mf>0&&!low&&!P.inWater&&W.zoom<.3&&!W.aimThrow;
+  P.sprinting=inp&&((keys.ShiftLeft||keys.ShiftRight)||touchIn.sprint)&&mf>.25&&!low&&!P.inWater&&W.zoom<.3&&!W.aimThrow;
   if(P.wantDash){P.wantDash=false;if(inp)tryDash(wx,wz);}
   handleJump(wx,wz,wl);
   if(P.dashT>0){
@@ -46,7 +48,7 @@ function updatePlayer(dt){
     if(P.dashT<=0){P.vx=P.dashX*9.5;P.vz=P.dashZ*9.5;}
     if(Math.random()<.7)addParticle(P.x,P.y+.9,P.z,rr(-1,1),rr(-1,1),rr(-1,1),.3,.08,[.6,.9,1],{em:1,grav:0});
   }else if(!mod('airMove',false,dt,inp)){                           /* airMove: ein Modul fliegt selbst (Gleiter) und meldet true */
-    moveHorizontal(wx,wz,low,dt);
+    moveHorizontal(wx,wz,low,dt,wmag);
     updateGrapple(dt,inp);
     if(P.inWater){
       P.vy=(P.vy-7*dt)*Math.max(0,1-2.6*dt);
@@ -102,13 +104,13 @@ function handleJump(wx,wz,wl){
     sfx('djump');
   }
 }
-function moveHorizontal(wx,wz,low,dt){
+function moveHorizontal(wx,wz,low,dt,wmag){
   const hs=Math.hypot(P.vx,P.vz);
   let maxSp=(P.inWater?3.6:(low?2.7:(P.sprinting?7.6:5.2)))*(1+.04*perk('speed'))*(buffOn('haste')?1.25:1);
   if(W.zoom>.5)maxSp*=adsOf(inv.cur).style==='scope'?.5:.75;
   if(P.onMud&&P.grounded)maxSp*=.55;
   if(P.slowT>0)maxSp*=.6;
-  maxSp=mod('moveSpeed',maxSp);
+  maxSp=mod('moveSpeed',maxSp)*(wmag===undefined?1:wmag);
   const ice=P.onIce&&P.grounded;
   if(P.sliding){
     if(hs>0){const k=Math.max(0,hs-3.4*dt)/hs;P.vx*=k;P.vz*=k;}

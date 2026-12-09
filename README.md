@@ -7,6 +7,8 @@ Koop-Voxel-Shooter im Browser mit vier Spielmodi: Wellen überleben, einen Reakt
 | Modus | So geht es |
 |---|---|
 | **Einzelspieler** | `index.html` doppelklicken (Chrome, Edge oder Firefox). |
+| **Android-Smartphone (APK)** | Die fertige `voxel-strike.apk` aufs Handy kopieren und installieren (läuft komplett offline im Vollbild; Koop im lokalen WLAN funktioniert ebenfalls). Selber bauen: `android/build-apk.sh` (oder über GitHub Actions → *Android APK*). |
+| **Android im Browser (WLAN)** | Alternativ ohne APK: auf dem PC `start-multiplayer.bat` starten und `http://192.168.x.x:8080` im Android-Browser öffnen (*«Zum Startbildschirm hinzufügen»* für Vollbild). |
 | **Mehrspieler im gleichen Netz** | Auf dem Host-PC `start-multiplayer.bat` doppelklicken. Braucht [Node.js](https://nodejs.org) (ab Version 18), sonst nichts. |
 
 ### Mehrspieler Schritt für Schritt
@@ -67,14 +69,15 @@ Nach «Neues Spiel» wählst du zuerst den Modus, dann die Klasse. Jeder Modus h
 | Taste | Aktion |
 |---|---|
 | W A S D | Laufen |
+| Maus / Pfeiltasten | Umsehen (Pfeiltasten funktionieren gleichzeitig mit WASD, auch wenn das Laptop-Touchpad beim Tippen sperrt) |
 | Shift | Sprinten |
 | Leertaste | Springen · in der Luft: Doppelsprung · an der Wand: Wandsprung |
 | Leertaste (halten, nach dem Doppelsprung) | Gleiter: der Blick steuert, tief = Sturzflug, hoch = Tempo in Höhe umsetzen |
 | C | Ducken · im Sprint: Slide |
 | Q | Dash (kurz unverwundbar) |
 | F (halten) | Greifhaken |
-| Linke Maustaste | Schiessen · mit der Spitzhacke abbauen · im Baumodus bauen · halten: Flammenwerfer, Kettensäge, Tesla-Kanone aufladen |
-| Rechte Maustaste (halten) | Zielen durchs Visier (alle Schusswaffen) · im Baumodus abbauen |
+| Linke Maustaste / K | Schiessen · mit der Spitzhacke abbauen · im Baumodus bauen · halten: Flammenwerfer, Kettensäge, Tesla-Kanone aufladen |
+| Rechte Maustaste / L | Zielen durchs Visier (alle Schusswaffen; in den Einstellungen auf «Zielen umschalten» umstellbar) · im Baumodus abbauen |
 | Mausrad im Zielfernrohr | Zoomstufe wechseln (Präzisionsgewehr) |
 | 1–7, Mausrad, X | Waffe wählen · X = letzte Waffe |
 | 8 · 9 · 0 | Flammenwerfer · Armbrust · Tesla-Kanone |
@@ -97,6 +100,10 @@ Nach «Neues Spiel» wählst du zuerst den Modus, dann die Klasse. Jeder Modus h
 
 Kanten bis zwei Blöcke Höhe zieht sich die Figur beim Dagegenlaufen im Sprung selbst hoch.
 Raketen unter die eigenen Füsse geben einen Raketensprung (kostet Leben).
+
+**Laptop / Touchpad:** In den Einstellungen lässt sich «Zielen umschalten» aktivieren; kurze Touchpad-Tipper und Zwei-Finger-Scrollen sind abgefedert. Falls das Betriebssystem das Touchpad beim Halten von WASD blockiert (Handballenerkennung), hilft unter Windows *Einstellungen → Bluetooth und Geräte → Touchpad → Empfindlichkeit → Höchste Empfindlichkeit* (Linux: *Touchpad beim Tippen deaktivieren* ausschalten) – oder direktes Spielen mit `WASD`, Pfeiltasten, `K` und `L`.
+
+**Android / Smartphone:** Auf Touch-Geräten erscheint automatisch eine Multi-Touch-Steuerung (in den Einstellungen jederzeit über *Touch-Steuerung* umschaltbar) mit virtuellem Analog-Stick links (ganz nach vorn = automatischer Sprint), Kamera-Wischfläche rechts (auch beim Gedrückthalten von *Feuer*), direkt antippbarer Waffen-/Bauleiste sowie Vollbild-Modus. Beim ersten Start auf Smartphones werden schonende Grafikvorgaben gewählt (75 % Auflösung, 110 m Sichtweite, Bloom aus).
 
 ## Was drin ist
 
