@@ -1,7 +1,7 @@
 'use strict';
 /* ---------------- Begleit-Drohne (Issue #10) ----------------
    Gerät inv.gear.drone={lines:{collect,guard,scout,carry},hp,downT} (Automat, 120 Splitter, oder giveDrone() als Belohnung).
-   Sie schwebt 1,5 m über der rechten Schulter, sammelt Beute ein und lässt sich im Reiter «Drohne» in vier Linien ausbauen
+   Sie schwebt rechts vorn im Blickfeld, sammelt Beute ein und lässt sich im Reiter «Drohne» in vier Linien ausbauen
    (je drei Stufen für 40 / 80 / 140 Splitter, höchstens 6 Stufen insgesamt, Umverteilen kostet 30).
 
    Position   Nichts davon geht übers Netz: jeder rechnet die Drohnen aller Spieler aus deren Position, Blickrichtung und der Zeit
@@ -79,7 +79,7 @@ BUY.drone=()=>{
   return giveDrone();
 };
 GEAR_UI.push({id:'drone',name:'Begleit-Drohne',col:'#ffd23f',own:()=>!!droneOwn(),
-  desc:'Schwebt über deiner rechten Schulter und sammelt Splitter, Munition und Wurfgegenstände im Umkreis ein. 60 Leben, nach einem Ausfall in 40 s zurück.',
+  desc:'Schwebt rechts vor dir und sammelt Splitter, Munition und Wurfgegenstände im Umkreis ein. 60 Leben, nach einem Ausfall in 40 s zurück.',
   keys:[['I','Reiter «Drohne»: Ausbau in vier Linien'],['◆','40 / 80 / 140 je Stufe, höchstens 6 Stufen']],
   state:()=>{const d=droneOwn();return !d?['–','']:(d.downT>0?['Neuaufbau '+Math.ceil(d.downT)+' s','#ff5a4d']:(P.dead?['ruht','#ffcf4a']:['aktiv','#b9f23a']));}});
 on('save',o=>{
@@ -145,9 +145,9 @@ addMod('flags',v=>{const d=droneOwn();return d?v|FLAG.DRONE|(d.downT>0?FLAG.DRON
 addMod('enemyDmg',(v,e)=>e&&e.dMark>time?v*DRONE.markMul:v);
 
 /* ---------- Schwebepunkt ----------
-   Plätze der Reihe nach [rechts, über dem Scheitel, hinter dem Spieler, Sicht zum Kopf nötig]: 1,5 m über der Schulter, einen Block
+   Plätze der Reihe nach [rechts, über dem Scheitel, hinter dem Spieler, Sicht zum Kopf nötig]: rechts vorn im Blickfeld des Besitzers, 1,5 m über der Schulter, einen Block
    höher (wenn von dort der Kopf zu sehen ist), knapp über der Schulter, neben dem Kopf rechts und links, dahinter, davor */
-const DRONE_SPOTS=[[.55,1.1,0,0],[.55,2.1,0,1],[.55,.3,0,0],[.5,-.35,.25,0],[-.5,-.35,.25,0],[0,-.3,.75,0],[0,-.3,-.9,0]];
+const DRONE_SPOTS=[[.95,.45,-1.6,1],[.55,1.1,0,0],[.55,2.1,0,1],[.55,.3,0,0],[.5,-.35,.25,0],[-.5,-.35,.25,0],[0,-.3,.75,0],[0,-.3,-.9,0]];
 const DRONE_REST=[[.7,.08,0,0],[-.7,.08,0,0],[0,.08,.8,0]];         /* Besitzer liegt: gelandet neben ihm (Höhe ab den Füssen) */
 const _drT=[0,0,0];
 function droneFree(x,y,z){

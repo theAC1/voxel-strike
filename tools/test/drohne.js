@@ -97,23 +97,23 @@ window.addEventListener('load',()=>setTimeout(()=>{
   });
 
   /* ---------- Folgen ---------- */
-  T('schwebt 1,5 m über der rechten schulter, folgt beim laufen und beim dash',()=>{
+  T('schwebt rechts vorn im blickfeld, folgt beim laufen und beim dash',()=>{
     fresh({});step(90);
-    const q=me(),ex=[P.x+.55,P.y+2.9,P.z],e0=Math.hypot(q.x-ex[0],q.y-ex[1],q.z-ex[2]);
+    const q=me(),ex=[P.x+.95,P.y+2.25,P.z-1.6],e0=Math.hypot(q.x-ex[0],q.y-ex[1],q.z-ex[2]);
     must(e0<.02,'Schwebepunkt: '+[q.x-P.x,q.y-P.y,q.z-P.z].map(f2));
     const c=dronePos(1);must(Math.abs(c[1]-(q.y+.15))<=.071,'Pendeln: '+(c[1]-q.y));
     yaw=Math.PI/2;step(60);const q2=me();                            /* Blick nach -x: rechts ist -z */
-    must(Math.hypot(q2.x-P.x,q2.z-(P.z-.55))<.03,'dreht nicht mit: '+[q2.x-P.x,q2.z-P.z].map(f2));
+    must(Math.hypot(q2.x-(P.x-1.6),q2.z-(P.z-.95))<.03,'dreht nicht mit: '+[q2.x-P.x,q2.z-P.z].map(f2));
     yaw=0;step(60);
     keys.KeyW=true;keys.ShiftLeft=true;let lag=0;
-    for(let i=0;i<120;i++){step(1);lag=Math.max(lag,Math.hypot(me().x-(P.x+.55),me().z-P.z));}
+    for(let i=0;i<120;i++){step(1);lag=Math.max(lag,Math.hypot(me().x-(P.x+.95),me().z-(P.z-1.6)));}
     const sp=Math.hypot(P.vx,P.vz);noKeys();
     must(lag>.3&&lag<1.6,'Verzögerung beim Sprint: '+lag);
     resetPlayer(AX+.5,FY,AZ+10.5);P.hp=1e6;step(60);P.dashCd=0;keys.KeyW=true;P.wantDash=true;let dl=0,dn=0;
-    for(let i=0;i<60;i++){step(1);const d=Math.hypot(me().x-(P.x+.55),me().z-P.z);if(d>dl){dl=d;dn=i;}}
-    noKeys();step(45);const back=Math.hypot(me().x-(P.x+.55),me().y-(P.y+2.9),me().z-P.z);
+    for(let i=0;i<60;i++){step(1);const d=Math.hypot(me().x-(P.x+.95),me().z-(P.z-1.6));if(d>dl){dl=d;dn=i;}}
+    noKeys();step(45);const back=Math.hypot(me().x-(P.x+.95),me().y-(P.y+2.25),me().z-(P.z-1.6));
     must(dl<3.2&&back<.05,'Dash: '+dl+' / '+back);
-    return 'Ruhelage rechts +0.55, hoch +2.90 (1,5 m über der Schulter), Pendeln ±0.07 · dreht mit dem Blick · Sprint mit '+f1(sp)+' m/s: höchstens '+f2(lag)+' m zurück · Dash: höchstens '+f2(dl)+' m zurück, 0,75 s später wieder am Platz ('+f2(back)+' m)';
+    return 'Ruhelage rechts +0.95, vorn 1.60, hoch +2.25 (im Blickfeld des Besitzers), Pendeln ±0.07 · dreht mit dem Blick · Sprint mit '+f1(sp)+' m/s: höchstens '+f2(lag)+' m zurück · Dash: höchstens '+f2(dl)+' m zurück, 0,75 s später wieder am Platz ('+f2(back)+' m)';
   });
   T('enger gang (1 breit, 2 hoch) und dash darin: bleibt nicht in blöcken hängen',()=>{
     fresh({});resetPlayer(AX+.5,FY,AZ+12.5);P.hp=1e6;step(30);
@@ -134,24 +134,26 @@ window.addEventListener('load',()=>setTimeout(()=>{
       P.dashCd=0;P.wantDash=true;
       while(P.z>z1-6&&n<1800){step(1);watch();}
       must(P.z<=z1-6,'kommt nicht durch den Gang: z='+P.z);
-      noKeys();step(60);const q=me(),end=Math.hypot(q.x-(P.x+.55),q.y-(P.y+2.9),q.z-P.z);
+      noKeys();step(60);const q=me(),end=Math.hypot(q.x-(P.x+.95),q.y-(P.y+2.25),q.z-(P.z-1.6));
       must(!fall&&worst*H<.25&&!inBlock(q)&&end<.05&&far<3.2,'hängt: '+[fall,worst,inBlock(q),end,far]);
       /* stehen bleiben mitten im Gang: sie sitzt frei hinter dem Kopf */
       resetPlayer(AX+.5,FY,AZ-1.5);yaw=0;step(90);const s=me();
       must(!inBlock(s)&&droneFree(s.x,s.y,s.z)&&Math.hypot(s.x-P.x,s.z-P.z)<1,'steht im Gang im Block: '+[s.x-P.x,s.y-P.y,s.z-P.z].map(f2));
-      return n+' Schritte durch den Gang mit Dash: Schwebepunkt immer frei (Plätze '+[...spots].sort().join(',')+'), Drohne '+inside+' Schritte in einem Block (längstens '+f2(worst*H)+' s am Stück), höchstens '+f2(far)+' m vom Kopf · im Gang sitzt sie bei '+midIn.join('/')+' (hinter dem Kopf) · nach dem Ausgang wieder über der Schulter';
+      return n+' Schritte durch den Gang mit Dash: Schwebepunkt immer frei (Plätze '+[...spots].sort().join(',')+'), Drohne '+inside+' Schritte in einem Block (längstens '+f2(worst*H)+' s am Stück), höchstens '+f2(far)+' m vom Kopf · im Gang sitzt sie bei '+midIn.join('/')+' (hinter dem Kopf) · nach dem Ausgang wieder rechts vorn';
     }finally{put(B.AIR);}
   });
   T('schwebepunkt im block: weicht nach oben aus, unter einer decke rückt sie an den kopf',()=>{
     fresh({});
-    const bx=Math.floor(P.x+.55),by=Math.floor(P.y+2.9),bz=Math.floor(P.z);
-    setBlock(bx,by,bz,B.BRICK);step(90);const a=me(),ay=a.y-P.y,aIn=inBlock(a);setBlock(bx,by,bz,B.AIR);
+    const bx=Math.floor(P.x+.55),by=Math.floor(P.y+2.9),bz=Math.floor(P.z),fx=Math.floor(P.x+.95),fy=Math.floor(P.y+2.25),fz=Math.floor(P.z-1.6);
+    setBlock(fx,fy,fz,B.BRICK);step(90);const v=me(),vIn=inBlock(v);
+    must(!vIn&&Math.hypot(v.x-(P.x+.55),v.y-(P.y+2.9),v.z-P.z)<.03,'weicht nicht über die Schulter aus: '+[v.x-P.x,v.y-P.y,v.z-P.z].map(f2));
+    setBlock(bx,by,bz,B.BRICK);step(90);const a=me(),ay=a.y-P.y,aIn=inBlock(a);setBlock(bx,by,bz,B.AIR);setBlock(fx,fy,fz,B.AIR);
     must(!aIn&&ay>3.8&&ay<4&&Math.abs(a.x-(P.x+.55))<.03,'weicht nicht nach oben aus: '+ay);
     for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++)setBlock(AX+dx,FY+2,AZ+dz,B.BRICK);      /* Decke 2 m über dem Boden */
     step(90);const b=me(),bIn=inBlock(b),bp=[b.x-P.x,b.y-P.y,b.z-P.z].map(f2);
     for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++)setBlock(AX+dx,FY+2,AZ+dz,B.AIR);
     must(!bIn&&b.y<FY+2&&lineOfSight(P.x,P.y+1.6,P.z,b.x,b.y+.15,b.z),'unter der Decke: '+bp);
-    return 'einzelner Block am Schwebepunkt: +'+f2(ay)+' m statt +2.90 (ein Block höher, Kopf in Sicht) · unter einer Decke: '+bp.join('/')+' neben dem Kopf, nicht darüber';
+    return 'Block am Platz vorn: sie sitzt 1,5 m über der Schulter · auch dort ein Block: +'+f2(ay)+' m statt +2.90 (ein Block höher, Kopf in Sicht) · unter einer Decke: '+bp.join('/')+' neben dem Kopf, nicht darüber';
   });
 
   /* ---------- Sammler ---------- */
@@ -420,12 +422,12 @@ window.addEventListener('load',()=>setTimeout(()=>{
     gst(0);out=[];NET.snapT=0;const n0=boxes();const s0=out.filter(m=>m.t==='s').pop();
     gst(FLAG.DRONE);const n1=boxes(),g=NET.players.get(2),p=DR.pos.get(2);
     must(p&&n1>=n0+15,'Drohne des Gastes fehlt: '+[n0,n1]);
-    const ex=[g.x+Math.cos(.7)*.55,g.y+2.9,g.z-Math.sin(.7)*.55],err=Math.hypot(p.x-ex[0],p.y-ex[1],p.z-ex[2]);
+    const ex=[g.x+Math.cos(.7)*.95-Math.sin(.7)*1.6,g.y+2.25,g.z-Math.sin(.7)*.95-Math.cos(.7)*1.6],err=Math.hypot(p.x-ex[0],p.y-ex[1],p.z-ex[2]);
     must(err<.03,'Stelle falsch: '+err);
     gst(FLAG.DRONE|FLAG.CROUCH);step(40);const pc=DR.pos.get(2).y-g.y;
     gst(FLAG.DRONE|FLAG.DEAD|FLAG.DOWN);step(40);const pd=DR.pos.get(2),rest=pd.rest,py=pd.y-g.y;
     gst(FLAG.DRONE|FLAG.DRONE_OFF);const n2=boxes(),gone=!DR.pos.has(2);
-    must(Math.abs(pc-2.25)<.03&&rest&&py<.3&&gone&&n2<n1,'Zustände: '+[pc,rest,py,gone,n2]);
+    must(Math.abs(pc-1.6)<.03&&rest&&py<.3&&gone&&n2<n1,'Zustände: '+[pc,rest,py,gone,n2]);
     inv.gear.drone={lines:LV({guard:3}),hp:60,downT:0};gst(FLAG.DRONE);out=[];NET.snapT=0;step(8);
     const s1=out.filter(m=>m.t==='s').pop();
     must(s0&&s1&&s1.p[0].length===s0.p[0].length&&s1.p[1].length===s0.p[1].length&&JSON.stringify(Object.keys(s1.g[6]))===JSON.stringify(Object.keys(s0.g[6])),'Schnappschuss wächst');
@@ -512,7 +514,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     r.push('Wünsche: hit {id 7, d 15}, dshot {s 1}, dcfg {l '+cf[0].d.l+'} einmal, dmark, pick · eigener Zustand fl='+pm.d[6]+' · Beute bleibt bis zur Antwort des Hosts');
     /* Host mit Drohne: Stelle, Leuchtpunkt, Schuss, Markierung */
     const h=NET.players.get(1),p=DR.pos.get(1);must(h&&p,'Drohne des Hosts fehlt');
-    const ex=[h.x+Math.cos(.3)*.55,h.y+2.9,h.z-Math.sin(.3)*.55],err=Math.hypot(p.x-ex[0],p.y-ex[1],p.z-ex[2]);
+    const ex=[h.x+Math.cos(.3)*.95-Math.sin(.3)*1.6,h.y+2.25,h.z-Math.sin(.3)*.95-Math.cos(.3)*1.6],err=Math.hypot(p.x-ex[0],p.y-ex[1],p.z-ex[2]);
     must(err<.03,'Stelle der Host-Drohne: '+err);
     onNetMessage({t:'e',k:'dcfg',d:{by:1,l:3<<4}});must(droneTop(DR.cfg.get(1))==='scout','Leuchtpunkt: '+DR.cfg.get(1));
     const t0=tracers.length;onNetMessage({t:'e',k:'dshot',d:{by:1,id:7}});const t1=tracers.length;
