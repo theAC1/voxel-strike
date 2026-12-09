@@ -106,5 +106,32 @@ window.addEventListener('load',()=>setTimeout(()=>{
     return 'adsFire+aimAssist ok';
   });
 
+  T('60 Hz netz-taktrate (host u/s split & client p)',()=>{
+    const sent=[];
+    const fake={readyState:1,send:s=>sent.push(JSON.parse(s)),close(){}};
+    NET.mode='host';NET.id=1;NET.ws=fake;NET.snapT=0;NET.tickN=0;
+    NET.players.set(2,newRemote(2,'Gast'));
+    for(let i=0;i<60;i++)netTick(1/60);
+    const nU=sent.filter(m=>m.t==='u').length,nS=sent.filter(m=>m.t==='s').length;
+    assert(nU+nS===60,'Host muss exakt 60 Pakete/s senden, erhalten: '+(nU+nS));
+    assert(nS===12&&nU===48,'Aufteilung 12x s + 48x u erwartet, erhalten: s='+nS+' u='+nU);
+
+    /* Client empfaengt u-Paket und aktualisiert Zielposition */
+    const uMsg=sent.find(m=>m.t==='u');
+    NET.mode='client';NET.id=2;NET.ready=true;NET.players.clear();
+    NET.players.set(1,newRemote(1,'Host'));
+    onNetMessage(uMsg);
+    const h=NET.players.get(1);
+    assert(Math.abs(h.tx-r2(P.x))<.02,'clientOnFast hat Host-Position nicht uebernommen');
+
+    /* Client sendet p mit 60 Hz bei Bewegung */
+    sent.length=0;NET.sendT=0;NET.lastSig='';
+    for(let i=0;i<60;i++){P.x+=.05;netTick(1/60);}
+    const nP=sent.filter(m=>m.t==='p').length;
+    assert(nP===60,'Client muss bei Bewegung exakt 60 p-Pakete/s senden, erhalten: '+nP);
+    NET.ws=null;NET.mode='solo';NET.players.clear();
+    return 'host='+nS+'s+'+nU+'u=60Hz client='+nP+'p=60Hz';
+  });
+
   o.textContent=L.join('\n')+'\nJS-FEHLER:\n'+__err.join('\n');
 },800));

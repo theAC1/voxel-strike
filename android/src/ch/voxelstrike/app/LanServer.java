@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -80,7 +81,7 @@ public class LanServer {
     private static class WsClient {
         final Socket socket;
         final OutputStream out;
-        final Object writeLock = new Object();
+        final ArrayBlockingQueue<byte[]> sendQ = new ArrayBlockingQueue<>(96);
         int id = 0;
         String role = null;
         String name = "Spieler";
@@ -447,8 +448,10 @@ public class LanServer {
 
         s.setSoTimeout(0);
         s.setTcpNoDelay(true);
+        try { s.setSendBufferSize(65536); } catch (Exception ignored) {}
 
         WsClient c = new WsClient(s);
+        pool.execute(() -> writerLoop(c));
         DataInputStream din = new DataInputStream(bin);
         ByteArrayOutputStream frag = new ByteArrayOutputStream();
 
@@ -490,7 +493,39 @@ public class LanServer {
         }
     }
 
+    private void writerLoop(WsClient c) {
+        try {
+            while (running && !c.gone) {
+                byte[] frame = c.sendQ.take();
+                if (c.gone || frame.length == 0) break;
+                c.out.write(frame);
+                /* Nachfolgende wartende Frames direkt vor einem gemeinsamen Flush schreiben */
+                byte[] next;
+                while (!c.gone && (next = c.sendQ.poll()) != null) {
+                    if (next.length == 0) return;
+                    c.out.write(next);
+                }
+                c.out.flush();
+            }
+        } catch (Exception ignored) {
+            c.gone = true;
+        }
+    }
+
     private void onWsMessage(WsClient c, String text) {
+        /* 60-Hz-Schnellpfad: Host-Broadcasts (u / s) ohne JSON-Parsen und einmalig als Frame kodiert weiterleiten */
+        if ("host".equals(c.role)) {
+            boolean isFast = text.startsWith("{\"t\":\"u\",");
+            boolean isSnap = !isFast && text.startsWith("{\"t\":\"s\",");
+            if (isFast || isSnap) {
+                byte[] raw = buildFrame(text.getBytes(StandardCharsets.UTF_8), 1);
+                for (WsClient o : clients.values()) {
+                    if (o != c) enqueueFrame(o, raw, isFast);
+                }
+                return;
+            }
+        }
+
         JSONObject m;
         try { m = new JSONObject(text); } catch (Exception e) { return; }
         String t = m.optString("t", "");
@@ -501,13 +536,14 @@ public class LanServer {
             return;
         }
         if ("host".equals(c.role)) {
+            byte[] raw = buildFrame(text.getBytes(StandardCharsets.UTF_8), 1);
             if (m.has("to") && !m.isNull("to")) {
                 int to = m.optInt("to", -1);
                 WsClient target = clients.get(to);
-                if (target != null && target != c) sendText(target, text);
+                if (target != null && target != c) enqueueFrame(target, raw, false);
             } else {
                 for (WsClient o : clients.values()) {
-                    if (o != c) sendText(o, text);
+                    if (o != c) enqueueFrame(o, raw, false);
                 }
             }
         } else {
@@ -581,6 +617,7 @@ public class LanServer {
     private void dropClientLocked(WsClient c) {
         if (c.gone) return;
         c.gone = true;
+        c.sendQ.offer(new byte[0]);
         try { c.socket.close(); } catch (IOException ignored) {}
         if ("host".equals(c.role)) {
             hostClient = null;
@@ -602,32 +639,42 @@ public class LanServer {
 
     private void sendText(WsClient c, String text) {
         if (c == null || c.gone) return;
-        sendFrame(c, text.getBytes(StandardCharsets.UTF_8), 1);
+        enqueueFrame(c, buildFrame(text.getBytes(StandardCharsets.UTF_8), 1), false);
     }
 
     private void sendFrame(WsClient c, byte[] payload, int opcode) {
-        synchronized (c.writeLock) {
-            if (c.gone) return;
-            try {
-                int n = payload.length;
-                c.out.write(0x80 | opcode);
-                if (n < 126) {
-                    c.out.write(n);
-                } else if (n < 65536) {
-                    c.out.write(126);
-                    c.out.write((n >> 8) & 0xFF);
-                    c.out.write(n & 0xFF);
-                } else {
-                    c.out.write(127);
-                    long ln = n;
-                    for (int i = 7; i >= 0; i--) c.out.write((int) ((ln >>> (i * 8)) & 0xFF));
-                }
-                c.out.write(payload);
-                c.out.flush();
-            } catch (IOException e) {
-                c.gone = true;
-            }
+        if (c == null || c.gone) return;
+        enqueueFrame(c, buildFrame(payload, opcode), false);
+    }
+
+    private void enqueueFrame(WsClient c, byte[] raw, boolean droppable) {
+        if (c == null || c.gone) return;
+        /* Langsame WLAN-Clients bekommen bei Stau veraltete 60-Hz-Positionspakete verworfen, ohne andere zu bremsen */
+        if (droppable && c.sendQ.size() >= 6) return;
+        if (!c.sendQ.offer(raw) && !droppable) {
+            c.sendQ.poll();
+            c.sendQ.offer(raw);
         }
+    }
+
+    private static byte[] buildFrame(byte[] payload, int opcode) {
+        int n = payload.length;
+        int hdrLen = n < 126 ? 2 : (n < 65536 ? 4 : 10);
+        byte[] out = new byte[hdrLen + n];
+        out[0] = (byte) (0x80 | opcode);
+        if (n < 126) {
+            out[1] = (byte) n;
+        } else if (n < 65536) {
+            out[1] = 126;
+            out[2] = (byte) ((n >> 8) & 0xFF);
+            out[3] = (byte) (n & 0xFF);
+        } else {
+            out[1] = 127;
+            long ln = n;
+            for (int i = 7; i >= 0; i--) out[2 + (7 - i)] = (byte) ((ln >>> (i * 8)) & 0xFF);
+        }
+        System.arraycopy(payload, 0, out, hdrLen, n);
+        return out;
     }
 
     private static String cleanName(String s) {

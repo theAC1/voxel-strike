@@ -411,10 +411,12 @@ function onKill(d){
 }
 /* Mitspieler: Gegner aus Schnappschüssen weich nachführen */
 function updateEnemiesRemote(dt){
-  const k=Math.min(1,dt*12);
+  const k=Math.min(1,dt*26);
   for(const e of enemies){
+    const dx=e.tx-e.x,dy=e.ty-e.y,dz=e.tz-e.z;
+    if(dx*dx+dy*dy+dz*dz>64){e.x=e.tx;e.y=e.ty;e.z=e.tz;continue;}
     const px=e.x,pz=e.z;
-    e.x+=(e.tx-e.x)*k;e.y+=(e.ty-e.y)*k;e.z+=(e.tz-e.z)*k;
+    e.x+=dx*k;e.y+=dy*k;e.z+=dz*k;
     e.phase+=dt*2+Math.hypot(e.x-px,e.z-pz)*2.1;
     e.flash=Math.max(0,e.flash-dt);
   }

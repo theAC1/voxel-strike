@@ -239,7 +239,11 @@ function killFeed(d){
 function updateHUD(dt){
   const now=performance.now();                                    /* echte Zeit: dt ist für die Simulation gedeckelt */
   fpsN++;
-  if(now-fpsAcc>=500){setTxt(UI.fps,Math.round(fpsN*1000/(now-fpsAcc))+' FPS');fpsAcc=now;fpsN=0;}
+  if(now-fpsAcc>=500){
+    const fps=Math.round(fpsN*1000/(now-fpsAcc));
+    setTxt(UI.fps,fps+' FPS'+(NET.mode!=='solo'?' · '+NET.hz+' Hz':''));
+    fpsAcc=now;fpsN=0;
+  }
   if(state==='menu'||state==='loading'||state==='over')return;
   setTxt(UI.hWave,G.wave?String(G.wave):'–');setTxt(UI.hScore,fmt(G.score));setTxt(UI.hKills,String(G.kills));
   setTxt(UI.hWaveSub,mod('waveSub',!rule('waves')?'':(G.waveState==='inter'

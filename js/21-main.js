@@ -1,6 +1,7 @@
 'use strict';
 /* ---------------- Start, Hauptschleife, Spielstart-Abläufe ---------------- */
-let lastT=0,loadCb=null,bgWorker=null;
+let lastT=0,renderT=0,simAcc=0,loadCb=null,bgWorker=null;
+const SIM_DT=1/60;
 const freshSeed=()=>(Math.random()*0x7fffffff)|0;
 
 function beginLoading(text,cb){
@@ -105,24 +106,37 @@ function tick(dt){
 }
 function frame(now){
   requestAnimationFrame(frame);
-  if(SET.fpsCap>0&&now-lastT<(1000/SET.fpsCap-1.5))return;
-  const dt=clamp((now-lastT)/1000,0,.05);
-  lastT=now;lastDt=dt;
+  const rawDt=clamp((now-lastT)/1000,0,.066);
+  lastT=now;
   if(!worldReady)return;
-  tick(dt);
-  fire('frame',dt);                     /* läuft auch im Menü und in der Pause (z. B. Musik) */
+  /* Feste 60-Hz-Taktrate für Simulation & Netz (auch auf 90/120-Hz-Displays oder bei 30-FPS-Akku-Limit) */
+  simAcc=Math.min(simAcc+rawDt,SIM_DT*4);
+  if(Math.abs(simAcc-SIM_DT)<.002)simAcc=SIM_DT;
+  let steps=0;
+  while(simAcc>=SIM_DT&&steps<4){
+    simAcc-=SIM_DT;lastDt=SIM_DT;
+    tick(SIM_DT);
+    steps++;
+  }
+  fire('frame',rawDt);                  /* läuft auch im Menü und in der Pause (z. B. Musik) */
+  if(SET.fpsCap>0&&now-renderT<(1000/SET.fpsCap-1.5))return;
+  renderT=now;
   render();
-  updateHUD(dt);
+  updateHUD(rawDt);
 }
-/* Im Mehrspieler läuft die Simulation weiter, auch wenn der Tab im Hintergrund liegt (Worker-Takt statt
-   requestAnimationFrame): der Host steuert die Gegner, Mitspieler melden weiter Position und Zustand */
+/* Im Mehrspieler läuft die Simulation mit 60 Hz weiter, auch wenn der Tab im Hintergrund liegt */
 function startBackgroundTicker(){
   try{
-    const url=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'}));
+    const url=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{type:'text/javascript'}));
     bgWorker=new Worker(url);
+    let bgT=0,bgAcc=0;
     bgWorker.onmessage=()=>{
-      if(!document.hidden||NET.mode==='solo'||!worldReady||(state!=='playing'&&state!=='paused'))return;
-      time+=.033;simUpdate(.033);
+      if(!document.hidden||NET.mode==='solo'||!worldReady||(state!=='playing'&&state!=='paused')){bgT=0;bgAcc=0;return;}
+      const now=performance.now();
+      if(!bgT){bgT=now;return;}
+      bgAcc=Math.min(bgAcc+(now-bgT)/1000,SIM_DT*4);bgT=now;
+      let n=0;
+      while(bgAcc>=SIM_DT&&n<4){bgAcc-=SIM_DT;time+=SIM_DT;simUpdate(SIM_DT);n++;}
     };
   }catch(e){console.warn('Hintergrund-Takt nicht verfügbar:',e.message);}
 }

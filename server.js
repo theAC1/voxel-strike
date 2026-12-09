@@ -114,14 +114,26 @@ function onData(c,chunk){
     }
   }
 }
+function sendRaw(c,buf,droppable){
+  if(c.gone||c.socket.destroyed)return;
+  if(droppable&&c.socket.writableLength>65536)return;                 /* 60-Hz-Fast-Ticks bei langsamem Client verwerfen */
+  if(c.socket.writableLength>MAX_BACKLOG){drop(c,'Sendestau');return;}
+  c.socket.write(buf);
+}
 function onMessage(c,text){
+  if(c.role==='host'&&(text.startsWith('{"t":"u",')||text.startsWith('{"t":"s",'))){
+    const buf=frame(text,1),dropOk=text.startsWith('{"t":"u",');
+    for(const o of clients.values())if(o!==c)sendRaw(o,buf,dropOk);
+    return;
+  }
   let m;
   try{m=JSON.parse(text);}catch(e){return;}
   if(!m||typeof m!=='object'||typeof m.t!=='string')return;
   if(!c.role){register(c,m);return;}
   if(c.role==='host'){
-    if(Number.isInteger(m.to)){const t=clients.get(m.to);if(t&&t!==c)send(t,text);}
-    else for(const o of clients.values())if(o!==c)send(o,text);
+    const buf=frame(text,1);
+    if(Number.isInteger(m.to)){const t=clients.get(m.to);if(t&&t!==c)sendRaw(t,buf,false);}
+    else for(const o of clients.values())if(o!==c)sendRaw(o,buf,false);
   }else if(host&&(m.t==='p'||m.t==='q')){
     m.from=c.id;delete m.to;
     send(host,m);
