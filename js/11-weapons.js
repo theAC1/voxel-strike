@@ -86,6 +86,7 @@ function fireWeapon(inst,d){
   W.cd=d.cd;W.recoil=1;W.flash=.05;
   kick+=d.kick*(W.zoom>.5?.6:1);kickYaw+=(Math.random()-.5)*d.kick*.6;
   addShake(d.kick*.25,.08);G.stats.shots++;
+  fire('shoot',inst,d);
   sfx(d.sfx);
   addLight(eyeX+viewDir[0]*.8,eyeY+viewDir[1]*.8,eyeZ+viewDir[2]*.8,d.proj==='plasma'?[.3,.9,1]:[1,.8,.45],9,.07);
   let spread=d.spread+W.bloom;

@@ -45,7 +45,7 @@ function updatePlayer(dt){
     P.dashT-=dt;P.vx=P.dashX*20;P.vz=P.dashZ*20;P.vy=0;
     if(P.dashT<=0){P.vx=P.dashX*9.5;P.vz=P.dashZ*9.5;}
     if(Math.random()<.7)addParticle(P.x,P.y+.9,P.z,rr(-1,1),rr(-1,1),rr(-1,1),.3,.08,[.6,.9,1],{em:1,grav:0});
-  }else{
+  }else if(!mod('airMove',false,dt,inp)){                           /* airMove: ein Modul fliegt selbst (Gleiter) und meldet true */
     moveHorizontal(wx,wz,low,dt);
     updateGrapple(dt,inp);
     if(P.inWater){
