@@ -3,6 +3,9 @@
    Die Zeitmessung läuft gleich im load-Ereignis: nur dort misst performance.now() unter der virtuellen Zeit des Prüflaufs echte Zeit. */
 window.isPointerLocked=()=>true;
 const KT={zeit:''};
+/* Geräte der Spieler. Die Fallen der Gewölbe (#11, Feld w) stehen in jeder Welt und zählen hier nicht mit */
+const kDevs=()=>{const l=[];for(const d of devs.values())if(!d.w)l.push(d);return l;};
+const K_VAULT=new Set([41,42,43,56,57,58,59,60,61]);      /* Blöcke der Gewölbe: Fallen und Gewölbestein */
 const kStep=(n,dt)=>{for(let i=0;i<n;i++){time+=dt||.033;simUpdate(dt||.033);}};
 function kStart(mode,seed,save){
   NET.mode='solo';NET.id=1;NET.ws=null;NET.players.clear();NET.names.clear();
@@ -27,7 +30,7 @@ function kEnemy(ty,x,y,z,v,still){
 function kClear(){
   enemies=[];fires=[];projs=[];
   const l=[];
-  for(const d of devs.values())l.push(d.i,d.u||0);
+  for(const d of kDevs())l.push(d.i,d.u||0);
   for(const i of turrets.keys())l.push(i,0);
   if(l.length)emitEv('edits',{l});
 }
@@ -54,7 +57,7 @@ function kZeit(){
       if(devSpotErr(k,x,fl?y-1:y,z))continue;
       kPut(k,x,fl?y-1:y,z,i&3);n++;
     }
-    kOk(devs.size===20,'nur '+devs.size+' Geräte gesetzt');
+    kOk(kDevs().length===20,'nur '+kDevs().length+' Geräte gesetzt');
   };
   const run=withDev=>{
     setup(withDev);
@@ -65,7 +68,7 @@ function kZeit(){
     const sim=(performance.now()-t)/150;
     t=performance.now();
     for(let i=0;i<150;i++){computeViewBasis();buildScene();}
-    return [sim,(performance.now()-t)/150,enemies.length,devs.size];
+    return [sim,(performance.now()-t)/150,enemies.length,kDevs().length];
   };
   const a1=run(false),b1=run(true),a2=run(false),b2=run(true);
   const a=[Math.min(a1[0],a2[0]),Math.min(a1[1],a2[1])],b=[Math.min(b1[0],b2[0]),Math.min(b1[1],b2[1])];
@@ -97,7 +100,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
       let n=0;for(let i=0;i<blocks.length;i++)if(blocks[i]===B.CORE)n++;
       ok(n===3,n+' Reaktorblöcke bei Seed '+s);
       G.mode='waves';genWorld(s);
-      n=0;for(let i=0;i<blocks.length;i++)if(blocks[i]>=40)n++;
+      n=0;for(let i=0;i<blocks.length;i++)if(blocks[i]>=40&&!K_VAULT.has(blocks[i]))n++;
       ok(n===0&&!CR.gen,'Welt im Modus Überleben hat '+n+' neue Blöcke');
       r.push(s+':'+d.toFixed(0)+'m');
     }
@@ -134,18 +137,18 @@ window.addEventListener('load',()=>setTimeout(()=>{
     kStart('core',SEED);core();kNear(0,2);PR.shards=1000;                 /* frische Welt: die Sprengung oben hat den Sockel aufgerissen */
     const y=cy,A=bIdx(cx-2,y,cz+2),Bc=bIdx(cx-1,y,cz+2),C=bIdx(cx+1,y,cz+2);
     request('devBuy',{k:'tesla',i:A,d:0});request('devBuy',{k:'tesla',i:Bc,d:1});
-    ok(devs.size===2&&devUsed()===10,'zwei Tesla: '+devs.size+' ⚡'+devUsed());
+    ok(kDevs().length===2&&devUsed()===10,'zwei Tesla: '+kDevs().length+' ⚡'+devUsed());
     ok(PR.shards===780,'Splitter '+PR.shards);
     request('devBuy',{k:'flamer',i:C,d:0});
-    ok(devs.size===2&&getB(cx+1,y,cz+2)===B.AIR&&PR.shards===780,'trotz voller Energie gesetzt');
+    ok(kDevs().length===2&&getB(cx+1,y,cz+2)===B.AIR&&PR.shards===780,'trotz voller Energie gesetzt');
     request('devBuy',{k:'mine',i:bIdx(cx+2,y-1,cz+2),d:0});
-    ok(devs.size===3&&PR.shards===772&&devUsed()===10,'Mine (0 ⚡): '+devs.size+' ◆'+PR.shards);
+    ok(kDevs().length===3&&PR.shards===772&&devUsed()===10,'Mine (0 ⚡): '+kDevs().length+' ◆'+PR.shards);
     harvestBlock(cx-2,y,cz+2,B.TESLA);
-    ok(devs.size===2&&devUsed()===5&&getB(cx-2,y,cz+2)===B.AIR,'Abbau gibt Energie nicht frei: ⚡'+devUsed());
+    ok(kDevs().length===2&&devUsed()===5&&getB(cx-2,y,cz+2)===B.AIR,'Abbau gibt Energie nicht frei: ⚡'+devUsed());
     ok(PR.shards===827,'50 % zurück erwartet 827, ist '+PR.shards);
     inv.mats[B.METAL]=5;
     request('devBuy',{k:'spikes',i:bIdx(cx+2,y-1,cz+1),d:0});
-    ok(inv.mats[B.METAL]===1&&devs.size===3,'Stachelfeld kostet 4 Metall: '+inv.mats[B.METAL]);
+    ok(inv.mats[B.METAL]===1&&kDevs().length===3,'Stachelfeld kostet 4 Metall: '+inv.mats[B.METAL]);
     harvestBlock(cx+2,y-1,cz+1,B.SPIKES);
     ok(inv.mats[B.METAL]===3&&getB(cx+2,y-1,cz+1)===B.BRICK,'Stachelfeld-Abbau: Metall '+inv.mats[B.METAL]+' Boden '+getB(cx+2,y-1,cz+1));
     inv.mats[B.TURRET]=2;
@@ -162,9 +165,9 @@ window.addEventListener('load',()=>setTimeout(()=>{
     /* Umkreis 40 m */
     const fx=clamp(cx+44,4,WX-4),fy=groundFeet(fx,cz);
     P.x=fx+.5;P.z=cz+2.5;P.y=fy+.1;
-    const n=devs.size;
+    const n=kDevs().length;
     request('devBuy',{k:'mine',i:bIdx(fx,fy-1,cz),d:0});
-    ok(devs.size===n,'Gerät ausserhalb von 40 m gesetzt');
+    ok(kDevs().length===n,'Gerät ausserhalb von 40 m gesetzt');
     return 'energie='+devUsed()+'/'+devMax()+' splitter='+PR.shards;
   });
 
@@ -174,12 +177,12 @@ window.addEventListener('load',()=>setTimeout(()=>{
     step(2);
     ok(DV.ghost&&DV.ghost.k==='spikes'&&DV.ghost.ok,'keine Vorschau: '+JSON.stringify(DV.ghost));
     firing=true;step(2);firing=false;step(20);
-    ok(devs.size===1&&[...devs.values()][0].k==='spikes'&&inv.mats[B.METAL]===4,'Stachelfeld nicht gesetzt: '+devs.size+' Metall '+inv.mats[B.METAL]);
-    const sp=[...devs.values()][0];
+    ok(kDevs().length===1&&kDevs()[0].k==='spikes'&&inv.mats[B.METAL]===4,'Stachelfeld nicht gesetzt: '+kDevs().length+' Metall '+inv.mats[B.METAL]);
+    const sp=kDevs()[0];
     ok(sp.u===B.BRICK&&sp.o===1,'Feld darunter '+sp.u+' Besitzer '+sp.o);
     pitch=-.5;build.mat=BUILD_LIST.indexOf(B.FLAMER);step(2);
     firing=true;step(2);firing=false;step(20);
-    const fl=[...devs.values()].find(d=>d.k==='flamer');
+    const fl=kDevs().find(d=>d.k==='flamer');
     ok(fl&&fl.d===1&&PR.shards===465,'Flammenfalle fehlt oder Richtung/Preis falsch: '+(fl&&fl.d)+' ◆'+PR.shards);
     hudSlow();render();updateHUD(.03);
     const bar=UI.buildBar;
@@ -209,7 +212,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     const s2=kPut('spikes',x,y,cz+1,0);s2.hp=2;
     const e2=kEnemy('walker',x+.5,cy,cz+1.5,0,true);
     step(50);
-    ok(!devs.size&&getB(x,y,cz+1)===B.BRICK,'Feld zerfällt nicht: '+devs.size+' Block '+getB(x,y,cz+1));
+    ok(!kDevs().length&&getB(x,y,cz+1)===B.BRICK,'Feld zerfällt nicht: '+kDevs().length+' Block '+getB(x,y,cz+1));
     ok(e2.hp<1e5,'kein Schaden');
     return 'schaden in 2 s='+dmg+' treffer='+hits+' tempo='+v.toFixed(2)+' m/s';
   });
@@ -221,11 +224,11 @@ window.addEventListener('load',()=>setTimeout(()=>{
     request('edits',{l:[bIdx(x-1,cy,z),B.GLASS,bIdx(x,cy,z+1),B.PLANK]});
     const far=kEnemy('walker',x+.5,cy,z-2.6,0,true),out=kEnemy('walker',x+5.5,cy,z+.5,0,true);
     step(20);
-    ok(devs.size===1,'Mine geht ohne Berührung hoch');
+    ok(kDevs().length===1,'Mine geht ohne Berührung hoch');
     const e=kEnemy('walker',x+.5,cy,z+.5,0,true);
     step(3);
     const d1=1e5-e.hp,d2=1e5-far.hp,d3=1e5-out.hp;
-    ok(!devs.size&&getB(x,y,z)===B.BRICK,'Mine bleibt liegen');
+    ok(!kDevs().length&&getB(x,y,z)===B.BRICK,'Mine bleibt liegen');
     ok(d1>105&&d1<=120&&d2>20&&d2<d1&&d3===0,'Schaden '+d1.toFixed(0)+' / '+d2.toFixed(0)+' / '+d3);
     ok(getB(x-1,cy,z)===B.GLASS&&getB(x,cy,z+1)===B.PLANK,'Mine zerstört Blöcke');
     request('edits',{l:[bIdx(x-1,cy,z),0,bIdx(x,cy,z+1),0]});
@@ -494,13 +497,13 @@ window.addEventListener('load',()=>setTimeout(()=>{
     const f=kPut('flamer',cx+2,cy,z,3,1);
     kPut('turret',cx-2,cy,cz-2,0,1);
     CR.hp=777;
-    const want=[...devs.values()].map(d=>[d.i,d.k,d.hp,d.o,d.d,d.u].join(':')).sort().join(' '),e0=devUsed()+'/'+devMax();
+    const want=kDevs().map(d=>[d.i,d.k,d.hp,d.o,d.d,d.u].join(':')).sort().join(' '),e0=devUsed()+'/'+devMax();
     const sv=JSON.parse(JSON.stringify(snapshotGame()));
     ok(validSave(sv)&&sv.mode==='core'&&sv.ext.core&&sv.ext.dev,'Spielstand unvollständig');
     kStart('waves',777);                                              /* andere Welt, anderer Modus dazwischen */
-    ok(!CR.gen&&!devs.size&&BUILD_LIST.length===8,'Zwischenlauf nicht sauber');
+    ok(!CR.gen&&!kDevs().length&&BUILD_LIST.length===8,'Zwischenlauf nicht sauber');
     kStart('core',sv.seed>>>0,sv);
-    const got=[...devs.values()].map(d=>[d.i,d.k,d.hp,d.o,d.d,d.u].join(':')).sort().join(' ');
+    const got=kDevs().map(d=>[d.i,d.k,d.hp,d.o,d.d,d.u].join(':')).sort().join(' ');
     ok(G.mode==='core'&&CR.x===cx&&CR.y===cy&&CR.z===cz&&tops()==='40,40,40','Reaktor nach dem Laden: '+tops());
     ok(CR.hp===777&&CR.max===1250&&CR.up.armor===1&&CR.up.cap===2&&CR.up.shield===1&&CR.up.pulse===0,'Kern: '+CR.hp+'/'+CR.max+' '+JSON.stringify(CR.up));
     ok(got===want,'Geräte: '+got+' statt '+want);
@@ -561,7 +564,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     ok(turrets.size===5,'Geschütze ohne Energie: '+turrets.size);
     request('devBuy',{k:'tesla',i:bIdx(x,y,z+2),d:0});request('edits',{l:[bIdx(x,y,z+3),B.TESLA]});request('coreUp',{k:'armor',l:0});request('corePulse',{});
     step(3);
-    ok(!devs.size&&getB(x,y,z+2)===B.AIR&&getB(x,y,z+3)===B.AIR&&CR.up.armor===0,'Geräte im Modus Überleben');
+    ok(!kDevs().length&&getB(x,y,z+2)===B.AIR&&getB(x,y,z+3)===B.AIR&&CR.up.armor===0,'Geräte im Modus Überleben');
     const e=kEnemy('walker',P.x+9,surfaceFeet(Math.floor(P.x)+9,Math.floor(P.z)+9),P.z+9,0,false);e.hp=60;
     step(40);
     ok(e.hp<60||e.dead,'Geschütz schiesst nicht');
@@ -622,30 +625,30 @@ window.addEventListener('load',()=>setTimeout(()=>{
     const te=devs.get(bIdx(cx+2,cy,z));
     ok(te&&te.o===1,'Host kauft Tesla');
     q('devBuy',{k:'flamer',i:bIdx(cx,cy,z),d:0});
-    ok(devs.size===3&&devUsed()===10,'Flammenfalle: ⚡'+devUsed());
+    ok(kDevs().length===3&&devUsed()===10,'Flammenfalle: ⚡'+devUsed());
     q('devBuy',{k:'frost',i:bIdx(cx+1,cy,z),d:0});
-    ok(devs.size===3,'über der Energiegrenze gesetzt');
+    ok(kDevs().length===3,'über der Energiegrenze gesetzt');
     /* roher Edit am Host vorbei: wird zurückgenommen */
     q('edits',{l:[bIdx(cx-1,cy,z),B.TESLA,bIdx(cx+1,cy,z),B.TURRET]});nstep(2);
-    ok(getB(cx-1,cy,z)===B.AIR&&getB(cx+1,cy,z)===B.AIR&&devs.size===3&&!turrets.size,'roher Edit bleibt stehen');
+    ok(getB(cx-1,cy,z)===B.AIR&&getB(cx+1,cy,z)===B.AIR&&kDevs().length===3&&!turrets.size,'roher Edit bleibt stehen');
     q('edits',{l:[te.i,0,fr.i,0,bIdx(cx,cy+1,cz),0]});nstep(2);
-    ok(devs.size===3&&tops()==='40,40,40','roher Edit entfernt Gerät oder Reaktor');
+    ok(kDevs().length===3&&tops()==='40,40,40','roher Edit entfernt Gerät oder Reaktor');
     q('devSell',{i:te.i});
     ok(devs.has(te.i),'Gast baut das Gerät des Hosts ab');
     q('devSell',{i:bIdx(cx,cy,z)});
-    ok(devs.size===2&&devUsed()===8,'Gast baut sein eigenes nicht ab');
+    ok(kDevs().length===2&&devUsed()===8,'Gast baut sein eigenes nicht ab');
     fr.hp=30;q('devFix',{i:fr.i});
     ok(fr.hp===55,'Gast repariert nicht: '+fr.hp);
     gast(40,40);nstep(2);
     q('devFix',{i:fr.i});q('devBuy',{k:'mine',i:bIdx(cx+2,cy-1,cz+1),d:0});q('coreFix',{});
-    ok(fr.hp===55&&devs.size===2,'Wünsche aus 55 m Entfernung angenommen');
+    ok(fr.hp===55&&kDevs().length===2,'Wünsche aus 55 m Entfernung angenommen');
     gast(-2,2);nstep(2);
     q('coreUp',{k:'cap',l:0});q('coreUp',{k:'cap',l:0});q('coreUp',{k:'armor',l:2});
     ok(CR.up.cap===1&&CR.up.armor===0&&devMax()===14,'Ausbau durch den Gast: '+JSON.stringify(CR.up));
     CR.hp=1400;q('coreFix',{});
     ok(CR.hp===1420,'Gast repariert den Reaktor nicht: '+CR.hp);
     /* kaputte Wünsche dürfen nichts werfen und nichts verändern */
-    const st=()=>[devs.size,turrets.size,devUsed(),Math.round(CR.hp),CR.max,JSON.stringify(CR.up),CR.pu].join('|'),s0=st(),r=[];
+    const st=()=>[kDevs().length,turrets.size,devUsed(),Math.round(CR.hp),CR.max,JSON.stringify(CR.up),CR.pu].join('|'),s0=st(),r=[];
     const bad=[null,undefined,{},[],'text',42,{k:1},{k:'tesla'},{k:'tesla',i:-5},{k:'tesla',i:1e12},{k:'tesla',i:'x',d:'y'},{k:'tesla',i:1.5},{i:{}},{i:[]},{k:'__proto__',l:0},
       {k:'constructor',i:5},{k:'armor',l:-3},{k:'armor',l:7},{k:'gibtsnicht',l:0},{l:null},{k:'turret',i:NaN},{k:'mine',i:bIdx(cx,cy,cz),d:9},{k:'frost',i:bIdx(cx,cy+1,cz),d:-1e9}];
     for(const k of ['devBuy','devSell','devFix','coreUp','coreFix','corePulse'])for(const d of bad){
@@ -668,7 +671,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     ok(G.wave===1&&G.waveState==='inter','Welle 1 nicht überstanden');
     nstep(14);
     hostEnd={x:CR.x,y:CR.y,z:CR.z,hp:Math.round(CR.hp),max:CR.max,up:JSON.stringify(CR.up),e:devUsed()+'/'+devMax(),
-      dev:[...devs.values()].map(d=>[d.i,d.k,Math.ceil(d.hp),d.o,d.d].join(':')).sort().join(' ')};
+      dev:kDevs().map(d=>[d.i,d.k,Math.ceil(d.hp),d.o,d.d].join(':')).sort().join(' ')};
     return kinds(out.slice(n0))+' | '+JSON.stringify(hostEnd).replace(/\d{6,}/g,'#');
   });
 
@@ -685,18 +688,18 @@ window.addEventListener('load',()=>setTimeout(()=>{
     let n=0;
     for(const m of hostMsgs){if(m.t==='init')continue;onNetMessage(m);if(++n%4===0){nstep(1);if(n%40===0){render();updateHUD(.03);}}}
     nstep(4);hudSlow();
-    const dev=[...devs.values()].map(d=>[d.i,d.k,Math.ceil(d.hp),d.o,d.d].join(':')).sort().join(' ');
+    const dev=kDevs().map(d=>[d.i,d.k,Math.ceil(d.hp),d.o,d.d].join(':')).sort().join(' ');
     ok(dev===hostEnd.dev,'Geräte beim Gast: '+dev+' statt '+hostEnd.dev);
     ok(Math.round(CR.hp)===hostEnd.hp&&CR.max===hostEnd.max&&JSON.stringify(CR.up)===hostEnd.up,'Kern beim Gast: '+CR.hp+'/'+CR.max+' '+JSON.stringify(CR.up));
     ok(devUsed()+'/'+devMax()===hostEnd.e,'Energie beim Gast: '+devUsed()+'/'+devMax()+' statt '+hostEnd.e);
     /* bezahlt hat der Gast nur seine eigenen Käufe: Frost 45, Flammenfalle 35 (17 zurück), Kapazität 50, dazu Prämie Welle 1 mit 2 Spielern: 12 */
     ok(PR.shards===500-45-35+17-50+12,'Splitter beim Gast: '+PR.shards);
     ok(inv.mats[B.METAL]===3,'Metall beim Gast (2 Reparaturen): '+inv.mats[B.METAL]);
-    return n+' Nachrichten · geräte='+devs.size+' leben='+Math.round(CR.hp)+'/'+CR.max+' energie='+devUsed()+'/'+devMax()+' splitter='+PR.shards;
+    return n+' Nachrichten · geräte='+kDevs().length+' leben='+Math.round(CR.hp)+'/'+CR.max+' energie='+devUsed()+'/'+devMax()+' splitter='+PR.shards;
   });
 
   T('gast: simuliert keine geräte, schickt wünsche',()=>{
-    const t=[...devs.values()].find(d=>d.k==='tesla'),cd=t.cd,n=out.length,ds=devs.size;
+    const t=kDevs().find(d=>d.k==='tesla'),cd=t.cd,n=out.length,ds=kDevs().length;
     enemies.push({id:9001,type:'walker',v:0,sz:1,x:t.x+2,y:cy,z:t.z,tx:t.x+2,ty:cy,tz:t.z,hw:.3,hh:1.9,phase:0,flash:0,elite:false,dead:false,hp:100,maxHp:100,atk:0,fuse:0,yaw:0,burnT:0,slowT:0});
     nstep(60);
     ok(t.cd===cd&&enemies.find(e=>e.id===9001).hp===100,'Gast simuliert Geräte');
@@ -704,7 +707,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     kNear(0,2);yaw=Math.PI;pitch=-.95;PR.shards=500;build.on=true;build.mat=BUILD_LIST.indexOf(B.MINE);
     nstep(2);firing=true;nstep(2);firing=false;nstep(3);build.on=false;
     const req=out.slice(n).filter(m=>m.t==='q');
-    ok(req.some(m=>m.k==='devBuy'&&m.d.k==='mine')&&devs.size===ds&&PR.shards===500,'Gast setzt selbst statt zu fragen: '+kinds(req));
+    ok(req.some(m=>m.k==='devBuy'&&m.d.k==='mine')&&kDevs().length===ds&&PR.shards===500,'Gast setzt selbst statt zu fragen: '+kinds(req));
     coreBuy('armor');harvestBlock(Math.floor(t.x),Math.floor(t.y),Math.floor(t.z),B.TESLA);KEYDOWN.KeyN({});
     ok(out.slice(n).some(m=>m.k==='coreUp')&&out.slice(n).some(m=>m.k==='devSell')&&CR.up.armor===0&&devs.has(t.i),'Wünsche fehlen: '+kinds(out.slice(n)));
     coreDamage(500);
@@ -713,7 +716,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
   });
 
   T('gast: kaputte nachrichten vom host',()=>{
-    const r=[],s0=[devs.size,Math.round(CR.hp),CR.max,JSON.stringify(CR.up)].join('|');
+    const r=[],s0=[kDevs().length,Math.round(CR.hp),CR.max,JSON.stringify(CR.up)].join('|');
     const bad=[null,undefined,{},[],'x',7,{i:'a'},{i:-1,k:'tesla'},{i:1e12,k:'tesla',by:2},{k:'gibtsnicht',i:5},{k:'__proto__',i:5,l:1},{i:NaN,h:NaN},{h:'a'},{n:'x',p:{},c:[]},{k:'armor',l:1e9,by:'x'},{l:'zz'},{by:2}];
     const hp=CR.hp,up=JSON.stringify(CR.up);
     for(const k of ['dev','devGone','devFix','core','coreFix','coreEarly'])for(const d of bad){try{onNetMessage({t:'e',k,d});}catch(er){r.push('WURF bei '+k+' '+JSON.stringify(d)+': '+er.message);}}

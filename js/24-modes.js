@@ -78,6 +78,7 @@
      place(false,baustoff)->true = Modul setzt den gewählten Baustoff selbst · tilePainters(tabelle) eigene Texturen (siehe addTile)
      harvest(false,i,typ)->true = Modul baut den Block selbst ab (eigener Spieler, statt Wunsch 'edits' und Ertrag)
      energyMax(v) Energie-Kapazität · devAnchor(null)->{x,z,r,name} Umkreis, in dem Geräte stehen dürfen (32-devices.js)
+     wxOff(false)->true = Wetterpartikel und Wettergeräusche ruhen beim eigenen Spieler (28-weather.js; Gewölbe: unter Tage)
 
    Tabellen  REQ[k]=fn(d,from) · EV[k]=fn(d) · FX[k]=fn(d) · KEYDOWN/KEYUP[code]=fn(e) · MOUSEDOWN[taste]=fn(e)
              INTERACT.push(fn()->bool) · PROMPTS.push(fn()->text) · BUY[k]=fn()->bool (+ Eintrag in SHOP)
