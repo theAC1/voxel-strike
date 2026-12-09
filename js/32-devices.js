@@ -11,6 +11,8 @@
               Explosionen noch grabende Gegner entfernen sie – nur dieses Modul (Host).
    Reparieren E halten -> Wunsch devFix {i}: 1 Metall je 25 Leben.
    Flache Geräte (Stachelfeld, Mine) ersetzen den Bodenblock, auf den man zielt, und geben ihn beim Verschwinden zurück (Feld u).
+   Weltgeräte (Feld w, gesetzt von 35-vaults.js): Fallen, die der Weltgenerator baut. Sie wirken in jedem Modus, belegen keine Energie, haben keinen
+              Besitzer, verschleissen nicht, lassen sich nicht abbauen und reisen weder im Schnappschuss noch im Spielstand mit.
    Für andere Module: DEVICES/DEV_ORDER · devs · devUsed()/devMax() · addTile(name,maler,leuchtet) für eigene Texturen */
 Object.assign(B,{SPIKES:41,MINE:42,FLAMER:43,FROSTT:44,TESLA:45});
 
@@ -70,7 +72,7 @@ for(const k of DEV_ORDER){
 const DEV_ENERGY={base:10,wave:2},DEV_FIX=25,DEV_REFUND=.5;
 const DEV_DIR=[[1,0],[0,1],[-1,0],[0,-1]];
 const DEV_NOFLAT=new Set([B.CRATE,B.BARREL,B.TURRET,B.LAMP,B.PAD,B.GLASS]);     /* diese Blöcke ersetzt ein flaches Gerät nicht */
-const devs=new Map();                /* idx -> {k,i,x,y,z (Blockmitte),hp,o Besitzer,d Richtung,u Block darunter,cd,fl Aufblitzen,s für den Schnappschuss vormerken} */
+const devs=new Map();                /* idx -> {k,i,x,y,z (Blockmitte),hp,o Besitzer,d Richtung,u Block darunter,cd,fl Aufblitzen,s für den Schnappschuss vormerken,w Weltgerät} */
 const DV={live:false,grant:false,next:null,undo:[],flat:new Map(),dirty:true,snapN:0,waitT:-9,rep:null,bar:null,ghost:null,base:null,
   req:new Map()};                    /* req: Host, je Spieler die Zeit des letzten Reparaturwunschs */
 SFX.dvZap=v=>{tone('sawtooth',1900,240,.12,.12*v);noise(.1,.2*v,7000,1800);};
@@ -80,7 +82,7 @@ SFX.dvFlame=v=>{noise(.6,.3*v,900,300);tone('sawtooth',140,70,.5,.08*v);};
 /* ---------- Energie und Preise ---------- */
 function devUsed(){
   let n=turrets.size*DEVICES.turret.e;
-  for(const d of devs.values())n+=DEVICES[d.k].e;
+  for(const d of devs.values())if(!d.w)n+=DEVICES[d.k].e;                /* w = Weltgerät (Gewölbe): belegt keine Energie */
   return n;
 }
 const devMax=()=>Math.max(0,Math.round(mod('energyMax',DEV_ENERGY.base+DEV_ENERGY.wave*(G.waveState==='inter'?G.wave:Math.max(0,G.wave-1)))));
@@ -167,6 +169,7 @@ REQ.devBuy=(d,from)=>{
 REQ.devSell=(d,from)=>{
   const dev=devs.get(d.i);
   if(!dev)return;
+  if(dev.w){emitEv('msg',{to:from,t:'Fallen des Gewölbes sitzen fest'});return;}
   if(dev.o!==from&&from!==NET.id){emitEv('msg',{to:from,t:'Nur Besitzer oder Host bauen das ab'});return;}
   devRemove(dev,from,'s');
 };
@@ -181,6 +184,7 @@ REQ.devFix=(d,from)=>{
 };
 /* Host: Gerät entfernen. to = Spieler, der die Hälfte zurückbekommt (0 = niemand) · w = s abgebaut · x zerstört · m Mine gezündet */
 function devRemove(dev,to,w){
+  if(dev.w&&w!=='m'){dev.hp=DEVICES[dev.k].hp;return;}               /* Weltgeräte verschleissen nicht und lassen sich nicht abbauen */
   emitEv('devGone',{i:dev.i,k:dev.k,to:to|0,w});
   emitEv('edits',{l:[dev.i,dev.u||0]});
 }
@@ -393,7 +397,7 @@ FX.dvZap=d=>{
 on('snap',x=>{
   if(!devs.size)return;
   const all=DV.snapN++%12===0,l=[];                                 /* geänderte Geräte sofort, die ganze Liste einmal je Sekunde */
-  for(const d of devs.values())if(all||d.s){d.s=false;l.push(d.i,Math.ceil(d.hp),d.o*4+d.d);}
+  for(const d of devs.values())if(!d.w&&(all||d.s)){d.s=false;l.push(d.i,Math.ceil(d.hp),d.o*4+d.d);}      /* Weltgeräte kennt jeder aus dem Seed */
   if(l.length)x.dv=l;
 });
 on('snapApply',x=>{
@@ -408,7 +412,7 @@ on('snapApply',x=>{
 on('save',o=>{
   if(!rule('devices'))return;
   const l=[];
-  for(const d of devs.values())l.push(d.i,Math.ceil(d.hp),d.o,d.d,d.u);
+  for(const d of devs.values())if(!d.w)l.push(d.i,Math.ceil(d.hp),d.o,d.d,d.u);
   o.dev={l};
 });
 on('restore',(o,old)=>{
@@ -455,6 +459,7 @@ PROMPTS.push(()=>{
   if(!devs.size||!look||look.t>4.6)return '';
   const dev=devs.get(bIdx(look.x,look.y,look.z));
   if(!dev)return '';
+  if(dev.w)return DEVICES[dev.k].name+' · Falle des Gewölbes';
   const D=DEVICES[dev.k],mine=dev.o===NET.id||isAuth();
   return D.name+(D.hp>1?' '+Math.ceil(dev.hp)+' / '+D.hp:'')+(dev.o&&dev.o!==NET.id?' · von '+coopName(dev.o):'')+
     (D.hp>1&&dev.hp<D.hp?'  ·  E halten: reparieren (1 Metall = '+DEV_FIX+')':'')+(mine?'  ·  Spitzhacke: abbauen, '+Math.round(DEV_REFUND*100)+' % zurück':'');
@@ -484,7 +489,7 @@ on('hudSlow',()=>{
   setTxt(DV.bar,'⚡ '+used+' / '+max+' Energie belegt'+(k?'  ·  '+DEVICES[k].name+': '+DEVICES[k].desc:'  ·  Tasten 4–9: Fallen und Türme'));
   DV.bar.classList.toggle('full',used>=max);
 });
-on('minimap',dot=>{if(rule('devices'))for(const d of devs.values())dot(d.x,d.z,DEVICES[d.k].css,3);});
+on('minimap',dot=>{if(rule('devices'))for(const d of devs.values())if(!d.w)dot(d.x,d.z,DEVICES[d.k].css,3);});
 
 /* ---------- Modelle ---------- */
 const DCOL={steel:[.56,.60,.66],dark:[.16,.17,.20],copper:[.76,.50,.24],tank:[.70,.30,.12]};
@@ -534,7 +539,7 @@ on('draw',far=>{
   const lookI=look&&look.t<6?bIdx(look.x,look.y,look.z):-1;
   for(const d of devs.values()){
     const dist=camDist(d.x,d.y,d.z);
-    if(dist>far)continue;
+    if(dist>(d.w?30:far))continue;                                  /* Weltgeräte liegen unter Tage: nur aus der Nähe zeichnen */
     d.fl=Math.max(0,d.fl-lastDt);
     DEV_DRAW[d.k](d,dist<70);
     const D=DEVICES[d.k];

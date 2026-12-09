@@ -222,7 +222,7 @@ on('update',dt=>{
 /* Wetterpartikel des sichtbaren Ereignisses um die Kamera (die des Bioms ruhen so lange, siehe 'ambience') */
 function wxParticles(dt){
   const E=EVENTS[wx.id],k=G.eventT;
-  if(!E||k<=.03||P.headWater)return;
+  if(!E||k<=.03||P.headWater||mod('wxOff',false))return;
   wx.sndT-=dt;
   if(wx.sndT<=0){                                                     /* Wind, Regen, Grollen */
     wx.sndT=rr(.7,1.2);

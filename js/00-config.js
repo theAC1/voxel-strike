@@ -244,7 +244,7 @@ const MAX_MED=3,MAX_CELL=3;
    firstT/interT/bossT = Pause vor der ersten Welle / zwischen Wellen / vor Boss-Wellen (0 = wie interT)
    core = Reaktor im Lager (33-core.js) · devices = Fallen, Türme und Energie (32-devices.js)
    soon = Modus ist noch nicht spielbar (Karte im Menü gesperrt) */
-const GEN_VERSION=2;               /* Version des Weltgenerators: weicht sie im Spielstand ab, entsteht die Welt neu */
+const GEN_VERSION=3;               /* Version des Weltgenerators: weicht sie im Spielstand ab, entsteht die Welt neu */
 const MODES={
   waves:{name:'Überleben',desc:'Welle um Welle überleben, plündern, bauen und aufsteigen.',
     waves:true,core:false,missions:false,relics:false,supply:true,respawn:'solo-end',saves:'free',

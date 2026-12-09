@@ -11,7 +11,11 @@ window.addEventListener('load',()=>setTimeout(()=>{
       G.wave=11;G.queue=buildWaveQueue(12,1);G.spawnT=0;step(400);
       const stuck=enemies.filter(e=>!Number.isFinite(e.x+e.y+e.z)).length,vs={};for(const e of enemies)vs[e.v]=(vs[e.v]||0)+1;
       render();updateHUD(.03);
-      L.push('seed '+seed+': state='+state+' biome='+c.join('/')+' schrein='+sh+' automat='+ve+' gegner='+enemies.length+' varianten='+JSON.stringify(vs)+' NaN='+stuck+' welle='+G.wave+' lichter='+lamps.size);
+      /* Gewölbe (#11): vier je Welt, jedes mit Truhe; ihre Automaten (Vorratskammer) und Lampen zählen oben mit */
+      let tr=0;for(const V of vaults)if(blocks[V.chest]===B.VCHEST)tr++;
+      if(vaults.length!==4||tr!==4)throw new Error(vaults.length+' Gewölbe, '+tr+' Truhen');
+      L.push('seed '+seed+': state='+state+' biome='+c.join('/')+' schrein='+sh+' automat='+ve+' gegner='+enemies.length+' varianten='+JSON.stringify(vs)+' NaN='+stuck+' welle='+G.wave+' lichter='+lamps.size+
+        ' gewölbe='+vaults.map(V=>BIOMES[V.bio].name+' '+V.rooms.length).join(', '));
       state='menu';
     }catch(e){L.push('ERR seed '+seed+': '+e.message+' | '+String(e.stack).split('\n').slice(1,4).join(' < '));}
   }
