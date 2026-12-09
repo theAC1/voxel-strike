@@ -401,6 +401,7 @@ function onKill(d){
   sfxAt(D.boss?'boss':'kill',d.x,d.y,d.z);
   if(D.boss)addLight(d.x,d.y+2,d.z,[1,.3,.6],30,.8);
   killFeed(d);
+  fire('kill',d);
   if(d.by===NET.id)addKillScore(d);
 }
 /* Mitspieler: Gegner aus Schnappschüssen weich nachführen */

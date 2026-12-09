@@ -198,6 +198,7 @@ function harvestBlock(x,y,z,t){
   if(BLOCKS[t].shards)addShards(BLOCKS[t].shards);
   G.stats.mined++;
   sfx(t===B.GLASS?'glass':'breakB');
+  fire('harvest',[x,y,z],t);
 }
 /* ---------- Wurfgegenstände: G halten = Flugbahn anzeigen, loslassen = werfen ---------- */
 function throwStart(){

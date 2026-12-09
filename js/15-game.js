@@ -13,7 +13,7 @@ function handleReq(k,d,from){
     case 'barrel':if(Number.isInteger(d.x)&&Number.isInteger(d.y)&&Number.isInteger(d.z))explodeBarrel(d.x,d.y,d.z,from);break;
     case 'open':if(Number.isInteger(d.x)&&Number.isInteger(d.y)&&Number.isInteger(d.z))openCrate(d.x,d.y,d.z);break;
     case 'edits':reqEdits(d.l);break;
-    case 'pick':{const l=loot.find(q=>q.id===d.id);if(l)emitEv('lootDel',{id:l.id,by:from});break;}
+    case 'pick':{const l=loot.find(q=>q.id===d.id);if(l&&mod('pickOk',true,l,from))emitEv('lootDel',{id:l.id,by:from});break;}
     case 'shot':if(Array.isArray(d.l)&&d.l.length<=72&&d.l.every(Number.isFinite))emitEv('shot',{l:d.l,by:from});break;
     case 'proj':
       if(PLAYER_PROJ.includes(d.k)&&validVec(d.p)&&validVec(d.v))emitEv('proj',{k:d.k,p:d.p,v:d.v,by:from});
@@ -197,7 +197,7 @@ function addKillScore(d){
 /* ---------- Ablauf ---------- */
 function newRun(seed){
   resetRunState();
-  if(seed!==worldSeed||edits.size>0){genWorld(seed);markAllDirty();rebuildMinimap();}
+  if(seed!==worldSeed||edits.size>0||mod('regenWorld',false)){genWorld(seed);markAllDirty();rebuildMinimap();}
   giveStartKit();
   const s=spawnPoint();
   resetPlayer(s[0],s[1],s[2]);

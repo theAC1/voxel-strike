@@ -32,6 +32,9 @@
      minimap(dot,ctx,k)    Minikarte: dot(x,z,farbe,grösse)
      draw(weite)           eigene Modelle in die Stapel batOpaque/batGlow zeichnen
      projStep(p,D,dt)      Projektil vor jedem Flugschritt (bei allen) – z. B. Abdrift im Wind
+     camp(at,y,put)        Weltgenerator baut das Startlager: at(u,v)->[x,z] · y = Boden · put(u,v,dy,block) ohne Änderungsprotokoll
+     harvest([x,y,z],block) eigener Spieler hat einen Block abgebaut (nach dem Wunsch 'edits')
+     missionDone(auftrag)  Auftrag der Expedition erfüllt (bei allen) · auftrag={id,k,bio,lv,rep,sh,rs,bp}
 
    Rechenwerte  addMod(name,fn(v,a,b)->v) – abgefragt mit mod(name,v,a,b)
      maxHp · maxArmor · throwMax(v,sorte) · boomMul · dashCd · medMax · cellMax · medHeal · regenCap · moveSpeed · airJumps
@@ -49,6 +52,9 @@
      enemyAim([vx,vy,vz],sorte) Gegnerprojektil beim Abschuss · bounce Absprungtempo vom Pilzhut
      enemySpeed(v,gegner) · slotWeapon(waffe,platz) – Zifferntaste · projHit(false,projektil)->true = Einschlag behandelt
      lootCan(null,beute)->true/false · lootApply(false,beute)->true · lootDraw(false,beute,y)->true = Beute selbst behandelt
+     lootValid(false,beute)->true = eigene Beuteart ist gültig (Prüfung bei allen) · waveLabel(text) Wellenangabe der Punktetafel
+     regenWorld(false)->true = newRun() erzeugt die Welt auch bei gleichem Seed neu (Lager hängt vom Modus ab)
+     pickOk(true,beute,von)->false = Host lehnt den Wunsch 'pick' dieses Spielers ab (Beute gehört jemand anderem)
 
    Tabellen  REQ[k]=fn(d,from) · EV[k]=fn(d) · FX[k]=fn(d) · KEYDOWN/KEYUP[code]=fn(e) · MOUSEDOWN[taste]=fn(e)
              INTERACT.push(fn()->bool) · PROMPTS.push(fn()->text) · BUY[k]=fn()->bool (+ Eintrag in SHOP)
