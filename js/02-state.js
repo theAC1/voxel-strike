@@ -14,6 +14,7 @@ function on(name,fn){(HOOKS[name]||(HOOKS[name]=[])).push(fn);}
 function fire(name,a,b,c){const l=HOOKS[name];if(l)for(let i=0;i<l.length;i++)l[i](a,b,c);}
 function addMod(name,fn){(MODS[name]||(MODS[name]=[])).push(fn);}
 function mod(name,v,a,b){const l=MODS[name];if(l)for(let i=0;i<l.length;i++)v=l[i](v,a,b);return v;}
+const gravNow=()=>mod('gravity',GRAV);     /* Schwerkraft für Spieler und Gegner */
 const REQ={},EV={},FX={};                 /* weitere Wünsche fn(d,from), Ereignisse fn(d) und Effekte fn(d) */
 const KEYDOWN={},KEYUP={},MOUSEDOWN={};   /* weitere Tasten: e.code -> fn(e) · Maustasten: e.button -> fn(e) */
 const INTERACT=[],PROMPTS=[];             /* Taste E: fn() -> true, wenn behandelt · Hinweis unten: fn() -> Text oder '' */

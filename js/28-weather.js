@@ -69,9 +69,9 @@ function roofed(x,y,z){
 /* ---------- Auswahl (Host) ---------- */
 /* Ereignis für Welle w würfeln: ab WX_FROM, nie in Boss-Wellen, nur in Modi mit Wellen. Das Biom des Hosts zählt dreifach */
 function rollEvent(w,rnd){
-  rnd=rnd||Math.random;
+  rnd=rnd||runGen('event',w);
   if(!rule('waves')||w<WX_FROM||w%5===0||rnd()>=WX_CHANCE)return '';
-  const bi=biomeAt(P.x,P.z),night=Math.sin((G.dayT+Math.max(0,G.interT)/DAY_LENGTH)*Math.PI*2)<-.3;   /* Mond steht beim Wellenbeginn hoch */
+  const [bi,night]=mod('eventCtx',[biomeAt(P.x,P.z),Math.sin((G.dayT+Math.max(0,G.interT)/DAY_LENGTH)*Math.PI*2)<-.3],w);   /* Mond steht beim Wellenbeginn hoch */
   return EVENT_IDS[weightedIndex(EVENT_IDS.map(id=>{const E=EVENTS[id];return E.night?(night?3:0):(E.biome.includes(bi)?3:1);}),rnd)];
 }
 on('waveCleared',n=>{
@@ -318,7 +318,7 @@ addMod('variant',(v,x,z)=>{
   const E=evOn();
   if(!E)return v;
   if(v&&v!==(BIOMES[biomeAt(x,z)]||BIOMES[0]).variant)v=0;           /* nur die Variante des Bioms bleibt neben der des Ereignisses */
-  return E.variant&&Math.random()<.6?E.variant:v;
+  return E.variant&&runRnd('wxvar',G.wave,G.queue.length)<.6?E.variant:v;
 });
 addMod('waveBudget',(v,w)=>{const E=evOn();return E&&E.budget&&w===G.wave?v*E.budget:v;});
 addMod('eliteChance',v=>{const E=evOn();return E&&E.elite?v*E.elite:v;});
@@ -328,7 +328,7 @@ addMod('waveQueue',(q,w)=>{                                          /* Nebel: P
   if(!E||!E.phantoms||w!==G.wave||w<ENEMY.phantom.from)return q;
   const have=q.filter(t=>t==='phantom').length,want=Math.min(Math.max(3,have*E.phantoms),Math.ceil(q.length*.6)),idx=[];
   q.forEach((t,i)=>{if(t!=='phantom'&&!ENEMY[t].boss)idx.push(i);});
-  for(let n=have;n<want&&idx.length;n++)q[idx.splice((Math.random()*idx.length)|0,1)[0]]='phantom';
+  for(let n=have;n<want&&idx.length;n++)q[idx.splice((runRnd('fog',w,n)*idx.length)|0,1)[0]]='phantom';
   return q;
 });
 /* Belohnung: beim Wellenende steht G.event noch auf dem Ereignis der überstandenen Welle (der Host würfelt erst danach neu) */

@@ -54,7 +54,7 @@ function updatePlayer(dt){
       if(inp&&keys.Space)P.vy=Math.min(P.vy+26*dt,3.8);
       if(crouch)P.vy-=10*dt;
     }else{
-      P.vy-=GRAV*dt;
+      P.vy-=gravNow()*dt;
       if(P.wallT>0&&!P.grounded&&wl>0&&P.vy<-3.2)P.vy=-3.2;      /* an der Wand herabgleiten */
     }
     if(P.vy<-46)P.vy=-46;
@@ -160,7 +160,7 @@ function tryMantle(res){
     const by=fy+h;
     if(solid(cx,by,cz)&&!solid(cx,by+1,cz)&&!solid(cx,by+2,cz)){
       const need=by+1-P.y;
-      if(need>.25&&need<=2.3){const v=Math.sqrt(2*GRAV*(need+.3));if(P.vy<v)P.vy=v;P.mantleT=.45;}
+      if(need>.25&&need<=2.3){const v=Math.sqrt(2*gravNow()*(need+.3));if(P.vy<v)P.vy=v;P.mantleT=.45;}
       return;
     }
   }
@@ -191,7 +191,7 @@ function updateGrapple(dt,inp){
   const dx=g.x-P.x,dy=g.y-(P.y+1),dz=g.z-P.z,d=Math.hypot(dx,dy,dz);
   if(d<1.8||g.t>4||!inp){stopGrapple();return;}
   const a=60*dt;
-  P.vx+=dx/d*a;P.vy+=dy/d*a+GRAV*dt*.8;P.vz+=dz/d*a;
+  P.vx+=dx/d*a;P.vy+=dy/d*a+gravNow()*dt*.8;P.vz+=dz/d*a;
   const sp=Math.hypot(P.vx,P.vy,P.vz);
   if(sp>24){const k=24/sp;P.vx*=k;P.vy*=k;P.vz*=k;}
   P.airJumps=mod('airJumps',1);
@@ -276,7 +276,7 @@ function playerDied(){
   showBanner('AM BODEN','Wiedereinstieg in '+Math.ceil(P.respawnT)+' Sekunden',3000);
 }
 function updateDead(dt){
-  P.vx=0;P.vz=0;P.vy-=GRAV*dt;moveEntity(P,dt);
+  P.vx=0;P.vz=0;P.vy-=gravNow()*dt;moveEntity(P,dt);
   if(G.over)return;
   P.respawnT-=dt;
   if(P.respawnT<=0)respawnPlayer();

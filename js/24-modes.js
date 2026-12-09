@@ -65,6 +65,9 @@
      dashUse(v) Abklingzeit, die ein Dash auslöst (zweite Ladung) · viewBob(v) Wippen des Blicks beim Laufen · reviveT(v,helfer) Dauer des Aufhebens
      shopLock(null,artikel) -> Text = Artikel ist am Automaten gesperrt (Grund; Anzeige und Kaufknopf in _invShop(), buyItem() selbst prüft nicht)
      playerCol(rgb,mitspieler) Farbe der Figur
+     rule(v,name) Regel des Modus, wie rule('name') sie liefert · gravity(v) Schwerkraft für Spieler und Gegner (gravNow())
+     waveNight(nacht,welle) zählt die Welle als Nachtwelle? · eventCtx([biom,nacht],welle) Gewichte beim Würfeln des Wetter-Ereignisses
+     canPlace(true,block) -> false = der Block lässt sich jetzt nicht setzen · supplyLoot(liste,projektil) Inhalt der Versorgungskiste
      modePick(false,modus,art) -> true = Modul übernimmt nach der Moduswahl (Klassenwahl) · art = 'solo' | 'host'
      lootValid(false,beute)->true = eigene Beuteart ist gültig (Prüfung bei allen) · waveLabel(text) Wellenangabe der Punktetafel
      regenWorld(false)->true = newRun() erzeugt die Welt auch bei gleichem Seed neu (Lager hängt vom Modus ab)
@@ -79,7 +82,10 @@
    Tabellen  REQ[k]=fn(d,from) · EV[k]=fn(d) · FX[k]=fn(d) · KEYDOWN/KEYUP[code]=fn(e) · MOUSEDOWN[taste]=fn(e)
              INTERACT.push(fn()->bool) · PROMPTS.push(fn()->text) · BUY[k]=fn()->bool (+ Eintrag in SHOP)
              INV_TABS.push([id,titel]) + INV_EXTRA[id]={render(el),show(),badge()}
-             FIRE_KIND[kind]=fn(inst,d,dt) – eigene Feuerart einer Waffe (11-weapons.js) · FLAG.FIRE = Dauerfeuer */
+             FIRE_KIND[kind]=fn(inst,d,dt) – eigene Feuerart einer Waffe (11-weapons.js) · FLAG.FIRE = Dauerfeuer
+
+   Zufall  runRnd(strom,welle,i) · runGen(strom,welle) – an den Stellen, die den Ablauf einer Runde festlegen (Wellen, Varianten,
+           Wetter, Reliktangebot, Versorgungskiste). Ausserhalb der täglichen Herausforderung Math.random() (37-daily.js) */
 
 /* ---------- Modusauswahl ---------- */
 let modeKind='solo',scoreMode='waves';

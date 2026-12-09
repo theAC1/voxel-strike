@@ -53,6 +53,7 @@ function updateBuild(dt){
 function placeBlocks(){
   const mat=BUILD_LIST[build.mat],have=inv.mats[mat]||0;
   build.cd=.16;
+  if(!mod('canPlace',true,mat))return;                             /* ein Modul verbietet diesen Baustoff (Sonderregel) */
   if(mod('place',false,mat))return;                                /* ein Modul setzt diesen Baustoff selbst (Geräte) */
   if(!build.cells.length)return;
   if(have<=0){popup('Kein Material: '+MAT_NAMES[mat],'warn');sfx('empty');build.cd=.45;return;}

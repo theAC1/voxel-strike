@@ -320,7 +320,7 @@ function projImpact(p){
   if(!p.auth)return;
   if(mod('projHit',false,p))return;
   if(p.kind==='supply'){
-    spawnLoot(rollLoot('supply',p.x,p.z),p.x,p.y+.6,p.z);
+    spawnLoot(mod('supplyLoot',rollLoot('supply',p.x,p.z),p),p.x,p.y+.6,p.z);
     emitEv('boom',{x:r2(p.x),y:r2(p.y),z:r2(p.z),r:2,dmg:0,by:-1,k:'supply'});
     return;
   }

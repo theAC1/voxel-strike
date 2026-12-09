@@ -107,12 +107,12 @@ function onFx(d){
 const WAVE_WEIGHT={walker:5,runner:3,spitter:2,bomber:2,drone:2,brute:1,crawler:1.6,shield:1.5,phantom:1.1,shaman:.8};
 const bossOfWave=w=>BOSS_ORDER[(Math.floor(w/5)-1)%BOSS_ORDER.length];
 function buildWaveQueue(w,n){
-  const night=Math.sin(G.dayT*Math.PI*2)<0;                          /* nachts kommen mehr Phantome */
+  const night=mod('waveNight',Math.sin(G.dayT*Math.PI*2)<0,w),rnd=runGen('queue',w);   /* nachts kommen mehr Phantome */
   const q=[],types=Object.keys(WAVE_WEIGHT).filter(t=>ENEMY[t].from<=w),weights=types.map(t=>WAVE_WEIGHT[t]*(t==='phantom'&&night?3:1));
   let budget=mod('waveBudget',(7+w*4.5)*(1+.6*(n-1))*rule('budgetMul'),w,n);
   if(w%5===0)budget*=.6;
   while(budget>0&&q.length<140){
-    const t=types[weightedIndex(weights)],k=ENEMY[t].pack||1;
+    const t=types[weightedIndex(weights,rnd)],k=ENEMY[t].pack||1;
     for(let i=0;i<k;i++)q.push(t);
     budget-=ENEMY[t].cost*k;
   }
@@ -136,7 +136,7 @@ function updateWaves(dt){
     G.spawnT-=dt;
     const maxAlive=Math.min(38,(7+G.wave*2)*(1+.4*(playerCount()-1)));
     if(G.spawnT>0||enemies.length>=maxAlive)return;
-    const t=G.queue[0],D=ENEMY[t],elite=!D.boss&&!D.pack&&G.wave>=rule('eliteFrom')&&Math.random()<mod('eliteChance',Math.min(.2,.04+G.wave*.006));
+    const t=G.queue[0],D=ENEMY[t],elite=!D.boss&&!D.pack&&G.wave>=rule('eliteFrom')&&runRnd('elite',G.wave,G.queue.length)<mod('eliteChance',Math.min(.2,.04+G.wave*.006));
     const e=spawnEnemyNear(t,elite);
     G.spawnT=e?Math.max(.25,.8-G.wave*.03):.3;
     if(!e)return;

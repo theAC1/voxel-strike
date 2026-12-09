@@ -328,17 +328,17 @@ FX.rboom=d=>{
 /* ---------- Reliktwahl ---------- */
 /* Karten für die überstandene Welle w: alle verschieden, jede dritte Welle genau ein Fluch, nach Boss-Wellen mindestens selten */
 function relicRoll(w){
-  const free=k=>(PR.relics[k]|0)<RELICS[k].max,n=3+clamp(PR.relics.pact|0,0,RELICS.pact.max),boss=w%5===0,out=[];
+  const free=k=>(PR.relics[k]|0)<RELICS[k].max,n=3+clamp(PR.relics.pact|0,0,RELICS.pact.max),boss=w%5===0,out=[],rnd=runGen('relic',w);
   if(w%3===0){
     const cs=RELIC_ORDER.filter(k=>RELICS[k].curse&&free(k));
-    if(cs.length)out.push(pickRandom(cs));
+    if(cs.length)out.push(cs[(rnd()*cs.length)|0]);
   }
   let pool=RELIC_ORDER.filter(k=>!RELICS[k].curse&&free(k)&&(!boss||RELICS[k].rar>=1));
   for(let pass=0;pass<2;pass++){
-    while(out.length<n&&pool.length)out.push(pool.splice(weightedIndex(pool.map(k=>RELIC_WEIGHT[RELICS[k].rar])),1)[0]);
+    while(out.length<n&&pool.length)out.push(pool.splice(weightedIndex(pool.map(k=>RELIC_WEIGHT[RELICS[k].rar]),rnd),1)[0]);
     pool=RELIC_ORDER.filter(k=>!RELICS[k].curse&&free(k)&&!out.includes(k));     /* zu wenig Seltene übrig: mit Gewöhnlichen auffüllen */
   }
-  for(let i=out.length-1;i>0;i--){const j=(Math.random()*(i+1))|0,t=out[i];out[i]=out[j];out[j]=t;}
+  for(let i=out.length-1;i>0;i--){const j=(rnd()*(i+1))|0,t=out[i];out[i]=out[j];out[j]=t;}
   return out;
 }
 const relicCanTake=k=>has(RELICS,k)&&(PR.relics[k]|0)<RELICS[k].max;
