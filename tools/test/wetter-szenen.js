@@ -1,5 +1,5 @@
 /* Bildschirmfotos der Wetter-Ereignisse: SC = Kennung aus EVENTS, mit angehängter 0 dieselbe Stelle ohne Ereignis.
-   Aufruf: sed "s/__SC__/sand/" tools/test/wetter-bild.js > tools/test/.out/wb.js && tools/test/run.sh tools/test/.out/wb.js shot bild.png 6000 */
+   Aufruf: sed "s/__SC__/sand/" tools/test/wetter-szenen.js > tools/test/.out/wb.js && tools/test/run.sh tools/test/.out/wb.js shot bild.png 6000 */
 const SC='__SC__';
 window.isPointerLocked=()=>true;
 const step=(n,dt)=>{for(let i=0;i<n;i++){time+=dt||.033;simUpdate(dt||.033);}};

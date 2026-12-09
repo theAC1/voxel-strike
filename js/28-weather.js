@@ -343,6 +343,11 @@ addMod('moveSpeed',v=>{
   }
   return v;
 });
+addMod('glidePush',w=>{                                             /* Laubsturm: der Wind trägt auch den Gleiter (30-glider.js) */
+  const E=evOn();
+  if(E&&E.wind){const d=windDir();w[0]+=d[0]*E.wind*.5;w[1]+=d[1]*E.wind*.5;}
+  return w;
+});
 addMod('fireT',v=>{const E=evOn();return E&&E.fireMul?v*E.fireMul:v;});
 addMod('bounce',v=>{const E=evOn();return E&&E.bounce?v*E.bounce:v;});
 addMod('enemyAim',(vel,kind)=>{                                      /* Sandsturm: Spucker und Bolzen streuen */
