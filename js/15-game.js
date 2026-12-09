@@ -197,7 +197,7 @@ function addKillScore(d){
 /* ---------- Ablauf ---------- */
 function newRun(seed){
   resetRunState();
-  if(seed!==worldSeed||edits.size>0){genWorld(seed);markAllDirty();rebuildMinimap();}
+  if(mod('regen',seed!==worldSeed||edits.size>0,seed)){genWorld(seed);markAllDirty();rebuildMinimap();}
   giveStartKit();
   const s=spawnPoint();
   resetPlayer(s[0],s[1],s[2]);

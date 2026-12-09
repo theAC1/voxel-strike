@@ -31,6 +31,10 @@
      hud(dt) / hudSlow     HUD je Bild / alle 0,2 s
      minimap(dot,ctx,k)    Minikarte: dot(x,z,farbe,grösse)
      draw(weite)           eigene Modelle in die Stapel batOpaque/batGlow zeichnen
+     gen(lager)            Weltgenerator ist fertig: eigene Bauten mit gset() setzen (lager = {ox,oz,bx,bz} des Startlagers)
+     blockSet(i,alt,neu)   ein Block ändert sich (Generator, Spielstand, Netz, Bauen) – bei allen
+     enemyDmg(e,dmg,von)   Gegner nimmt Schaden (nur Host/Solo) · von = Spieler-ID, 0 = Gegner, −1 = Geschütz/Gerät
+     boomAuth(d)           Explosion beim Host/Solo, vor dem Ereignis 'boom' · d={x,y,z,r,dmg,by,k}
 
    Rechenwerte  addMod(name,fn(v,a,b)->v) – abgefragt mit mod(name,v,a,b)
      maxHp · maxArmor · throwMax(v,sorte) · boomMul · dashCd · medMax · cellMax · medHeal · regenCap · moveSpeed · airJumps
@@ -44,6 +48,12 @@
      dmgIn(v,selbst) · boomDmgIn(v,d,feindlich) · surviveDeath(false) · respawnT · flags (Bits aus FLAG)
      grapple(false,treffer)->true, wenn das Modul den Haken verbraucht · projOpts(o,sorte) eigenes Projektil, o={dmg,r,bp}
      scoreHead(spalten) · scoreRow(zeile,mitspieler|null) Punktetafel
+     regen(false,seed)->true = die Welt entsteht beim Start neu, auch wenn Seed und Welt unberührt sind
+     targets(liste) weitere Ziele für Gegner anhängen, z. B. {id:0,core:true,x,y,z,hh,dead} · target(ziel,gegner,dt) Zielwahl je Gegner
+     spawnSpot(null,typ,ziele)->[x,y,z] eigener Ort für neue Gegner · melee(false,gegner,ziel)->true = Modul nimmt den Nahkampftreffer an
+     place(false,baustoff)->true = Modul setzt den gewählten Baustoff selbst · tilePainters(tabelle) eigene Texturen (siehe addTile)
+     harvest(false,i,typ)->true = Modul baut den Block selbst ab (eigener Spieler, statt Wunsch 'edits' und Ertrag)
+     energyMax(v) Energie-Kapazität · devAnchor(null)->{x,z,r,name} Umkreis, in dem Geräte stehen dürfen (32-devices.js)
 
    Tabellen  REQ[k]=fn(d,from) · EV[k]=fn(d) · FX[k]=fn(d) · KEYDOWN/KEYUP[code]=fn(e) · MOUSEDOWN[taste]=fn(e)
              INTERACT.push(fn()->bool) · PROMPTS.push(fn()->text) · BUY[k]=fn()->bool (+ Eintrag in SHOP)
