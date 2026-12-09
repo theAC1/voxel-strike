@@ -1,1 +1,23 @@
-/* coop */
+/* Koop: Balken für Frist und Aufheben, Marken über Gefallenen, Pings */
+#coopBar{left:50%;top:calc(50% + 94px);width:190px;height:7px;margin-left:-95px;background:rgba(0,0,0,.6);border-radius:4px;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(255,255,255,.1)}
+#coopBar i{display:block;height:100%;width:0;background:var(--danger)}
+#coopBar.up i{background:var(--accent)}
+
+/* Gefallener Mitspieler: Kreuz statt Raute, sitzt über dem Namensschild */
+.mk.down{margin-top:-30px;font-size:12px}
+.mk.down i{width:18px;height:18px;transform:none;border:0;border-radius:4px;
+  background:linear-gradient(currentColor,currentColor) center/4px 12px no-repeat,linear-gradient(currentColor,currentColor) center/12px 4px no-repeat,rgba(8,12,20,.78);
+  box-shadow:0 0 0 2px currentColor}
+.mk.down.off i{border-radius:4px}
+.mk.down.late i{animation:coopBlink .5s steps(2,jump-none) infinite}
+.mk.down.up{color:#b9f23a!important}
+
+/* Ping: schlägt kurz auf, «Hilfe!» pulsiert */
+.mk.pg i{animation:coopPing .45s ease-out}
+.mk.pg.off i{animation:none}
+.mk.pg.hlp{font-size:13px}
+.mk.pg.hlp i{width:14px;height:14px;border-radius:50%;transform:none;background:currentColor;animation:coopBlink .4s steps(2,jump-none) infinite}
+@keyframes coopBlink{0%{opacity:1}100%{opacity:.3}}
+@keyframes coopPing{0%{transform:rotate(45deg) scale(3);opacity:0}100%{transform:rotate(45deg) scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.mk.down.late i,.mk.pg i,.mk.pg.hlp i{animation:none}}
