@@ -643,7 +643,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     const g=X().act,c=g.pts;enemies=[];
     gst(c[0]+1.5,c[2]+.5);q('mUse',{x:c[0],y:c[1],z:c[2]});step(2);
     must(g.st==='carry'&&g.by===2&&!EXP.carry&&!(playerFlags()&FLAG.CARRY),'Gast trägt nicht: '+g.st+' '+g.by);
-    tp(c[0]+6,c[2]);gst(c[0]+1.5,c[2]+.5,0);step(8);render();const b0=batOpaque.n;gst(c[0]+1.5,c[2]+.5,FLAG.CARRY);step(2);render();const b1=batOpaque.n;
+    tp(c[0]+6,c[2]);gst(c[0]+1.5,c[2]+.5,0);step(8);render();const b0=batOpaque.n;gst(c[0]+1.5,c[2]+.5,FLAG.CARRY);render();const b1=batOpaque.n;
     must(b1>b0,'Kristall über dem Träger wird nicht gezeichnet');
     enemies=[];gst(c[0]+1.5,c[2]+.5,FLAG.CARRY|FLAG.DEAD|FLAG.DOWN);step(5);must(X().act&&g.st==='carry','Träger am Boden: Auftrag schon weg');
     gst(c[0]+1.5,c[2]+.5,FLAG.DEAD);step(3);must(!X().act,'Träger tot: Auftrag bleibt');

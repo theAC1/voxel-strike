@@ -143,7 +143,8 @@ function frame(now){
   if(SET.fpsCap>0&&now-renderT<(1000/SET.fpsCap-1.5))return;
   renderT=now;
   const rt0=performance.now();
-  render();
+  const alpha=state==='playing'?clamp(simAcc/SIM_DT,0,1):1;
+  render(alpha);
   if(typeof updateDRS==='function')updateDRS(rawDt,performance.now()-rt0);
   updateHUD(rawDt);
 }

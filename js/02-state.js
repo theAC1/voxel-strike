@@ -32,7 +32,7 @@ const viewDir=[0,0,-1],rightV=[1,0,0],upV=[0,1,0];
 let lastMVP=null;
 
 /* Spieler */
-const P={x:0,y:0,z:0,vx:0,vy:0,vz:0,hw:.3,hh:1.8,eye:1.62,grounded:false,hp:100,armor:0,dead:false,respawnT:0,
+const P={x:0,y:0,z:0,px:0,py:0,pz:0,peye:1.62,vx:0,vy:0,vz:0,hw:.3,hh:1.8,eye:1.62,grounded:false,hp:100,armor:0,dead:false,respawnT:0,
   crouchHeld:false,sliding:false,slideT:0,slideCd:0,airJumps:1,coyote:0,jumpBuf:0,wallT:0,wallNx:0,wallNz:0,
   dashT:0,dashCd:0,dashX:0,dashZ:0,wantDash:false,inWater:false,headWater:false,lastHitT:-99,sprinting:false,
   grapple:{on:false,x:0,y:0,z:0,t:0,cd:0},flashlight:false,spawnX:0,spawnY:0,spawnZ:0,

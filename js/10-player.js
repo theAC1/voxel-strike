@@ -1,16 +1,21 @@
 'use strict';
 /* ---------------- Spieler: Bewegung, Kamera, Schaden ----------------
    Sprint · Ducken · Slide · Doppelsprung · Wandsprung · Hochziehen · Dash · Greifhaken · Schwimmen */
-function computeViewBasis(){
+function computeViewBasis(alpha){
+  const a=alpha===undefined?1:alpha;
   const ep=pitch+kick,ya=yaw+kickYaw,cp=Math.cos(ep),sp=Math.sin(ep),sy=Math.sin(ya),cy=Math.cos(ya);
   viewDir[0]=-sy*cp;viewDir[1]=sp;viewDir[2]=-cy*cp;
   rightV[0]=cy;rightV[1]=0;rightV[2]=-sy;
   upV[0]=sy*sp;upV[1]=cp;upV[2]=cy*sp;
-  eyeX=P.x;eyeZ=P.z;eyeY=P.y+P.eye+bobU-landDip;
+  const jumpDist=(P.x-P.px)*(P.x-P.px)+(P.y-P.py)*(P.y-P.py)+(P.z-P.pz)*(P.z-P.pz);
+  const useA=a<1&&jumpDist<16?a:1;
+  eyeX=P.px+(P.x-P.px)*useA;
+  eyeZ=P.pz+(P.z-P.pz)*useA;
+  eyeY=P.py+(P.y-P.py)*useA+(P.peye+(P.eye-P.peye)*useA)+bobU-landDip;
   if(shake>.001){eyeX+=(Math.random()*2-1)*shake;eyeY+=(Math.random()*2-1)*shake;eyeZ+=(Math.random()*2-1)*shake;}
 }
 function resetPlayer(x,y,z){
-  Object.assign(P,{x,y,z,vx:0,vy:0,vz:0,hh:1.8,eye:1.62,grounded:false,hp:100,armor:0,dead:false,respawnT:0,
+  Object.assign(P,{x,y,z,px:x,py:y,pz:z,peye:1.62,vx:0,vy:0,vz:0,hh:1.8,eye:1.62,grounded:false,hp:100,armor:0,dead:false,respawnT:0,
     crouchHeld:false,sliding:false,slideT:0,slideCd:0,airJumps:1,coyote:0,jumpBuf:0,wallT:0,dashT:0,dashCd:0,
     wantDash:false,mantleT:0,inWater:false,headWater:false,lastHitT:-99,sprinting:false,spawnX:x,spawnY:y,spawnZ:z,
     burnT:0,slowT:0,poisonT:0,dotT:0,prickT:0,onIce:false,onMud:false,onLava:false});
@@ -24,6 +29,7 @@ function playerAccel(wx,wz,wishSp,accel,dt){
   P.vx+=wx*a;P.vz+=wz*a;
 }
 function updatePlayer(dt){
+  P.px=P.x;P.py=P.y;P.pz=P.z;P.peye=P.eye;
   P.dashCd-=dt;P.slideCd-=dt;P.jumpBuf-=dt;P.grapple.cd-=dt;P.coyote-=dt;P.wallT-=dt;P.mantleT-=dt;
   if(P.dead){updateDead(dt);updateCamera(dt,0);return;}
   if(overlaps(P.x,P.y,P.z,P.hw,P.hh))P.y+=.25;                    /* aus Blöcken befreien */
@@ -113,13 +119,13 @@ function moveHorizontal(wx,wz,low,dt,wmag){
   maxSp=mod('moveSpeed',maxSp)*(wmag===undefined?1:wmag);
   const ice=P.onIce&&P.grounded;
   if(P.sliding){
-    if(hs>0){const k=Math.max(0,hs-3.4*dt)/hs;P.vx*=k;P.vz*=k;}
-    playerAccel(wx,wz,hs,1.2,dt);
+    if(hs>0){const k=Math.max(0,hs-3.2*dt)/hs;P.vx*=k;P.vz*=k;}
+    playerAccel(wx,wz,hs,1.8,dt);
   }else if(P.grounded){
-    if(hs>0){const k=Math.max(0,hs-Math.max(hs,3.5)*(ice?.9:9)*dt)/hs;P.vx*=k;P.vz*=k;}
-    playerAccel(wx,wz,maxSp,ice?2.2:12,dt);                           /* Eis: kaum Reibung, träge Beschleunigung */
+    if(hs>0){const k=Math.max(0,hs-Math.max(hs,4.0)*(ice?.9:11.5)*dt)/hs;P.vx*=k;P.vz*=k;}
+    playerAccel(wx,wz,maxSp,ice?2.4:16.5,dt);                         /* knackige Reaktion beim Anlaufen & Strafen; Eis bleibt glatt */
   }else{
-    playerAccel(wx,wz,maxSp,P.inWater?5:(P.mantleT>0?12:2.4),dt);       /* beim Hochziehen volle Kontrolle */
+    playerAccel(wx,wz,maxSp,P.inWater?5.5:(P.mantleT>0?13:4.2),dt);   /* flüssige Luftkontrolle & Hochziehen */
     const cap=P.grapple.on?26:18,s=Math.hypot(P.vx,P.vz);
     if(s>cap){P.vx*=cap/s;P.vz*=cap/s;}
   }
@@ -134,7 +140,7 @@ function postMove(res,pvy,mf,inp){
   P.grounded=res.grounded;
   P.onIce=ufx==='slip';P.onMud=ufx==='slow';P.onLava=ufx==='burn';
   if(P.grounded){
-    P.airJumps=mod('airJumps',1);P.coyote=.1;
+    P.airJumps=mod('airJumps',1);P.coyote=.14;
     if(ub===B.PAD){
       P.vy=19.5;P.grounded=false;P.coyote=0;fovPunch=10;
       burst(P.x,P.y,P.z,COL.plasma,14,4,[0,1,0],{em:1,grav:4});sfx('pad');
@@ -150,8 +156,8 @@ function postMove(res,pvy,mf,inp){
   }
   if(!P.grounded&&(res.bx||res.bz)){
     const l=Math.hypot(res.bx,res.bz);
-    P.wallT=.2;P.wallNx=-res.bx/l;P.wallNz=-res.bz/l;
-    if(inp&&mf>0)tryMantle(res);
+    P.wallT=.22;P.wallNx=-res.bx/l;P.wallNz=-res.bz/l;
+    if(inp&&(mf>.1||Math.abs(P.vx)+Math.abs(P.vz)>2.5))tryMantle(res);
   }
 }
 /* Kante bis zwei Blöcke Höhe: automatisch hochziehen */

@@ -1,7 +1,8 @@
 'use strict';
-/* ---------------- Eingabe: Maus, Tastatur, Touchpad, Pointer Lock ---------------- */
-let fireBufT=0,aimBufT=0,fireMask=0,aimMask=0,wheelAcc=0,wheelT=0;
+/* ---------------- Eingabe: Maus (Raw Input + Spike-Filter), Tastatur, Touchpad, Pointer Lock ---------------- */
+let fireBufT=0,aimBufT=0,fireMask=0,aimMask=0,wheelAcc=0,wheelT=0,wheelCdT=0;
 let touchSeen=false,lastTouchT=0;
+let lockAt=0,mouseAvg=12;
 function isTouchDevice(){
   return (!!window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)||
     ('ontouchstart' in window&&(navigator.maxTouchPoints||0)>0&&Math.min(innerWidth,innerHeight)<=1024);
@@ -12,12 +13,25 @@ function isTouchActive(){
   return isTouchDevice()||touchSeen;
 }
 function isPointerLocked(){return !!canvas&&document.pointerLockElement===canvas;}
+/* Raw-Mouse-Input (unadjustedMovement) bevorzugen, mit automatischem Fallback für ältere Browser */
 function lockPointer(){
   if(isTouchActive()||!canvas||!canvas.requestPointerLock)return;
   try{
-    const p=canvas.requestPointerLock();
-    if(p&&typeof p.catch==='function')p.catch(()=>{/* Hinweis im HUD fordert zum Klicken auf */});
-  }catch(e){/* Browser verweigert Pointer Lock – Hinweis im HUD */}
+    const p=canvas.requestPointerLock({unadjustedMovement:true});
+    if(p&&typeof p.catch==='function'){
+      p.catch(()=>{
+        try{
+          const p2=canvas.requestPointerLock();
+          if(p2&&typeof p2.catch==='function')p2.catch(()=>{});
+        }catch(e2){}
+      });
+    }
+  }catch(e){
+    try{
+      const p2=canvas.requestPointerLock();
+      if(p2&&typeof p2.catch==='function')p2.catch(()=>{});
+    }catch(e2){}
+  }
 }
 function clearKeys(){
   for(const k in keys)keys[k]=false;
@@ -67,26 +81,51 @@ function closeInventory(){
   resumeGame();
 }
 function onLockChange(){
-  if(isPointerLocked()||isTouchActive())return;
+  if(isPointerLocked()){
+    lockAt=performance.now();mouseAvg=12;
+    return;
+  }
+  if(isTouchActive())return;
   clearKeys();stopGrapple();
   if(state==='playing')pauseGame();
 }
 function applyLookDelta(mx,my){
-  mx=clamp(mx||0,-300,300);my=clamp(my||0,-300,300);
+  mx=clamp(mx||0,-280,280);my=clamp(my||0,-280,280);
   const s=.0022*SET.sens*Math.min(1,Math.tan(fovCur*Math.PI/360)/Math.tan(SET.fov*Math.PI/360));     /* im Visier feinfühliger */
   yaw-=mx*s;pitch=clamp(pitch-my*s,-1.55,1.55);
-  swayX=clamp(swayX+mx*.00012,-.03,.03);swayY=clamp(swayY+my*.00012,-.03,.03);
+  swayX=clamp(swayX+mx*.00010,-.028,.028);swayY=clamp(swayY+my*.00010,-.028,.028);
 }
 function updateKeyLook(dt){
   const ky=(keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0),kp=(keys.ArrowUp?1:0)-(keys.ArrowDown?1:0);
   if(!ky&&!kp)return;
   const z=Math.min(1,Math.tan(fovCur*Math.PI/360)/Math.tan(SET.fov*Math.PI/360));
-  const sp=2.25*SET.sens*z;
+  const sp=2.35*SET.sens*z;
   yaw+=ky*sp*dt;pitch=clamp(pitch+kp*sp*.75*dt,-1.55,1.55);
+}
+/* Filtert korrupte Chromium-PointerLock-Spikes und summiert High-Polling-Mäuse (500–1000 Hz) sauber */
+function filterMouseDelta(mx,my,now){
+  const mag=Math.hypot(mx,my);
+  if(mag<1e-4)return null;
+  if(now-lockAt<75&&mag>75)return null;                               /* erster Sprung direkt nach Pointer Lock */
+  if(mag>150&&mag>Math.max(20,mouseAvg)*5.5)return null;              /* unnatürlicher Treiber-/Browser-Spike */
+  mouseAvg=mouseAvg*.88+Math.min(mag,80)*.12;
+  return [mx,my];
 }
 function onMouseMove(e){
   if(state!=='playing'||!isPointerLocked())return;
-  applyLookDelta(e.movementX,e.movementY);
+  const now=performance.now();
+  let sx=0,sy=0;
+  const list=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():null;
+  if(list&&list.length>1){
+    for(let i=0;i<list.length;i++){
+      const r=filterMouseDelta(list[i].movementX||0,list[i].movementY||0,now);
+      if(r){sx+=r[0];sy+=r[1];}
+    }
+  }else{
+    const r=filterMouseDelta(e.movementX||0,e.movementY||0,now);
+    if(r){sx=r[0];sy=r[1];}
+  }
+  if(sx||sy)applyLookDelta(sx,sy);
 }
 function onKeyDown(e){
   const c=e.code;
@@ -103,7 +142,7 @@ function onKeyDown(e){
     return;
   }
   switch(c){
-    case 'Space':P.jumpBuf=.13;break;
+    case 'Space':P.jumpBuf=.17;break;
     case 'KeyQ':P.wantDash=true;break;
     case 'KeyF':startGrapple();break;
     case 'KeyE':interact();break;
@@ -158,10 +197,11 @@ function bindInput(){
     if(now-wheelT>180)wheelAcc=0;
     wheelT=now;
     wheelAcc+=e.deltaY;
-    const thr=50;
+    const thr=55;
     if(Math.abs(wheelAcc)<thr)return;
+    if(now-wheelCdT<110){wheelAcc=0;return;}                       /* Entprellung gegen Doppel-Sprünge beim schnellen Scrollen */
     const dir=wheelAcc>0?1:-1;
-    wheelAcc=clamp(wheelAcc-dir*thr,-thr,thr);
+    wheelAcc=0;wheelCdT=now;
     const ads=adsOf(inv.cur);
     if(build.on){build.mat=(build.mat+dir+BUILD_LIST.length)%BUILD_LIST.length;sfx('ui');}
     else if(W.zoom>.5&&ads&&ads.fov2){const z=dir<0?1:0;if(z!==W.zlvl){W.zlvl=z;sfx('ads');}}      /* Zielfernrohr: Zoomstufe */
@@ -170,5 +210,6 @@ function bindInput(){
   addEventListener('keydown',onKeyDown);
   addEventListener('keyup',onKeyUp);
   addEventListener('blur',clearKeys);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearKeys();});
   addEventListener('resize',onResize);
 }

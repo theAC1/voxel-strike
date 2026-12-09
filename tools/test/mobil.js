@@ -243,5 +243,33 @@ window.addEventListener('load',()=>setTimeout(()=>{
     return 'editor + save + reset ok';
   });
 
+  T('steuerung v4.6: 120hz-interpolation, spike-filter, look-through & stuck-watchdog',()=>{
+    /* 1. Sub-Frame-Interpolation zwischen P.px und P.x */
+    P.px=100;P.py=20;P.pz=100;P.peye=1.62;
+    P.x=102;P.y=20;P.z=100;P.eye=1.62;shake=0;bobU=0;landDip=0;
+    computeViewBasis(.5);
+    assert(Math.abs(eyeX-101)<.01,'Sub-Frame-Interpolation erwartet eyeX=101, war: '+eyeX);
+
+    /* 2. Desktop Mouse-Spike-Rejector */
+    mouseAvg=10;lockAt=0;
+    assert(filterMouseDelta(12,4,5000)!==null,'Normale Mausbewegung muss durchkommen');
+    assert(filterMouseDelta(260,0,5010)===null,'Korrupter 260-px-Spike muss verworfen werden');
+
+    /* 3. Mobile Look-Through auf Jump + Anti-Stuck-Touch-Watchdog */
+    SET.touchMode='on';syncTouchUI();
+    state='playing';
+    const yaw0=yaw;
+    fireTouch(MOB.jump,'touchstart',71,750,240);
+    fireTouch(MOB.jump,'touchmove',71,800,240);
+    assert(Math.abs(yaw-yaw0)>.05,'Ziehen auf Jump-Button muss Kamera mitdrehen');
+    /* Simuliere verlorenes touchend am Button -> globaler Watchdog mit leerer touches-Liste raeumt Space ab */
+    const ghost=mkTouch(document.body,99,10,10);
+    window.dispatchEvent(new TouchEvent('touchend',{cancelable:true,bubbles:true,touches:[],changedTouches:[ghost]}));
+    assert(!keys.Space&&MOB.jumpId===null,'Anti-Stuck-Watchdog muss haengendes Space abraeumen');
+
+    SET.touchMode='off';syncTouchUI();
+    return 'interp + spike + lookThrough + watchdog ok';
+  });
+
   o.textContent=L.join('\n')+'\nJS-FEHLER:\n'+__err.join('\n');
 },800));

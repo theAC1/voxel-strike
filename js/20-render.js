@@ -104,8 +104,8 @@ function buildScene(){
   swayX*=Math.max(0,1-lastDt*10);swayY*=Math.max(0,1-lastDt*10);
   drawViewModel();
 }
-function render(){
-  computeViewBasis();
+function render(alpha){
+  computeViewBasis(alpha===undefined?1:alpha);
   collectLights();
   const w=canvas.width,h=canvas.height,usePost=SET.bloom&&post.ok,env=computeEnv();
   const fov=fovCur*Math.PI/180,aspect=w/h;
