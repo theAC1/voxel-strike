@@ -110,7 +110,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     cntAdd('kills',7);profSave();
     const raw=localStorage.getItem(LS.prof);ok(raw&&JSON.parse(raw).un.cls_sniper===1,'steht im Browser-Speicher');
     profSet(null);eq(profOwns('cls_sniper'),false);
-    profLoad();ok(profOwns('cls_sniper')&&profOwns('rank2_pionier')&&PROF.cnt.kills===7&&PROF.marks===0,'nach dem Laden wieder da');eq(rankOf('pionier'),2);eq(rankOf('sniper'),1);
+    profLoad();ok(profOwns('cls_sniper')&&profOwns('rank2_pionier')&&PROF.cnt.kills===7&&PROF.marks===0,'nach dem Laden wieder da');eq(classRankOf('pionier'),2);eq(classRankOf('sniper'),1);
     return 'gespeichert '+raw.length+' Zeichen';
   });
   T('profil: export und import, kaputte dateien',()=>{

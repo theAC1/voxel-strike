@@ -195,8 +195,8 @@ on('import',d=>{
 /* ---------- Besitz, Kauf, Zähler, Erfolge ---------- */
 const profOwns=id=>!!PROF.un[id];
 const classOpen=c=>has(CLASSES,c)&&(!!CLASSES[c].free||profOwns('cls_'+c));
-const rankOf=c=>has(CLASSES,c)&&CLASSES[c].abil?1+(profOwns('rank2_'+c)?1+(profOwns('rank3_'+c)?1:0):0):1;
-const clsRank=()=>rankOf(PR.cls);
+const classRankOf=c=>has(CLASSES,c)&&CLASSES[c].abil?1+(profOwns('rank2_'+c)?1+(profOwns('rank3_'+c)?1:0):0):1;
+const clsRank=()=>classRankOf(PR.cls);
 const cls=k=>PR.cls===k;
 const clsOf=id=>id===NET.id?PR.cls:CLASS_ORDER[(PF.pc.get(id)||[0])[0]]||'rekrut';
 const profPackBits=()=>RELIC_PACKS.reduce((b,p,i)=>b|(profOwns(p.id)?1<<i:0),0);
@@ -647,7 +647,7 @@ function clsLine(label,text){
 }
 /* Karte einer Klasse. pick = Auswahl vor dem Lauf (anklickbar), sonst Profil (mit Kaufknöpfen) */
 function clsCard(c,pick,after){
-  const C=CLASSES[c],open=classOpen(c),rk=rankOf(c),a=C.abil;
+  const C=CLASSES[c],open=classOpen(c),rk=classRankOf(c),a=C.abil;
   const card=el('div','cls-card'+(open?'':' cls-locked')+(pick&&PF.sel===c?' cls-sel':'')+(!pick&&PROF.cls===c?' cls-last':''));
   card.style.setProperty('--cc',C.css);
   const head=el('div','cls-head'),ttl=el('div','cls-ttl');

@@ -227,7 +227,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     must(m.st==='carry'&&m.by===NET.id&&getB(p[0],p[1],p[2])===B.AIR,'nicht aufgenommen: '+m.st);
     step(2);must(EXP.carry&&(playerFlags()&FLAG.CARRY)===FLAG.CARRY,'Träger-Flag fehlt: '+playerFlags());
     calm();tp(SPOT[0],SPOT[1]);m.t=99;const v1=speedRun(),d1=(tp(SPOT[0],SPOT[1]),dashTry());
-    window.droneCarries=()=>true;tp(SPOT[0],SPOT[1]);const v2=speedRun(),d2=(tp(SPOT[0],SPOT[1]),dashTry());delete window.droneCarries;
+    inv.gear.drone={lines:{collect:0,guard:0,scout:0,carry:3},hp:DRONE.hp,downT:0};must(droneCarries(),'Drohne trägt nicht');tp(SPOT[0],SPOT[1]);const v2=speedRun(),d2=(tp(SPOT[0],SPOT[1]),dashTry());delete inv.gear.drone;
     must(v0>7&&v1<5.6&&v1>4.5&&!d1&&d0&&v2>7&&d2,'Sprint/Dash: frei '+f1(v0)+'/'+d0+' Träger '+f1(v1)+'/'+d1+' mit Drohne '+f1(v2)+'/'+d2);
     hud();const mh=UI.modeHud.textContent;
     must(markDist('exb',EXP.camp.bd[0]+.5,EXP.camp.bd[2]+.5)<1&&mh.includes('Kein Sprint, kein Dash'),'Anzeige beim Tragen: '+mh);
@@ -456,7 +456,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     const r2x=[];for(let i=0;i<9;i++){const of=expOffer('nest',1,expBiomes(),[]);r2x.push(of.bp||'–');must(!of.bp||of.sh===0,'Bauplan und Splitter zugleich');}
     must(r2x.filter(b=>b!=='–').length===3&&r2x[2]!=='–'&&r2x[5]!=='–'&&r2x[8]!=='–','nicht jeder dritte: '+r2x);
     const pool=new Set();for(let i=0;i<80;i++)pool.add(expNextBp([]));
-    must(pool.size===5&&!pool.has('drone')&&!pool.has(''),'Auswahl: '+[...pool]);
+    must(pool.size===6&&pool.has('drone')&&!pool.has(''),'Auswahl: '+[...pool]);
     /* Auftrag mit Bauplan erfüllen */
     X().oc=2;day();const of=expOffer('nest',1,expBiomes(),[]);X().offers=[of];must(of.bp&&!of.sh,'Angebot ohne Bauplan');
     board();openInventory('exm');const card=document.querySelector('#inv .exp-grid .exp-card').textContent;closeInventory();
@@ -470,13 +470,13 @@ window.addEventListener('load',()=>setTimeout(()=>{
     must(BLUEPRINTS[of.bp].have(),'Bauen per Knopf: '+of.bp);
     const res=JSON.stringify(inv.res);request('craft',{k:'bp'+of.bp});must(JSON.stringify(inv.res)===res,'zweimal gebaut');
     const built=[];
-    for(const k of ['glider','xbow','saw','flame','tesla']){
+    for(const k of ['glider','xbow','saw','flame','tesla','drone']){
       if(BLUEPRINTS[k].have()){built.push(expBpName(k));continue;}
       stock();request('craft',{k:'bp'+k});must(!BLUEPRINTS[k].have(),k+' ohne Bauplan gebaut');
       X().bp.push(k);const R=RECIPES.find(q=>q.bp===k),k0=Object.keys(R.res)[0],n0=inv.res[k0];
       request('craft',{k:'bp'+k});must(BLUEPRINTS[k].have()&&inv.res[k0]===n0-R.res[k0],k+' nicht gebaut');built.push(expBpName(k));
     }
-    must(inv.gear.glider&&inv.weapons.tesla&&inv.weapons.xbow&&inv.weapons.saw&&inv.weapons.flame,'Ausrüstung fehlt');
+    must(inv.gear.glider&&inv.gear.drone&&inv.weapons.tesla&&inv.weapons.xbow&&inv.weapons.saw&&inv.weapons.flame,'Ausrüstung fehlt');
     must(expNextBp([])==='','Bauplan für etwas, das alle schon haben');
     /* als Beute gibt es die neuen Waffen hier nicht */
     step(2);let ars=0;for(let i=0;i<400;i++)if(['xbow','saw','flame','tesla'].includes(rollWeapon('boss',.6).w.id))ars++;
