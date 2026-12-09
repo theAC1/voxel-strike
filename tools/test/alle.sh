@@ -2,7 +2,7 @@
 # Alle Prüfläufe in diesem Ordner. Erfolg = keine Zeile mit ERR und kein JS-Fehler.
 D="$(cd "$(dirname "$0")" && pwd)"; rc=0
 # Jedes Skript in diesem Ordner ausser szenen.js (Vorlage für Bildschirmfotos); optional Namen als Argumente
-L="$*"; [ -n "$L" ] || L="$(cd "$D" && ls *.js | grep -v '^szenen.js$' | sed 's/\.js$//')"
+L="$*"; [ -n "$L" ] || L="$(cd "$D" && ls *.js | grep -v 'szenen' | sed 's/\.js$//')"
 for t in $L; do
   o="$("$D/run.sh" "$D/$t.js" dump x 40000)"
   bad="$(echo "$o" | grep -E '^ERR|KEIN OUTPUT' ; echo "$o" | sed -n '/^JS-FEHLER:/,$p' | sed 1d | grep -v '^$')"
