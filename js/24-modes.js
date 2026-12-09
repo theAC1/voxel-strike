@@ -15,6 +15,7 @@
      kill(d)               Gegner gestorben (bei allen) · d={id,ty,x,y,z,by,h,el,v}
      myKill(d)             Gegner durch den eigenen Spieler getötet
      hit(e,info)           eigener Treffer · info={dmg,head,inst,blocked,x,y,z,dir}
+     shoot(inst,d)         eigener Schuss aus einer Schusswaffe (nicht Nahkampf, nicht Wurf)
      died / respawn        eigener Spieler stirbt / steigt wieder ein
      medUsed(n)            Medikit benutzt
      over                  Runde zu Ende (vor der Abrechnung)
@@ -32,6 +33,8 @@
      price(v,artikel) · upgradeCost(v,waffe) · shardGain · xpGain · waveXp(v,welle)
      waveBudget(v,welle,spieler) · waveQueue(liste,welle,spieler) · eliteChance · variant(v,x,z) · interT(v,welle)
      waveBanner(text,welle) · waveSub(text) · startBanner(text) · startLoot(true) · overRows(zeilen) · overTitle(text)
+     airMove(false,dt,eingabe) -> true = Modul hat Luftsteuerung und Schwerkraft dieses Schritts selbst gerechnet (Gleiter)
+     glideSink(v) = Sinken des Gleiters in m/s · glidePush([x,z]) = Schub des Windes auf den Gleiter in m/s
 
    Tabellen  REQ[k]=fn(d,from) · EV[k]=fn(d) · FX[k]=fn(d) · KEYDOWN/KEYUP[code]=fn(e) · MOUSEDOWN[taste]=fn(e)
              INTERACT.push(fn()->bool) · PROMPTS.push(fn()->text) · BUY[k]=fn()->bool (+ Eintrag in SHOP)

@@ -1,1 +1,24 @@
-/* glider */
+/* Gleiter: Fluganzeige links und rechts vom Fadenkreuz, Reiter «Geräte» im Inventar */
+#gliderHud{left:50%;top:50%;width:0;height:0;opacity:0;transition:opacity .18s}
+#gliderHud.on{opacity:1}
+#gliderHud .gl{position:absolute;top:-24px;display:flex;flex-direction:column;gap:2px;white-space:nowrap;font-variant-numeric:tabular-nums;
+  padding:2px 10px;border:0 solid rgba(255,255,255,.55)}
+#gliderHud .gl.l{right:118px;align-items:flex-end;border-right-width:2px}
+#gliderHud .gl.r{left:118px;align-items:flex-start;border-left-width:2px}
+#gliderHud b{font-size:21px;font-weight:900;line-height:1.05}
+#gliderHud em{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;min-height:14px}
+#gliderHud .gl.l em{color:var(--danger)}
+#gliderHud .gl.r em{color:var(--warn)}
+#gliderHud .gl.r span{font-size:11px;opacity:.8}
+#gliderHud .gl.r.rise b{color:var(--accent)}
+#gliderHud .gl.r.rise{border-color:var(--accent)}
+#gliderHud.low .gl.l{border-color:var(--danger)}
+#gliderHud.low .gl.l b{color:var(--danger)}
+
+#inv .gear-row{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;padding:10px 12px;gap:14px}
+#inv .gear-row .inv-row-info b{font-size:15px}
+#inv .gear-row .inv-row-info span{font-size:12px;line-height:1.35}
+#inv .gear-keys{display:flex;flex-direction:column;gap:4px;font-size:11.5px;opacity:.85}
+#inv .gear-state{font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;
+  padding:3px 9px;border:1px solid currentColor;border-radius:3px;color:var(--cyan)}
+@media (max-width:760px){#inv .gear-row{grid-template-columns:1fr}}
