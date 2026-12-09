@@ -104,15 +104,22 @@ small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
 #crosshair i:nth-child(4){height:2px;width:9px;top:-1px;left:var(--gap)}
 #crosshair b{width:2px;height:2px;left:-1px;top:-1px;opacity:.8}
 #crosshair.build i{background:var(--cyan)}
-#hitmarker{left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%) rotate(45deg);opacity:0;transition:opacity .18s}
-#hitmarker::before,#hitmarker::after{content:'';position:absolute;background:#fff;box-shadow:0 0 3px #000}
+#hitmarker{left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%) rotate(45deg) scale(.85);opacity:0;transition:opacity .16s,transform .12s}
+#hitmarker::before,#hitmarker::after{content:'';position:absolute;background:#fff;box-shadow:0 0 4px #000}
 #hitmarker::before{left:12px;top:0;width:2px;height:26px}
 #hitmarker::after{top:12px;left:0;height:2px;width:26px}
-#hitmarker.show{opacity:1;transition:none}
-#hitmarker.head::before,#hitmarker.head::after{background:var(--danger)}
+#hitmarker.show{opacity:1;transform:translate(-50%,-50%) rotate(45deg) scale(1);transition:none}
+#hitmarker.head::before,#hitmarker.head::after{background:#ffd23f;box-shadow:0 0 6px rgba(255,210,63,.85)}
+#hitmarker.kill{transform:translate(-50%,-50%) rotate(45deg) scale(1.38)}
+#hitmarker.kill::before,#hitmarker.kill::after{background:#ff3b30;width:3px;box-shadow:0 0 8px rgba(255,59,48,.95)}
+#hitmarker.kill::after{width:26px;height:3px;top:11.5px}
+#hitmarker.kill::before{left:11.5px;height:26px}
 #hitdir{left:50%;top:50%;width:0;height:0;opacity:0}
-#hitdir::before{content:'';position:absolute;left:-46px;top:-150px;width:92px;height:26px;border-radius:50% 50% 0 0/100% 100% 0 0;
-  background:radial-gradient(ellipse at 50% 100%,rgba(255,60,50,0) 45%,rgba(255,60,50,.9) 75%,rgba(255,60,50,0) 100%)}
+#hitdir::before,.hd-arc::before{content:'';position:absolute;left:-52px;top:-142px;width:104px;height:28px;border-radius:50% 50% 0 0/100% 100% 0 0;
+  background:radial-gradient(ellipse at 50% 100%,rgba(255,48,40,0) 42%,rgba(255,48,40,.95) 74%,rgba(255,48,40,0) 100%);
+  filter:drop-shadow(0 0 6px rgba(255,48,40,.6))}
+#hitdir:has(.hd-arc)::before{display:none}
+.hd-arc{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
 #mineBar{left:50%;top:calc(50% + 34px);width:70px;height:5px;margin-left:-35px;background:rgba(0,0,0,.55);border-radius:3px;opacity:0;overflow:hidden}
 #mineBar i{display:block;height:100%;width:0;background:var(--warn)}
 #prompt{left:50%;top:calc(50% + 56px);transform:translateX(-50%);font-size:14px;font-weight:700;white-space:nowrap;
@@ -137,10 +144,12 @@ small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
 #bossBar{left:50%;top:14px;transform:translateX(-50%);width:min(520px,46vw);text-align:center;font-weight:900;letter-spacing:.2em;color:#ff7ac0}
 #bossBar .bar{height:12px;margin-top:4px;border:1px solid rgba(255,255,255,.25)}
 #bossBar .bar i{background:linear-gradient(90deg,#ff3d8b,#ff9a3d);width:100%}
-#killfeed{right:14px;top:206px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:12px}
-#killfeed div{background:rgba(8,12,20,.55);padding:3px 9px;border-radius:5px;animation:feed 4.5s forwards}
+#killfeed{right:14px;top:206px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px}
+#killfeed div{background:rgba(8,12,20,.68);border-right:2px solid rgba(255,255,255,.22);padding:3px 9px;border-radius:5px;animation:feed 4.5s forwards;backdrop-filter:blur(2px)}
+#killfeed div.kf-me{background:rgba(20,34,14,.76);border-right-color:var(--accent)}
 #killfeed b{color:var(--accent)}
-#killfeed em{font-style:normal;color:var(--danger);font-weight:700}
+#killfeed .kf-w{opacity:.68;font-size:11px;font-weight:600}
+#killfeed em{font-style:normal;color:#ffd23f;font-weight:800}
 @keyframes feed{0%{opacity:0;transform:translateX(20px)}6%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
 #banner{left:50%;top:17%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .3s;width:92%}
 #banner.show{opacity:1}

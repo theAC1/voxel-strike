@@ -34,7 +34,7 @@ Nach «Neues Spiel» wählst du zuerst den Modus, dann die Klasse. Jeder Modus h
 | **Kernverteidigung** | Im Lager steht ein Reaktor. In der Bauphase setzt du Mauern, Fallen und Türme, in der Angriffsphase hältst du die Gegner fern. | Niederlage, wenn der Reaktor fällt. Sieg nach Welle 20, danach «Endlos weiterspielen». |
 | **Expedition** | Keine Wellen. Aufträge an der Tafel im Lager annehmen, in die Biome ziehen, Rohstoffe sammeln, an der Werkbank herstellen. | Kein Game Over. Mit Rang 5 kommt der Abschlussauftrag gegen einen Boss. |
 | **Hardcore** | Ein Leben, härtere Wellen, teurere Preise. Dafür wählst du nach jeder Welle ein Relikt. | Mit dem Tod. Punkte zählen anderthalbfach. |
-| **Klassisch VS (PvP)** | Spieler gegen Spieler im WLAN / Android-Hotspot ohne Monster, mit Arena-Pickups und schnellem Wiedereinstieg. | Wer zuerst 15 Kills holt, gewinnt (sofortige Revanche möglich). |
+| **Klassisch VS (PvP)** | Spieler gegen Spieler im WLAN / Android-Hotspot oder Solo gegen Bots – auf 3 gebauten Voxel-Arenen (*Container-Hof*, *Zwillings-Festung*, *Himmelsbrücke*) oder Zufallswelt als FFA, Team-Deathmatch (Rot vs. Blau) oder Hügelkönig. | 15 Kills (FFA), 25 Team-Kills (TDM) oder 100 Zonen-Punkte (Hügelkönig), sofortige Revanche oder Map-Wechsel. |
 
 **Kernverteidigung im Detail**
 - Bauphase 75 s vor der ersten Welle, danach 45 s, vor Boss-Wellen 60 s. Rote Lichtsäulen und Pfeile auf der Minikarte zeigen,

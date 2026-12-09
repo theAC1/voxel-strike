@@ -443,7 +443,7 @@ public class LanServer {
     private boolean isAllowedPath(String url) {
         if (url.contains("..") || url.contains("\\")) return false;
         if ("/index.html".equals(url) || "/manifest.webmanifest".equals(url) || "/icon.svg".equals(url)) return true;
-        return url.matches("^/(js/[\\w.-]+\\.js|css/[\\w.-]+\\.css|vendor/[\\w.-]+\\.css)$");
+        return url.matches("^/(js/[\\w.-]+\\.js|css/[\\w.-]+\\.css|vendor/[\\w.-]+\\.css|assets/[\\w.-]+\\.(webp|png|jpg))$");
     }
 
     private String mimeOf(String url) {
@@ -452,6 +452,9 @@ public class LanServer {
         if (url.endsWith(".css")) return "text/css; charset=utf-8";
         if (url.endsWith(".webmanifest")) return "application/manifest+json; charset=utf-8";
         if (url.endsWith(".svg")) return "image/svg+xml";
+        if (url.endsWith(".webp")) return "image/webp";
+        if (url.endsWith(".png")) return "image/png";
+        if (url.endsWith(".jpg")) return "image/jpeg";
         return "application/octet-stream";
     }
 

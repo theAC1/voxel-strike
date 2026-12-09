@@ -78,3 +78,23 @@
 .vs-end-card h2{margin:0;font-size:26px;font-weight:900;letter-spacing:.06em;color:var(--accent);text-transform:uppercase}
 .vs-end-card table{width:100%}
 .vs-end-card td.num{text-align:right;font-variant-numeric:tabular-nums}
+.vs-mvp{padding:6px 10px;border-radius:6px;background:rgba(255,210,63,.14);border:1px solid rgba(255,210,63,.45);
+  color:#ffd23f;font-size:13px;font-weight:800;letter-spacing:.04em}
+
+/* VS Pre-Match-Lobby & Arena-Karten */
+.vs-map-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:740px){.vs-map-grid{grid-template-columns:repeat(2,1fr)}}
+.vs-map-card{
+  display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden;border-radius:9px;
+  background:rgba(10,14,22,.85);border:2px solid rgba(255,255,255,.12);color:#eef2f7;cursor:pointer;
+  transition:transform .12s,border-color .14s,box-shadow .14s;
+}
+.vs-map-card:hover{transform:translateY(-2px);border-color:rgba(185,242,58,.5)}
+.vs-map-card.cur{border-color:var(--accent);box-shadow:0 0 18px rgba(185,242,58,.28)}
+.vs-map-img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#101824}
+.vs-map-wild{display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;letter-spacing:.1em;
+  color:var(--cyan);background:linear-gradient(135deg,#132436,#1d3624)}
+.vs-map-meta{padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+.vs-map-meta b{font-size:13px;font-weight:800;color:#fff}
+.vs-map-meta span{font-size:11px;line-height:1.35;opacity:.72}
+.vs-lobby-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end}

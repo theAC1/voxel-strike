@@ -87,11 +87,13 @@ function joinGame(){
     },9000);
   });
 }
+function lanLaunchHostVs(){hostGame(false,'vs',typeof lanHostOpts==='function'?lanHostOpts('vs'):null);}
 function bindMenu(){
   UI.btnNew.addEventListener('click',()=>openModeScreen('solo'));
   UI.btnContinue.addEventListener('click',continueGame);
+  if(UI.btnVsSolo)UI.btnVsSolo.addEventListener('click',()=>{sfx('ui');if(typeof openVsLobby==='function')openVsLobby('solo');});
   UI.btnHostNew.addEventListener('click',()=>openModeScreen('host'));
-  if(UI.btnHostVs)UI.btnHostVs.addEventListener('click',()=>{sfx('ui');hostGame(false,'vs',typeof lanHostOpts==='function'?lanHostOpts('vs'):null);});
+  if(UI.btnHostVs)UI.btnHostVs.addEventListener('click',()=>{sfx('ui');if(typeof openVsLobby==='function')openVsLobby('host');else lanLaunchHostVs();});
   UI.btnHostLoad.addEventListener('click',()=>hostGame(true,null,typeof lanHostOpts==='function'?lanHostOpts('waves'):null));
   UI.btnJoin.addEventListener('click',joinGame);
   UI.btnResume.addEventListener('click',resumeGame);

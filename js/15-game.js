@@ -186,10 +186,12 @@ function addKillScore(d){
   if(!P.grounded&&!P.inWater){pts*=1.25;tags.push('LUFTKILL');}
   if(P.sliding){pts*=1.25;tags.push('SLIDE');}
   if(Math.hypot(d.x-P.x,d.z-P.z)>45){pts*=1.25;tags.push('WEITSCHUSS');}
-  G.multiN=time-G.multiT<1.2?G.multiN+1:1;G.multiT=time;
-  if(G.multiN>=2){pts+=60*G.multiN;tags.push(MULTI_NAMES[Math.min(5,G.multiN)]);}
+  G.multiN=time-G.multiT<1.6?G.multiN+1:1;G.multiT=time;
+  if(G.multiN>=2){pts+=60*G.multiN;tags.push(MULTI_NAMES[Math.min(5,G.multiN)]);sfx('streak');}
   const total=Math.round(pts*comboMult()*rule('scoreMul'));
   G.score+=total;
+  if(typeof showHitmarker==='function')showHitmarker(!!d.h,true);
+  sfx('killConfirm',.85);
   popup('+'+total+(tags.length?'  '+tags.join(' · '):''),d.h?'hs':'score');
   if(G.combo%4===0)sfx('combo');
   const w=inv.weapons[inv.cur];

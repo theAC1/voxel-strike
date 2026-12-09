@@ -412,18 +412,22 @@ function drawRemotePlayer(p){
   mBox(0,.75*h+1.12,0,.52,.16,.52,dark);
   const w=WEAPONS[p.w];
   if(w)drawGunWorld(batOpaque,w,0,p.x,p.y+.75*h+.58,p.z,ym,p.pitch,1,.35);
+  fire('drawRemoteExtra',p,col,h);
 }
 
 /* ---------- Waffen und Wurfgegenstände ---------- */
-function gunColor(key,rar){
-  if(key==='a')return RARITY[rar].rgb;
-  if(key==='g')return COL.plasma;
-  return key==='w'?COL.gunW:(key==='d'?COL.gunD:COL.gunM);
+function gunColor(key,rar,wid){
+  let c;
+  if(key==='a')c=RARITY[rar||0].rgb;
+  else if(key==='g')c=COL.plasma;
+  else c=key==='w'?COL.gunW:(key==='d'?COL.gunD:COL.gunM);
+  return mod('gunColor',c,key,wid);
 }
-function drawGunParts(bt,model,ox,oy,oz,F,R,U,k,rar){
+function drawGunParts(bt,model,ox,oy,oz,F,R,U,k,rar,wid,magDrop){
   for(const p of model){
-    const c=gunColor(p[6],rar),em=p[6]==='g'?1:0;
-    boxAxes(bt,ox+(F[0]*p[0]+R[0]*p[1]+U[0]*p[2])*k,oy+(F[1]*p[0]+R[1]*p[1]+U[1]*p[2])*k,oz+(F[2]*p[0]+R[2]*p[1]+U[2]*p[2])*k,
+    const c=gunColor(p[6],rar,wid),em=p[6]==='g'?1:0;
+    const dy=(magDrop&&p[2]<-.025)?-magDrop:0;
+    boxAxes(bt,ox+(F[0]*p[0]+R[0]*p[1]+U[0]*(p[2]+dy))*k,oy+(F[1]*p[0]+R[1]*p[1]+U[1]*(p[2]+dy))*k,oz+(F[2]*p[0]+R[2]*p[1]+U[2]*(p[2]+dy))*k,
       R[0]*p[3]/2*k,R[1]*p[3]/2*k,R[2]*p[3]/2*k,U[0]*p[4]/2*k,U[1]*p[4]/2*k,U[2]*p[4]/2*k,F[0]*p[5]/2*k,F[1]*p[5]/2*k,F[2]*p[5]/2*k,
       c[0],c[1],c[2],em);
   }
@@ -431,7 +435,7 @@ function drawGunParts(bt,model,ox,oy,oz,F,R,U,k,rar){
 function drawGunWorld(bt,w,rar,x,y,z,yawM,pt,k,fwd){
   const cp=Math.cos(pt),sp=Math.sin(pt),sy=Math.sin(yawM),cy=Math.cos(yawM);
   const F=[sy*cp,sp,cy*cp],R=[cy,0,-sy],U=[-sy*sp,cp,-cy*sp];
-  drawGunParts(bt,w.model,x+F[0]*fwd+R[0]*.3,y+F[1]*fwd,z+F[2]*fwd+R[2]*.3,F,R,U,k,rar);
+  drawGunParts(bt,w.model,x+F[0]*fwd+R[0]*.3,y+F[1]*fwd,z+F[2]*fwd+R[2]*.3,F,R,U,k,rar,null,0);
 }
 function muzzleZ(w){let m=0;for(const p of w.model)m=Math.max(m,p[0]+p[5]/2);return m;}
 
@@ -489,21 +493,32 @@ function drawViewModel(){
   const inst=inv.weapons[inv.cur];if(!inst)return;
   const w=WEAPONS[inst.id],ads=w.ads,z=ads?W.zoom:0,iron=!!ads&&ads.style==='iron';
   if(ads&&!iron&&z>.85)return;
-  const sw=Math.max(0,W.switchT)/.25,rl=W.reloading?Math.sin(Math.PI*(1-W.reloadT/W.reloadMax)):0;
-  let tp=-sw*.9-rl*.7+W.recoil*(w.kind==='melee'?0:.10)-(P.sprinting?.12:0)*(1-z);
-  const ty=(P.sprinting&&!firing?.35:0)*(1-z);
+  const sw=Math.max(0,W.switchT)/.25;
+  /* 3-Phasen-Nachlade-Animation: seitliches Kippen -> Magazin aus/ein -> Verschluss-Ruck */
+  const rp=W.reloading?clamp(1-W.reloadT/Math.max(.05,W.reloadMax),0,1):0;
+  const rl=W.reloading?Math.sin(Math.PI*rp):0;
+  const magDrop=W.reloading?(rp<.45?sstep(.10,.38,rp)*.26:(rp<.80?(1-sstep(.50,.78,rp))*.26:0)):0;
+  const boltKick=W.reloading&&rp>.80&&rp<.96?Math.sin((rp-.80)/.16*Math.PI)*.05:0;
+  let tp=-sw*.9-rl*.32+W.recoil*(w.kind==='melee'?0:.11)-(P.sprinting?.12:0)*(1-z)+boltKick*1.8;
+  const ty=(P.sprinting&&!firing?.35:0)*(1-z)-rl*.26;
+  const tr=rl*.48;
   if(w.kind==='melee')tp+=-Math.sin(W.swing*Math.PI)*1.1+.25;
-  const ct=Math.cos(tp),st=Math.sin(tp),cyw=Math.cos(ty),syw=Math.sin(ty);
+  const ct=Math.cos(tp),st=Math.sin(tp),cyw=Math.cos(ty),syw=Math.sin(ty),cr=Math.cos(tr),sr=Math.sin(tr);
   let F=[viewDir[0]*ct+upV[0]*st,viewDir[1]*ct+upV[1]*st,viewDir[2]*ct+upV[2]*st];
-  const U=[upV[0]*ct-viewDir[0]*st,upV[1]*ct-viewDir[1]*st,upV[2]*ct-viewDir[2]*st];
-  const R=[rightV[0]*cyw+F[0]*syw,rightV[1]*cyw+F[1]*syw,rightV[2]*cyw+F[2]*syw];
+  let U=[upV[0]*ct-viewDir[0]*st,upV[1]*ct-viewDir[1]*st,upV[2]*ct-viewDir[2]*st];
+  let R=[rightV[0]*cyw+F[0]*syw,rightV[1]*cyw+F[1]*syw,rightV[2]*cyw+F[2]*syw];
   F=[F[0]*cyw-rightV[0]*syw,F[1]*cyw-rightV[1]*syw,F[2]*cyw-rightV[2]*syw];
+  if(tr>.001){
+    const R2=[R[0]*cr+U[0]*sr,R[1]*cr+U[1]*sr,R[2]*cr+U[2]*sr];
+    U=[U[0]*cr-R[0]*sr,U[1]*cr-R[1]*sr,U[2]*cr-R[2]*sr];
+    R=R2;
+  }
   const side=lerp(.25,0,z),bob=bobOn*lerp(1,.2,z),swK=lerp(1,.25,z),VK=.82;
-  const fo=lerp(.5,iron?.38:.42,z)-W.recoil*lerp(.07,.035,z)+(P.sliding?-.05:0);
-  const rg=side+Math.cos(walkPhase)*.018*amp*bob-swayX*swK;
-  const up=lerp(-.21,iron?-.115:-.15,z)+Math.sin(walkPhase*2)*.014*amp*bob+swayY*swK-clamp(P.vy,-8,8)*.004-rl*.1-sw*.2;
+  const fo=lerp(.5,iron?.38:.42,z)-W.recoil*lerp(.07,.035,z)+(P.sliding?-.05:0)-boltKick;
+  const rg=side+Math.cos(walkPhase)*.018*amp*bob-swayX*swK-rl*.04;
+  const up=lerp(-.21,iron?-.115:-.15,z)+Math.sin(walkPhase*2)*.014*amp*bob+swayY*swK-clamp(P.vy,-8,8)*.004-rl*.06-sw*.2;
   const ox=eyeX+viewDir[0]*fo+rightV[0]*rg+upV[0]*up,oy=eyeY+viewDir[1]*fo+rightV[1]*rg+upV[1]*up,oz=eyeZ+viewDir[2]*fo+rightV[2]*rg+upV[2]*up;
-  drawGunParts(batVM,w.model,ox,oy,oz,F,R,U,VK,inst.rar);
+  drawGunParts(batVM,w.model,ox,oy,oz,F,R,U,VK,inst.rar,inst.id,magDrop);
   const mz=muzzleZ(w)*VK;
   W.muzzle=[ox+F[0]*mz+U[0]*.02,oy+F[1]*mz+U[1]*.02,oz+F[2]*mz+U[2]*.02];
   if(W.flash>0&&w.kind!=='melee'){

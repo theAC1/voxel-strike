@@ -6,7 +6,8 @@ const NET_MIN_HZ=30,NET_MAX_HZ=120,NET_FULL_HZ=12,NET_COOP_MAX=6,NET_PVP_MIN=8,N
 const NET_HZ_STEPS=[30,45,60,90,120];
 const NET={mode:'solo',id:1,ws:null,players:new Map(),names:new Map(),sendT:0,snapT:0,fullT:0,tickN:0,
   headless:false,maxPlayers:6,hzPref:0,hzNow:60,avgFrameMs:16.6,adaptT:0,goodSec:0,lastDrops:0,
-  lastSig:'',hbT:0,lastFast:new Map(),hzN:0,hzT:0,hz:0,invite:[],ready:false};
+  lastSig:'',hbT:0,lastFast:new Map(),hzN:0,hzT:0,hz:0,invite:[],ready:false,
+  lastAddr:'',reconnN:0,reconnTimer:null,reconnEl:null};
 const isAuth=()=>NET.mode!=='client';
 function request(k,d){
   if(isAuth())handleReq(k,d,NET.id);
@@ -35,6 +36,7 @@ const cleanName=n=>((typeof n==='string'?n:'').replace(/[^\p{L}\p{N} _.-]/gu,'')
 /* Verbindung aufbauen. role = 'host' | 'join'. cb(err, antwort) */
 function netConnect(addr,role,cb){
   netClose();
+  if(role==='join')NET.lastAddr=String(addr||'');
   let ws,done=false;
   try{ws=new WebSocket(wsUrl(addr));}catch(e){cb(new Error('Ungültige Adresse'));return;}
   NET.ws=ws;
@@ -68,16 +70,48 @@ function netConnect(addr,role,cb){
   };
 }
 function netClose(){
+  if(NET.reconnTimer){clearTimeout(NET.reconnTimer);NET.reconnTimer=null;}
+  hideReconnOverlay();
   const ws=NET.ws;
   NET.ws=null;NET.players.clear();NET.names.clear();NET.ready=false;
   NET.tickN=0;NET.fullT=0;NET.lastSig='';NET.hbT=0;NET.lastFast.clear();NET.hzN=0;NET.hz=0;
   NET.goodSec=0;NET.adaptT=0;NET.lastDrops=0;
   if(ws){ws.onclose=null;try{ws.close();}catch(e){/* bereits zu */}}
 }
+function showReconnOverlay(tryN,maxN){
+  if(!NET.reconnEl){
+    NET.reconnEl=el('div','reconn-ov');
+    const c=el('div','reconn-card'),h=el('h3','','Verbindung unterbrochen'),p=el('p'),b=el('button','btn btn-sm','Abbrechen');
+    b.type='button';
+    b.addEventListener('click',()=>{if(NET.reconnTimer){clearTimeout(NET.reconnTimer);NET.reconnTimer=null;}hideReconnOverlay();onHostGone();});
+    c.append(h,p,b);NET.reconnEl.append(c);
+    document.body.append(NET.reconnEl);
+  }
+  NET.reconnEl.querySelector('p').textContent='WLAN-Wackler erkannt – verbinde automatisch neu (Versuch '+tryN+'/'+maxN+') …';
+}
+function hideReconnOverlay(){if(NET.reconnEl){NET.reconnEl.remove();NET.reconnEl=null;}}
+function startAutoReconnect(){
+  const maxN=6;
+  NET.reconnN=(NET.reconnN|0)+1;
+  if(NET.reconnN>maxN){hideReconnOverlay();onHostGone();return;}
+  showReconnOverlay(NET.reconnN,maxN);
+  NET.reconnTimer=setTimeout(()=>{
+    NET.reconnTimer=null;
+    const addr=NET.lastAddr;
+    netConnect(addr,'join',err=>{
+      if(err){startAutoReconnect();return;}
+      NET.mode='client';NET.reconnN=0;hideReconnOverlay();
+      toast('Verbindung wiederhergestellt!');
+    });
+  },1500);
+}
 function onNetClosed(ws){
   if(ws!==NET.ws)return;
   NET.ws=null;
-  if(NET.mode==='client'){onHostGone();return;}
+  if(NET.mode==='client'){
+    if(NET.ready&&NET.lastAddr&&state!=='over'){NET.ready=false;NET.reconnN=0;startAutoReconnect();return;}
+    onHostGone();return;
+  }
   NET.mode='solo';NET.players.clear();
   toast('Verbindung zum Server verloren – du spielst allein weiter');
 }

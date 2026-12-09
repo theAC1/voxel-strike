@@ -90,10 +90,19 @@ function fireWeapon(inst,d){
   if(!buffOn('ammo'))inst.mag--;
   W.cd=d.cd;W.recoil=1;W.flash=.05;
   kick+=d.kick*(W.zoom>.5?.6:1);kickYaw+=(Math.random()-.5)*d.kick*.6;
+  if(d.kick>=.06)fovPunch=Math.max(fovPunch,d.kick*28);
   addShake(d.kick*.25,.08);G.stats.shots++;
   fire('shoot',inst,d);
   sfx(d.sfx);
   addLight(eyeX+viewDir[0]*.8,eyeY+viewDir[1]*.8,eyeZ+viewDir[2]*.8,d.proj==='plasma'?[.3,.9,1]:[1,.8,.45],9,.07);
+  /* Patronenhülse seitlich rechts auswerfen (Pistole, Gewehr, Schrotflinte, Sniper) */
+  if(d.kind==='hit'&&!d.noShell){
+    const sc=inst.id==='shotgun'?[.88,.18,.14]:[.94,.78,.28];
+    const m=W.muzzle;
+    addParticle(m[0]-viewDir[0]*.16+rightV[0]*.06,m[1]-.02,m[2]-viewDir[2]*.16+rightV[2]*.06,
+      P.vx+rightV[0]*rr(1.6,2.8)-viewDir[0]*rr(.2,.7),P.vy+rr(1.2,2.2),P.vz+rightV[2]*rr(1.6,2.8)-viewDir[2]*rr(.2,.7),
+      .45,inst.id==='shotgun'?.035:.025,sc,{grav:14});
+  }
   let spread=d.spread+W.bloom;
   if(!P.grounded)spread*=1.8;else if(hs>6)spread*=1.4;
   if(P.hh<1.5)spread*=.6;

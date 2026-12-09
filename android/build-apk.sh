@@ -24,6 +24,7 @@ mkdir -p "$OUT/assets/www" "$OUT/gen" "$OUT/classes" "$OUT/dex" "$(dirname "$APK
 echo "==> Web-Dateien nach assets/www kopieren …"
 cp "$ROOT/index.html" "$ROOT/icon.svg" "$ROOT/manifest.webmanifest" "$OUT/assets/www/"
 cp -r "$ROOT/js" "$ROOT/css" "$ROOT/vendor" "$OUT/assets/www/"
+if [ -d "$ROOT/assets" ]; then cp -r "$ROOT/assets" "$OUT/assets/www/"; fi
 
 echo "==> Ressourcen mit aapt2 bauen ($(basename "$BT"), $(basename "$PLAT")) …"
 "$BT/aapt2" compile --dir "$ROOT/android/res" -o "$OUT/res.zip"

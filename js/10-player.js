@@ -198,11 +198,21 @@ function updateGrapple(dt,inp){
   if(sp>24){const k=24/sp;P.vx*=k;P.vy*=k;P.vz*=k;}
   P.airJumps=mod('airJumps',1);
 }
+let lastStepCycle=0;
 function updateCamera(dt,mr){
   const hs=Math.hypot(P.vx,P.vz);
   P.eye+=((P.dead?.4:(P.hh<1.5?(P.sliding?.72:1.0):1.62))-P.eye)*Math.min(1,dt*14);
-  if(P.grounded&&hs>.5&&!P.sliding&&!P.dead){walkPhase+=dt*hs*1.75;bobU=mod('viewBob',SET.bob?Math.sin(walkPhase*2)*.04*Math.min(1,hs/5):0);}
-  else bobU*=Math.max(0,1-dt*8);
+  if(P.grounded&&hs>.5&&!P.sliding&&!P.dead){
+    walkPhase+=dt*hs*1.75;
+    bobU=mod('viewBob',SET.bob?Math.sin(walkPhase*2)*.04*Math.min(1,hs/5):0);
+    const cyc=Math.floor(walkPhase/Math.PI);
+    if(cyc!==lastStepCycle&&hs>1.3){
+      lastStepCycle=cyc;
+      const ub=P.inWater?B.WATER:getB(Math.floor(P.x),Math.floor(P.y-.4),Math.floor(P.z));
+      if(typeof playStep==='function')playStep(ub,P.sprinting);
+    }
+  }else bobU*=Math.max(0,1-dt*8);
+  if(typeof updateAudioEnv==='function')updateAudioEnv();
   landDip*=Math.max(0,1-dt*9);
   let rollT=-mr*.022*Math.min(1,hs/5)+(P.sliding?.07:0);
   if(P.wallT>0&&!P.grounded)rollT+=(P.wallNx*Math.cos(yaw)-P.wallNz*Math.sin(yaw))*.08;
@@ -232,6 +242,7 @@ function damagePlayer(d,sx,sz,self){
   if(!self){
     const dx=sx-P.x,dz=sz-P.z,cy=Math.cos(yaw),sy=Math.sin(yaw);
     hitDirA=Math.atan2(dx*cy-dz*sy,-dx*sy-dz*cy);hitDirT=1;
+    if(typeof pushHitDir==='function')pushHitDir(sx,sz,d);
   }
   if(P.hp<=0&&!mod('surviveDeath',false)){P.hp=0;playerDied();}     /* surviveDeath: Modul setzt P.hp selbst und meldet true */
 }

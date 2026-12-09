@@ -26,6 +26,7 @@
 <link rel="stylesheet" href="css/daily.css">
 <link rel="stylesheet" href="css/mobile.css">
 <link rel="stylesheet" href="css/vs.css">
+<link rel="stylesheet" href="css/polish.css">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -99,10 +100,12 @@
       <p>Koop-Voxel-Shooter · vier Modi · bauen · plündern · aufsteigen</p>
     </div>
     <nav class="mainnav">
-      <button class="btn btn-primary btn-lg" id="btnNew">Neues Spiel</button>
+      <button class="btn btn-primary btn-lg nav-wide" id="btnNew">Neues Spiel</button>
+      <button class="btn btn-secondary btn-lg nav-wide" id="btnVsSolo">PvP-Arena (Bots)</button>
       <button class="btn btn-lg" id="btnContinue">Fortsetzen</button>
-      <button class="btn btn-lg" data-go="saves">Spielstände</button>
       <button class="btn btn-lg" data-go="multi">Mehrspieler</button>
+      <button class="btn btn-lg" id="btnSkins">Skins &amp; Helme</button>
+      <button class="btn btn-lg" data-go="saves">Spielstände</button>
       <button class="btn btn-lg" data-go="scores">Bestenliste</button>
       <button class="btn btn-lg" data-go="controls">Steuerung</button>
       <button class="btn btn-lg" data-go="settings">Einstellungen</button>
@@ -217,6 +220,7 @@
           <select class="select" id="setGyro"><option value="off">Aus</option><option value="ads">Nur im Visier</option><option value="on">Immer aktiv</option></select></label>
         <label class="field inline"><span>Haptisches Feedback (Vibration)</span><input type="checkbox" class="toggle toggle-primary" id="setVibrate"></label>
         <label class="field inline"><span>Zielen umschalten (Touchpad / Rechtsklick)</span><input type="checkbox" class="toggle toggle-primary" id="setAdsToggle"></label>
+        <div class="row" style="margin-top:4px"><button type="button" class="btn btn-sm" id="btnResetTips">Einstiegs-Tipps zurücksetzen</button></div>
       </div>
       <div class="row end"><button class="btn" data-back>Zurück</button></div>
     </div></div>
@@ -261,6 +265,7 @@
         <div><kbd class="kbd">E</kbd><span>Expedition: Auftragstafel · Werkbank · Funkmast · Kristall</span></div>
         <div><kbd class="kbd">N</kbd><span>Notimpuls des Reaktors (Kernverteidigung, einmal je Welle)</span></div>
         <div><kbd class="kbd">Mittlere Maustaste</kbd><span>Ping (Koop): Ziel für alle markieren · zweimal schnell: «Hilfe!»</span></div>
+        <div><kbd class="kbd">U</kbd><span>Schnell-Funk-Rad (Hilfe · Hierher · Achtung · Danke)</span></div>
         <div><kbd class="kbd">T</kbd><span>Taschenlampe</span></div>
         <div><kbd class="kbd">Enter</kbd><span>Nächste Welle sofort starten</span></div>
         <div><kbd class="kbd">Tab</kbd><span>Punktetafel</span></div>
@@ -295,6 +300,48 @@
       <div id="overRank"></div>
       <div id="overStats"></div>
       <div class="row end"><button class="btn btn-primary" id="btnAgain">Zum Hauptmenü</button></div>
+    </div></div>
+  </section>
+
+  <section class="screen hidden" data-screen="vslobby">
+    <div class="card pane wide"><div class="card-body">
+      <h2 class="card-title">PvP-Arena · Match einrichten</h2>
+      <div id="vsMapGrid" class="vs-map-grid"></div>
+      <div class="vs-lobby-opts">
+        <label class="field"><span>Spielart</span>
+          <select class="select select-sm" id="vsSubSel">
+            <option value="ffa">Jeder gegen Jeden (15 Kills)</option>
+            <option value="tdm">Team-Deathmatch (Rot vs. Blau · 25 Kills)</option>
+            <option value="koth">Hügelkönig (Kontrollzone · 100 Pkt.)</option>
+          </select>
+        </label>
+        <label class="field"><span>Bots zum Auffüllen <b id="vsBotVal">4 Bots</b></span>
+          <input class="range range-xs range-primary" type="range" id="vsBotRange" min="0" max="8" step="1" value="4">
+        </label>
+        <label class="field hidden" id="vsTeamWrap"><span>Dein Team</span>
+          <select class="select select-sm" id="vsTeamSel">
+            <option value="0">Automatisch ausgleichen</option>
+            <option value="1">Team Rot</option>
+            <option value="2">Team Blau</option>
+          </select>
+        </label>
+      </div>
+      <div class="row end">
+        <button class="btn" data-back>Zurück</button>
+        <button class="btn btn-primary" id="vsStartBtn">Match starten</button>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="screen hidden" data-screen="skins">
+    <div class="card pane wide"><div class="card-body">
+      <h2 class="card-title">Skins &amp; Helme</h2>
+      <p class="muted" id="skinStats">Rein kosmetisch – schalte Waffen-Tarnungen und Spieler-Helme durch Kills, Kopftreffer, Wellen und PvP-Siege frei.</p>
+      <h3 style="margin:4px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)">Waffen-Skins (Ego-Ansicht)</h3>
+      <div id="skinGunGrid" class="skin-grid"></div>
+      <h3 style="margin:6px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--cyan)">Spieler-Helme (im Mehrspieler sichtbar)</h3>
+      <div id="skinHelmGrid" class="skin-grid"></div>
+      <div class="row end"><button class="btn" data-back>Zurück</button></div>
     </div></div>
   </section>
 
@@ -353,7 +400,9 @@
 <script src="js/36-profile.js"></script>
 <script src="js/37-daily.js"></script>
 <script src="js/38-mobile.js"></script>
+<script src="js/41-arenas.js"></script>
 <script src="js/39-vs.js"></script>
 <script src="js/40-lan.js"></script>
+<script src="js/42-polish.js"></script>
 </body>
 </html>

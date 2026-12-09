@@ -32,6 +32,7 @@ function initUI(){
 function showScreen(name){
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('hidden',s.dataset.screen!==name));
   UI.menu.classList.toggle('hidden',!name);
+  UI.menu.classList.toggle('is-main',name==='main');
   if(name==='main'||name==='pause')menuRoot=name;
   if(name==='saves')renderSaves();
   if(name==='mode')renderModes();
@@ -205,11 +206,46 @@ function showBanner(main,sub,ms){
   if(bannerTimer)clearTimeout(bannerTimer);
   bannerTimer=setTimeout(()=>UI.banner.classList.remove('show'),ms||2500);
 }
-function showHitmarker(head){
+function showHitmarker(head,kill){
   UI.hitmarker.classList.toggle('head',!!head);
+  UI.hitmarker.classList.toggle('kill',!!kill);
+  UI.hitmarker.classList.remove('show');
+  void UI.hitmarker.offsetWidth;
   UI.hitmarker.classList.add('show');
   if(hmTimer)clearTimeout(hmTimer);
-  hmTimer=setTimeout(()=>UI.hitmarker.classList.remove('show'),110);
+  hmTimer=setTimeout(()=>UI.hitmarker.classList.remove('show','kill'),kill?170:115);
+}
+/* Mehrere gleichzeitige Schadensrichtungs-Bögen, drehen dynamisch mit der Blickrichtung mit */
+const hitDirs=[];
+function pushHitDir(sx,sz,dmg){
+  if(!UI.hitdir||!Number.isFinite(sx+sz))return;
+  for(const h of hitDirs){
+    if(Math.hypot(h.sx-sx,h.sz-sz)<3){h.t=1.15;h.s=Math.min(1.4,Math.max(h.s,.7+dmg*.02));return;}
+  }
+  while(hitDirs.length>=4){const old=hitDirs.shift();old.el.remove();}
+  const d=el('i','hd-arc');
+  UI.hitdir.append(d);
+  hitDirs.push({sx,sz,t:1.15,s:clamp(.7+(dmg||10)*.02,.7,1.4),el:d});
+}
+function updateHitDirs(dt){
+  if(!UI.hitdir)return;
+  if(!hitDirs.length){
+    UI.hitdir.style.opacity=String(clamp(hitDirT,0,1));
+    UI.hitdir.style.transform='rotate('+hitDirA.toFixed(2)+'rad)';
+    return;
+  }
+  UI.hitdir.style.opacity='1';
+  UI.hitdir.style.transform='';
+  const cy=Math.cos(yaw),sy=Math.sin(yaw);
+  for(let i=hitDirs.length-1;i>=0;i--){
+    const h=hitDirs[i];
+    h.t-=dt;
+    if(h.t<=0){h.el.remove();hitDirs.splice(i,1);continue;}
+    const dx=h.sx-P.x,dz=h.sz-P.z;
+    const a=Math.atan2(dx*cy-dz*sy,-dx*sy-dz*cy);
+    h.el.style.opacity=String(clamp(h.t/.9,0,1));
+    h.el.style.transform='rotate('+a.toFixed(2)+'rad) scale('+h.s.toFixed(2)+')';
+  }
 }
 function worldToScreen(x,y,z){
   const m=lastMVP;
@@ -229,9 +265,11 @@ function dmgNumber(x,y,z,n,head){
 function killFeed(d){
   if(d.by===0)return;
   while(UI.killfeed.childElementCount>4)UI.killfeed.firstElementChild.remove();
-  const row=el('div');
-  row.append(el('b','',d.by===NET.id?'Du':(d.by<0?'Geschütz':(NET.names.get(d.by)||'Spieler'))),' ✕ '+enemyLabel(d.ty,d.v|0,d.el)+' ');
-  if(d.h)row.append(el('em','','Kopfschuss'));
+  const me=d.by===NET.id,row=el('div',me?'kf-me':'');
+  const wTag=me&&inv.cur&&WEAPONS[inv.cur]?' ['+WEAPONS[inv.cur].short+']':'';
+  row.append(el('b','',me?'Du':(d.by<0?'Geschütz':(NET.names.get(d.by)||'Spieler'))),
+    el('span','kf-w',wTag),' ✕ '+enemyLabel(d.ty,d.v|0,d.el)+' ');
+  if(d.h)row.append(el('em','','✦ Kopfschuss'));
   UI.killfeed.append(row);
   setTimeout(()=>row.remove(),4500);
 }
@@ -256,14 +294,15 @@ function updateHUD(dt){
     :(enemies.length+G.queue.length)+' Gegner übrig')));
   UI.hCombo.classList.toggle('on',G.combo>=2);
   setTxt(UI.hComboX,'×'+comboMult().toFixed(2)+'  ·  '+G.combo+' Kills');setW(UI.hComboBar,G.comboT/5*100);
-  setW(UI.hpFill,P.hp/maxHp()*100);setTxt(UI.hpText,Math.ceil(P.hp)+' / '+maxHp());setW(UI.armorFill,P.armor/maxArmor()*100);
+  setW(UI.hpFill,P.hp/maxHp()*100);setTxt(UI.hpText,Math.ceil(P.hp)+' / '+maxHp());
+  setW(UI.armorFill,P.armor/maxArmor()*100);
+  if(UI.armorText)setTxt(UI.armorText,Math.ceil(P.armor)+' / '+maxArmor());
   const low=P.hp<30&&!P.dead?.3+.12*Math.sin(time*5):0;
   UI.vignette.style.opacity=String(Math.min(.95,vig+low));
   /* Zustandsfarbe über dem Bild: Feuer orange, Gift grün, Frost blau */
   const tint=P.dead?'':(P.burnT>0?'burn':(P.poisonT>0?'poison':(P.slowT>0?'slow':'')));
   if(UI.tint._v!==tint){UI.tint._v=tint;UI.tint.className=tint;}
-  UI.hitdir.style.opacity=String(clamp(hitDirT,0,1));
-  UI.hitdir.style.transform='rotate('+hitDirA.toFixed(2)+'rad)';
+  updateHitDirs(hdt);
   hudWeapon();
   hudAbilities();
   hudPrompt();
@@ -396,6 +435,9 @@ function setScoreboard(v){
 function renderScoreboard(){
   const rows=[mod('scoreRow',[cleanName(SET.name)+' (du)',G.score,G.kills,PR.lvl,hpPct()+' %'],null)];
   for(const o of NET.players.values())rows.push(mod('scoreRow',[o.name,o.score,o.kills,o.lvl||1,(o.fl&2?0:Math.ceil(o.hp))+' %'],o));
+  if(typeof VS!=='undefined'&&isVs()&&VS.bots.length){
+    for(const b of VS.bots)rows.push(mod('scoreRow',[b.name,0,VS.kills[b.id]|0,1,(b.fl&2?0:Math.ceil(b.hp))+' %'],b));
+  }
   rows.sort((a,b)=>b[1]-a[1]);
   const kids=[el('h3','',MODES[G.mode].name+' · '+mod('waveLabel','Welle '+G.wave)+' · '+(NET.mode==='solo'?'Einzelspieler':'Koop')),makeTable(mod('scoreHead',['Spieler','Punkte','Kills','Stufe','Leben']),rows)];
   if(NET.mode==='host'&&NET.invite.length)kids.push(el('div','inv','Einladung: '+NET.invite.join('  ·  ')));
