@@ -85,7 +85,7 @@ function flameJet(x,y,z,dx,dy,dz,n){
 FIRE_KIND.flame=(inst,d)=>{
   if(!arsBurn(inst,d,true))return;
   const st=wstat(inst),vd=viewDir,ox=eyeX,oy=eyeY,oz=eyeZ,tn=Math.tan(d.cone),ids=[];
-  W.recoil=.25;G.stats.shots++;
+  W.recoil=.25;G.stats.shots++;fire('shoot',inst,d);
   if(P.headWater){                                                  /* unter Wasser zündet nichts */
     const m=arsMuzzle();
     for(let i=0;i<3;i++)addParticle(m[0],m[1],m[2],vd[0]*3+rr(-1,1),rr(1,3),vd[2]*3+rr(-1,1),.6,.06,[.8,.92,1],{grav:-4});
@@ -235,7 +235,7 @@ FIRE_KIND.chain=(inst,d,dt)=>{
   let dmg=st.dmg,px=eyeX,pz=eyeZ;
   ARS.chg=0;
   if(!buffOn('ammo'))inst.mag--;
-  W.cd=Math.max(.05,d.cd-d.charge);W.recoil=1;kick+=d.kick;addShake(.03,.1);G.stats.shots++;
+  W.cd=Math.max(.05,d.cd-d.charge);W.recoil=1;kick+=d.kick;addShake(.03,.1);G.stats.shots++;fire('shoot',inst,d);
   for(const e of c.list){
     const y=e.y+e.hh*.6;
     pts.push(r2(e.x),r2(y),r2(e.z));
