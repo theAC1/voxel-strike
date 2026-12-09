@@ -5,24 +5,30 @@ let progWorld=null,progEnt=null,progSky=null,progBright=null,progBlur=null,progC
 const post={ok:false,w:0,h:0,fbScene:null,rbColor:null,rbDepth:null,fbResolve:null,texScene:null,fbA:null,texA:null,fbB:null,texB:null};
 
 const GLSL_LIGHT=`
-uniform vec3 uSunDir,uSunCol,uAmb,uFogCol,uCam;
-uniform vec2 uFog;
-uniform vec4 uLP[8];
-uniform vec3 uLC[8];
-uniform vec4 uFlash;
-vec3 lit(vec3 alb,vec3 n,vec3 wp,float ao,float sky){
-  vec3 l=uAmb*(.35+.65*sky)*ao+uSunCol*max(dot(n,uSunDir),0.)*sky*(.55+.45*ao);
+uniform mediump vec3 uSunDir,uSunCol,uAmb,uFogCol;
+uniform highp vec3 uCam;
+uniform mediump vec2 uFog;
+uniform highp vec4 uLP[8];
+uniform mediump vec3 uLC[8];
+uniform int uLightN;
+uniform mediump vec4 uFlash;
+mediump vec3 lit(mediump vec3 alb,mediump vec3 n,highp vec3 wp,mediump float ao,mediump float sky){
+  mediump vec3 l=uAmb*(.35+.65*sky)*ao+uSunCol*max(dot(n,uSunDir),0.)*sky*(.55+.45*ao);
   for(int i=0;i<8;i++){
-    vec3 d=uLP[i].xyz-wp;float dist=length(d);
-    float a=max(0.,1.-dist/uLP[i].w);
-    l+=uLC[i]*a*a*(.4+.6*max(dot(n,d/max(dist,.001)),0.));
+    if(i>=uLightN)break;
+    highp vec3 d=uLP[i].xyz-wp;highp float dist=length(d);
+    mediump float a=max(0.,1.-dist/uLP[i].w);
+    if(a>0.){mediump vec3 ld=d/max(dist,.001);l+=uLC[i]*a*a*(.4+.6*max(dot(n,ld),0.));}
   }
-  vec3 tc=wp-uCam;float td=max(length(tc),.001);
-  float sp=max(dot(tc/td,uFlash.xyz),0.);
-  l+=vec3(1.,.94,.8)*uFlash.w*smoothstep(.88,.97,sp)*max(0.,1.-td/42.)*(.35+.65*max(dot(n,-tc/td),0.));
+  if(uFlash.w>.01){
+    highp vec3 tc=wp-uCam;highp float td=max(length(tc),.001);
+    mediump vec3 fd=tc/td;
+    mediump float sp=max(dot(fd,uFlash.xyz),0.);
+    l+=vec3(1.,.94,.8)*uFlash.w*smoothstep(.88,.97,sp)*max(0.,1.-td/42.)*(.35+.65*max(dot(n,-fd),0.));
+  }
   return alb*l;
 }
-float fogF(vec3 wp){float d=length(wp-uCam);float f=clamp((d-uFog.x)/(uFog.y-uFog.x),0.,1.);return f*f*(3.-2.*f);}
+mediump float fogF(highp vec3 wp){mediump float d=length(wp-uCam);mediump float f=clamp((d-uFog.x)/(uFog.y-uFog.x),0.,1.);return f*f*(3.-2.*f);}
 `;
 const VS_WORLD=`#version 300 es
 layout(location=0) in vec4 aP;layout(location=1) in vec4 aD;
@@ -83,6 +89,10 @@ void main(){
 const VS_FULL=`#version 300 es
 out vec2 vUV;
 void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));vUV=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
+/* Himmel auf Tiefe z=1.0: nach der Welt mit DEPTH_TEST+LEQUAL gezeichnet -> Early-Z überspringt verdeckte Pixel */
+const VS_SKY=`#version 300 es
+out vec2 vUV;
+void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));vUV=p;gl_Position=vec4(p*2.-1.,1.,1.);}`;
 const FS_SKY=`#version 300 es
 precision highp float;
 in vec2 vUV;
@@ -173,11 +183,13 @@ function ensureQuadIBO(quads){
 }
 function initGL(){
   canvas=document.getElementById('game');
-  gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
+  /* Auf scharfen High-DPI-Handys (>2x DPR) spart MSAA=false massiv Tile-GPU-Bandbreite ohne sichtbaren Verlust */
+  const wantAA=!(typeof isTouchDevice==='function'&&isTouchDevice()&&(window.devicePixelRatio||1)>=2);
+  gl=canvas.getContext('webgl2',{antialias:wantAA,alpha:false,powerPreference:'high-performance'});
   if(!gl)throw new Error('WebGL2 ist in diesem Browser nicht verfügbar. Bitte aktuellen Chrome, Edge oder Firefox verwenden.');
   progWorld=makeProgram(VS_WORLD,FS_WORLD);
   progEnt=makeProgram(VS_ENT,FS_ENT);
-  progSky=makeProgram(VS_FULL,FS_SKY);
+  progSky=makeProgram(VS_SKY,FS_SKY);
   progBright=makeProgram(VS_FULL,FS_BRIGHT);
   progBlur=makeProgram(VS_FULL,FS_BLUR);
   progComp=makeProgram(VS_FULL,FS_COMP);
@@ -235,12 +247,38 @@ function initPost(w,h){
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
 }
+let drsScale=1,drsT=0,drsGood=0,dispMinMs=16.6;
+function updateDRS(rawDt,renderMs){
+  if(rawDt>.003&&rawDt<.04){
+    const ms=rawDt*1000;
+    if(ms<dispMinMs)dispMinMs=Math.max(7.5,ms);                        /* Display-Refreshrate erkennen (60 / 90 / 120 Hz) */
+  }
+  if(!SET.drs){if(drsScale!==1){drsScale=1;onResize();}return;}
+  if(state!=='playing')return;
+  drsT+=rawDt;
+  if(drsT<1.2)return;
+  drsT=0;
+  const capMs=SET.fpsCap>0?1000/SET.fpsCap:dispMinMs;
+  const targetMs=Math.max(8.3,capMs);
+  const frameMs=NET.avgFrameMs||targetMs;
+  let next=drsScale;
+  if(frameMs>targetMs*1.16&&renderMs>2.5){
+    drsGood=0;next=Math.max(.68,Math.round((drsScale-.06)*100)/100);
+  }else if(frameMs<=targetMs*1.06){
+    drsGood++;
+    if(drsGood>=2&&drsScale<1){drsGood=0;next=Math.min(1,Math.round((drsScale+.04)*100)/100);}
+  }else drsGood=0;
+  if(next!==drsScale){drsScale=next;onResize();}
+}
 function onResize(){
   if(!canvas)return;
-  const rs=Math.min(window.devicePixelRatio||1,1.5)*SET.scale;
+  const rs=Math.min(window.devicePixelRatio||1,1.5)*SET.scale*drsScale;
   canvas.width=Math.max(2,Math.floor(innerWidth*rs));
   canvas.height=Math.max(2,Math.floor(innerHeight*rs));
-  if(gl)initPost(canvas.width,canvas.height);
+  if(gl){
+    if(SET.bloom)initPost(canvas.width,canvas.height);
+    else freePost();
+  }
 }
 
 /* ---------- Prozedurale Texturen (16x16 je Block-Seite, als Textur-Array) ---------- */
@@ -260,8 +298,8 @@ function buildTextures(){
   gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.NEAREST_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);
   return t;
 }
 function tilePainters(rnd){

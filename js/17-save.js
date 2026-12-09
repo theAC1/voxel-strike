@@ -13,16 +13,16 @@ function lsSet(k,v){
 function loadSettings(){
   const s=lsGet(LS.set);
   if(!s||typeof s!=='object'){
-    /* Auf Smartphones beim ersten Start schonende Grafikvorgaben wählen */
-    if(typeof isTouchDevice==='function'&&isTouchDevice()){SET.scale=.75;SET.dist=110;SET.bloom=false;}
+    /* Auf Smartphones beim ersten Start 120-FPS-freundliche Vorgaben mit dynamischer Auflösung wählen */
+    if(typeof isTouchDevice==='function'&&isTouchDevice()){SET.scale=.9;SET.drs=true;SET.dist=120;SET.bloom=false;}
     return;
   }
   const num=(k,a,b)=>{if(Number.isFinite(s[k]))SET[k]=clamp(s[k],a,b);};
   num('sens',.2,3);num('touchSens',.3,3);num('fov',60,110);num('vol',0,1);num('mus',0,1);num('dist',80,220);num('scale',.5,1);
-  for(const k of ['bloom','bob','autosave','adsToggle','leftFire','vibrate','adsFire','aimAssist'])if(typeof s[k]==='boolean')SET[k]=s[k];
+  for(const k of ['bloom','drs','bob','autosave','adsToggle','leftFire','vibrate','adsFire','aimAssist'])if(typeof s[k]==='boolean')SET[k]=s[k];
   if(s.touchMode==='auto'||s.touchMode==='on'||s.touchMode==='off')SET.touchMode=s.touchMode;
   if(s.gyro==='off'||s.gyro==='ads'||s.gyro==='on')SET.gyro=s.gyro;
-  if(s.fpsCap===0||s.fpsCap===30||s.fpsCap===60)SET.fpsCap=s.fpsCap;
+  if(s.fpsCap===0||s.fpsCap===30||s.fpsCap===60||s.fpsCap===120)SET.fpsCap=s.fpsCap;
   if(typeof s.name==='string')SET.name=cleanName(s.name);
 }
 function saveSettings(){lsSet(LS.set,SET);}

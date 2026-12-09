@@ -140,7 +140,9 @@ function frame(now){
   fire('frame',rawDt);                  /* läuft auch im Menü und in der Pause (z. B. Musik) */
   if(SET.fpsCap>0&&now-renderT<(1000/SET.fpsCap-1.5))return;
   renderT=now;
+  const rt0=performance.now();
   render();
+  if(typeof updateDRS==='function')updateDRS(rawDt,performance.now()-rt0);
   updateHUD(rawDt);
 }
 /* Hintergrund- & Hochfrequenz-Worker (8 ms = bis 120 Hz für Headless-Host & Hintergrund-Tabs) */

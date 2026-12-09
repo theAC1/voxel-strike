@@ -103,6 +103,7 @@ function drawFx(){
 }
 /* Die acht wichtigsten Lichtquellen für die Shader auswählen */
 const lightPos=new Float32Array(32),lightCol=new Float32Array(24);
+let lightCount=0;
 function collectLights(){
   const cand=[];
   for(const l of lights){const k=l.t/l.max;cand.push([camDist(l.x,l.y,l.z)-l.rad,l.x,l.y,l.z,l.rad,l.r*k,l.g*k,l.b*k]);}
@@ -113,10 +114,11 @@ function collectLights(){
   for(const f of fires){const k=Math.min(1,f.t)*(.8+.2*Math.sin(time*23+f.x));cand.push([camDist(f.x,f.y,f.z)-f.r*3,f.x,f.y+.8,f.z,f.r*3.4,1*k,.5*k,.14*k]);}
   for(const p of projs){const c=PROJ[p.kind].col;if(p.kind!=='grenade'&&p.kind!=='frost'&&p.kind!=='rock'&&p.kind!=='supply')cand.push([camDist(p.x,p.y,p.z)-6,p.x,p.y,p.z,7,c[0],c[1],c[2]]);}
   cand.sort((a,b)=>a[0]-b[0]);
-  for(let i=0;i<8;i++){
+  lightCount=Math.min(8,cand.length);
+  for(let i=0;i<lightCount;i++){
     const c=cand[i];
-    if(c){lightPos[i*4]=c[1];lightPos[i*4+1]=c[2];lightPos[i*4+2]=c[3];lightPos[i*4+3]=c[4];lightCol[i*3]=c[5];lightCol[i*3+1]=c[6];lightCol[i*3+2]=c[7];}
-    else{lightPos[i*4+3]=.001;lightCol[i*3]=lightCol[i*3+1]=lightCol[i*3+2]=0;}
+    lightPos[i*4]=c[1];lightPos[i*4+1]=c[2];lightPos[i*4+2]=c[3];lightPos[i*4+3]=c[4];
+    lightCol[i*3]=c[5];lightCol[i*3+1]=c[6];lightCol[i*3+2]=c[7];
   }
 }
 

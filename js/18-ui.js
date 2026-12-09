@@ -2,7 +2,7 @@
 /* ---------------- Oberfläche: HUD, Minikarte, Menüs ---------------- */
 const $=id=>document.getElementById(id);
 const UI={};
-let menuRoot='main',bannerTimer=null,hmTimer=null,mapBase=null,mapBaseCtx=null,mapCtx=null,mapT=0,slowT=0,fpsAcc=0,fpsN=0,importSlot='1';
+let menuRoot='main',bannerTimer=null,hmTimer=null,mapBase=null,mapBaseCtx=null,mapCtx=null,mapT=0,hudT=0,slowT=0,fpsAcc=0,fpsN=0,importSlot='1';
 let mapPois=[],scopeRange=0;
 const mapDirty=new Set(),nameTags=new Map();
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
@@ -89,11 +89,12 @@ function bindSettings(){
   range('setDist','dist','vDist',v=>v+' m');
   UI.setScale.value=String(SET.scale);
   UI.setScale.addEventListener('change',()=>{SET.scale=clamp(+UI.setScale.value||1,.5,1);applySettings();onResize();});
-  for(const [id,key] of [['setBloom','bloom'],['setBob','bob'],['setAutosave','autosave'],['setAdsToggle','adsToggle'],['setLeftFire','leftFire'],['setVibrate','vibrate'],['setAdsFire','adsFire'],['setAimAssist','aimAssist']]){
+  for(const [id,key] of [['setBloom','bloom'],['setDrs','drs'],['setBob','bob'],['setAutosave','autosave'],['setAdsToggle','adsToggle'],['setLeftFire','leftFire'],['setVibrate','vibrate'],['setAdsFire','adsFire'],['setAimAssist','aimAssist']]){
     if(!UI[id])continue;
     UI[id].checked=SET[key];
     UI[id].addEventListener('change',()=>{
       SET[key]=UI[id].checked;applySettings();
+      if(key==='bloom'||key==='drs'){if(!SET.drs)drsScale=1;onResize();}
       if(key==='leftFire'&&typeof syncTouchUI==='function')syncTouchUI();
     });
   }
@@ -245,6 +246,10 @@ function updateHUD(dt){
     fpsAcc=now;fpsN=0;
   }
   if(state==='menu'||state==='loading'||state==='over')return;
+  /* Bei 90/120 FPS DOM-Updates auf max. 60 Hz entkoppeln (spart WebView-Compositor-Zeit) */
+  hudT+=dt;
+  if(dt<.015&&hudT<1/60)return;
+  const hdt=hudT;hudT=0;
   setTxt(UI.hWave,G.wave?String(G.wave):'–');setTxt(UI.hScore,fmt(G.score));setTxt(UI.hKills,String(G.kills));
   setTxt(UI.hWaveSub,mod('waveSub',!rule('waves')?'':(G.waveState==='inter'
     ?'Nächste Welle in '+Math.max(0,Math.ceil(G.interT))+' s'+(isAuth()&&!isTouchActive()?' · Enter = sofort':'')
@@ -262,12 +267,12 @@ function updateHUD(dt){
   hudWeapon();
   hudAbilities();
   hudPrompt();
-  slowT-=dt;
+  slowT-=hdt;
   if(slowT<=0){slowT=.2;hudSlow();}
-  mapT-=dt;
+  mapT-=hdt;
   if(mapT<=0){mapT=isTouchActive()?.18:.1;drawMinimap();}
   hudNameTags();
-  fire('hud',dt);
+  fire('hud',hdt);
 }
 function hudWeapon(){
   const inst=inv.weapons[inv.cur];

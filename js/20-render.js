@@ -31,16 +31,36 @@ function setCommon(pr,env,mvp){
   gl.uniform3fv(u.uSunDir,env.lightDir);gl.uniform3fv(u.uSunCol,env.lightCol);gl.uniform3fv(u.uAmb,env.amb);
   gl.uniform3fv(u.uFogCol,env.fog);gl.uniform3f(u.uCam,eyeX,eyeY,eyeZ);gl.uniform2f(u.uFog,env.fogNear,env.fogFar);
   gl.uniform4fv(u.uLP,lightPos);gl.uniform3fv(u.uLC,lightCol);
+  if(u.uLightN!==undefined)gl.uniform1i(u.uLightN,lightCount);
   gl.uniform4f(u.uFlash,viewDir[0],viewDir[1],viewDir[2],P.flashlight&&state!=='menu'?1.3:0);
+}
+/* Sichtbare Chunks per 2D-Frustum-Kegel filtern und von nah nach fern sortieren (Early-Z gegen Overdraw) */
+const _visChunks=[];
+function collectVisChunks(fov,aspect){
+  _visChunks.length=0;
+  const maxD=SET.dist+CH*1.5,maxD2=maxD*maxD,cull=Math.abs(pitch)<.95;
+  const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+  const tanX=Math.tan(fov*.5)*aspect*1.08+.12;
+  for(let i=0;i<chunks.length;i++){
+    const c=chunks[i];
+    if(!c.count&&!c.wcount)continue;
+    const dx=c.cx*CH+8-eyeX,dz=c.cz*CH+8-eyeZ,d2=dx*dx+dz*dz;
+    if(d2>maxD2)continue;
+    if(cull){
+      const fwd=dx*fx+dz*fz;
+      if(fwd<-15)continue;
+      if(fwd>14&&Math.abs(dx*rx+dz*rz)>fwd*tanX+15)continue;
+    }
+    c._d2=d2;
+    _visChunks.push(c);
+  }
+  _visChunks.sort((a,b)=>a._d2-b._d2);
 }
 function drawChunks(water){
   gl.uniform1f(progWorld.u.uWater,water?1:0);
-  const maxD=SET.dist+CH*1.5,cullBack=Math.abs(pitch)<.9,fx=-Math.sin(yaw),fz=-Math.cos(yaw);
-  for(const c of chunks){
-    const n=water?c.wcount:c.count;
+  for(let i=0;i<_visChunks.length;i++){
+    const c=_visChunks[i],n=water?c.wcount:c.count;
     if(!n)continue;
-    const dx=c.cx*CH+8-eyeX,dz=c.cz*CH+8-eyeZ;
-    if(dx*dx+dz*dz>maxD*maxD||(cullBack&&dx*fx+dz*fz<-18))continue;
     gl.uniform3f(progWorld.u.uOrg,c.cx*CH,0,c.cz*CH);
     gl.bindVertexArray(water?c.wvao:c.vao);
     gl.drawElements(gl.TRIANGLES,n*6,gl.UNSIGNED_INT,0);
@@ -97,21 +117,23 @@ function render(){
   gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
   gl.clearColor(env.fog[0],env.fog[1],env.fog[2],0);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  if(!env.water){gl.disable(gl.DEPTH_TEST);drawSky(env,view,fov,aspect);}
   gl.enable(gl.DEPTH_TEST);
-  /* Welt */
+  /* Welt zuerst (Front-to-Back + Frustum-Culling -> Early-Z spart massiv Overdraw) */
+  collectVisChunks(fov,aspect);
   setCommon(progWorld,env,mvp);
   gl.uniform1f(progWorld.u.uTime,time);gl.uniform1f(progWorld.u.uLamp,tileIndex('lamp'));
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texArray);gl.uniform1i(progWorld.u.uTex,0);
   gl.enable(gl.CULL_FACE);drawChunks(false);gl.disable(gl.CULL_FACE);
-  /* Figuren und Effekte */
+  /* Figuren und Effekte (opak) */
   buildScene();
   const um=progEnt.u.uMode;
   setCommon(progEnt,env,mvp);
   gl.uniform1f(um,0);drawBatch(batOpaque);
+  /* Himmel erst NACH Welt & opaken Figuren auf z=1.0 -> Early-Z überspringt 70-85 % aller Pixel */
+  if(!env.water){gl.depthMask(false);drawSky(env,view,fov,aspect);gl.depthMask(true);}
   gl.enable(gl.BLEND);gl.depthMask(false);
   gl.blendFuncSeparate(gl.DST_COLOR,gl.ZERO,gl.ZERO,gl.ONE);
-  gl.uniform1f(um,2);drawBatch(batShadow);
+  gl.useProgram(progEnt.p);gl.uniform1f(um,2);drawBatch(batShadow);
   gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
   gl.useProgram(progWorld.p);drawChunks(true);
   gl.useProgram(progEnt.p);

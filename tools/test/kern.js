@@ -610,7 +610,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     onNetMessage({t:'join',from:2,name:'Gast'});
     const init=out.find(m=>m.t==='init');
     ok(init&&init.mode==='core'&&init.seed===worldSeed,'init ohne Modus');
-    gast(-2,2);nstep(3);
+    gast(-3,2);nstep(3);
     ok(CR.max===1500&&CR.hp===1500,'Leben mit zwei Spielern: '+CR.hp+'/'+CR.max);
     ok(Array.isArray(init.g[6].cr)&&init.g[6].cr[1]>=1000,'Schnappschuss ohne Kern: '+JSON.stringify(init.g[6]));
     return 'spieler='+(1+NET.players.size)+' leben='+CR.hp+' '+kinds(out);

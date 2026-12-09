@@ -9,15 +9,16 @@ const CUBE_FACES=[
 let batOpaque=null,batGlow=null,batShadow=null,batVM=null,batVMGlow=null;
 
 function makeBatch(){
-  const b={a:new Float32Array(240*512),n:0,vbo:gl.createBuffer(),vao:gl.createVertexArray()};
-  gl.bindVertexArray(b.vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER,b.vbo);
+  const a=new Float32Array(240*512),vbo=gl.createBuffer(),vao=gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+  gl.bufferData(gl.ARRAY_BUFFER,a.byteLength,gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0);
   gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,40,12);
   gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,4,gl.FLOAT,false,40,24);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,quadIBO);
   gl.bindVertexArray(null);
-  return b;
+  return {a,n:0,vbo,vao,cap:a.length};
 }
 function initBatches(){batOpaque=makeBatch();batGlow=makeBatch();batShadow=makeBatch();batVM=makeBatch();batVMGlow=makeBatch();}
 function drawBatch(b){
@@ -26,7 +27,12 @@ function drawBatch(b){
   ensureQuadIBO(quads);
   gl.bindVertexArray(b.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER,b.vbo);
-  gl.bufferData(gl.ARRAY_BUFFER,b.a.subarray(0,b.n),gl.DYNAMIC_DRAW);
+  /* Kein Neu-Allokieren pro Frame: bufferSubData in vorallokierten GPU-Puffer */
+  if(b.n>b.cap){
+    b.cap=b.a.length;
+    gl.bufferData(gl.ARRAY_BUFFER,b.a.byteLength,gl.DYNAMIC_DRAW);
+  }
+  gl.bufferSubData(gl.ARRAY_BUFFER,0,b.a.subarray(0,b.n));
   gl.drawElements(gl.TRIANGLES,quads*6,gl.UNSIGNED_INT,0);
 }
 /* Quader aus Mittelpunkt und drei halben Achsenvektoren */

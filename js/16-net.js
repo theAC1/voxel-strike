@@ -307,7 +307,7 @@ function clientOnSnap(m){
   applyGameSnap(m.g);
 }
 function updateRemotePlayers(dt){
-  const k=Math.min(1,dt*32);
+  const k=1-Math.exp(-dt*26);
   for(const o of NET.players.values()){
     const dx=o.tx-o.x,dy=o.ty-o.y,dz=o.tz-o.z;
     if(dx*dx+dy*dy+dz*dz>64){                                         /* Teleport / Wiedereinstieg direkt übernehmen */

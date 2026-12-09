@@ -189,9 +189,10 @@
         <label class="field"><span>Musik <b id="vMus"></b></span><input type="range" class="range range-primary range-sm" id="setMus" min="0" max="1" step="0.05"></label>
         <label class="field"><span>Sichtweite <b id="vDist"></b></span><input type="range" class="range range-primary range-sm" id="setDist" min="80" max="220" step="10"></label>
         <label class="field"><span>Auflösung</span>
-          <select class="select" id="setScale"><option value="1">Hoch (100 %)</option><option value="0.75">Mittel (75 %)</option><option value="0.5">Niedrig (50 %)</option></select></label>
+          <select class="select" id="setScale"><option value="1">Hoch (100 %)</option><option value="0.9">Sehr gut (90 %)</option><option value="0.75">Mittel (75 %)</option><option value="0.5">Niedrig (50 %)</option></select></label>
+        <label class="field inline"><span>Dynamische Auflösung (hält 120 FPS stabil)</span><input type="checkbox" class="toggle toggle-primary" id="setDrs"></label>
         <label class="field"><span>Bildrate (Akku / Leistung)</span>
-          <select class="select" id="setFpsCap"><option value="0">Unbegrenzt</option><option value="60">60 FPS</option><option value="30">30 FPS (Akku sparen)</option></select></label>
+          <select class="select" id="setFpsCap"><option value="0">Unbegrenzt (bis 120+ FPS)</option><option value="120">120 FPS</option><option value="60">60 FPS</option><option value="30">30 FPS (Akku sparen)</option></select></label>
         <label class="field inline"><span>Bloom und Nachbearbeitung</span><input type="checkbox" class="toggle toggle-primary" id="setBloom"></label>
         <label class="field inline"><span>Kopfwackeln beim Laufen</span><input type="checkbox" class="toggle toggle-primary" id="setBob"></label>
         <label class="field inline"><span>Automatisch speichern nach jeder Welle</span><input type="checkbox" class="toggle toggle-primary" id="setAutosave"></label>
