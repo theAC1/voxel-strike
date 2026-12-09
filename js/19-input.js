@@ -60,9 +60,9 @@ function onKeyDown(e){
   if(invOpen&&state==='paused'&&!e.repeat&&(c==='KeyI'||c==='Escape')){closeInventory();return;}
   if(state!=='playing'||e.repeat)return;
   if(c.startsWith('Digit')){
-    const n=+c.slice(5)-1;
+    const n=(+c.slice(5)+9)%10;                                    /* 1–9 = Platz 0–8, 0 = Platz 9 */
     if(build.on){if(n>=0&&n<BUILD_LIST.length){build.mat=n;sfx('ui');}}
-    else if(n>=0&&n<WEAPON_ORDER.length)switchWeapon(WEAPON_ORDER[n]);
+    else if(n>=0&&n<WEAPON_ORDER.length)switchWeapon(mod('slotWeapon',WEAPON_ORDER[n],n));
     return;
   }
   switch(c){

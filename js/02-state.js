@@ -19,7 +19,7 @@ const KEYDOWN={},KEYUP={},MOUSEDOWN={};   /* weitere Tasten: e.code -> fn(e) · 
 const INTERACT=[],PROMPTS=[];             /* Taste E: fn() -> true, wenn behandelt · Hinweis unten: fn() -> Text oder '' */
 const BUY={};                             /* weitere Automaten-Artikel: k -> fn() -> true, wenn geliefert (Eintrag in SHOP ergänzen) */
 /* Bits im Spielerzustand, den Mitspieler sehen (o.fl) */
-const FLAG={CROUCH:1,DEAD:2,DOWN:4,GLIDE:8,CARRY:16,DRONE:32,DRONE_OFF:64};
+const FLAG={CROUCH:1,DEAD:2,DOWN:4,GLIDE:8,CARRY:16,DRONE:32,DRONE_OFF:64,FIRE:128};
 
 /* Einstellungen (werden in localStorage gespeichert) */
 const SET={sens:1,fov:80,vol:.7,mus:.5,dist:150,bloom:true,scale:1,bob:true,name:'Spieler',autosave:true};

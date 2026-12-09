@@ -47,10 +47,13 @@
      scoreHead(spalten) · scoreRow(zeile,mitspieler|null) Punktetafel
      env(env) Licht, Himmel, Nebel je Bild · ambience(biom) Biom-Stimmung (fog, fogK, wx) · fireT Brenndauer einer Feuerfläche
      enemyAim([vx,vy,vz],sorte) Gegnerprojektil beim Abschuss · bounce Absprungtempo vom Pilzhut
+     enemySpeed(v,gegner) · slotWeapon(waffe,platz) – Zifferntaste · projHit(false,projektil)->true = Einschlag behandelt
+     lootCan(null,beute)->true/false · lootApply(false,beute)->true · lootDraw(false,beute,y)->true = Beute selbst behandelt
 
    Tabellen  REQ[k]=fn(d,from) · EV[k]=fn(d) · FX[k]=fn(d) · KEYDOWN/KEYUP[code]=fn(e) · MOUSEDOWN[taste]=fn(e)
              INTERACT.push(fn()->bool) · PROMPTS.push(fn()->text) · BUY[k]=fn()->bool (+ Eintrag in SHOP)
-             INV_TABS.push([id,titel]) + INV_EXTRA[id]={render(el),show(),badge()} */
+             INV_TABS.push([id,titel]) + INV_EXTRA[id]={render(el),show(),badge()}
+             FIRE_KIND[kind]=fn(inst,d,dt) – eigene Feuerart einer Waffe (11-weapons.js) · FLAG.FIRE = Dauerfeuer */
 
 /* ---------- Modusauswahl ---------- */
 let modeKind='solo',scoreMode='waves';
