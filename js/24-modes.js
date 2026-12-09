@@ -24,6 +24,7 @@
      hud(dt) / hudSlow     HUD je Bild / alle 0,2 s
      minimap(dot,ctx,k)    Minikarte: dot(x,z,farbe,grösse)
      draw(weite)           eigene Modelle in die Stapel batOpaque/batGlow zeichnen
+     projStep(p,D,dt)      Projektil vor jedem Flugschritt (bei allen) – z. B. Abdrift im Wind
 
    Rechenwerte  addMod(name,fn(v,a,b)->v) – abgefragt mit mod(name,v,a,b)
      maxHp · maxArmor · throwMax(v,sorte) · boomMul · dashCd · medMax · cellMax · medHeal · regenCap · moveSpeed · airJumps
@@ -32,6 +33,8 @@
      price(v,artikel) · upgradeCost(v,waffe) · shardGain · xpGain · waveXp(v,welle)
      waveBudget(v,welle,spieler) · waveQueue(liste,welle,spieler) · eliteChance · variant(v,x,z) · interT(v,welle)
      waveBanner(text,welle) · waveSub(text) · startBanner(text) · startLoot(true) · overRows(zeilen) · overTitle(text)
+     env(env) Licht, Himmel, Nebel je Bild · ambience(biom) Biom-Stimmung (fog, fogK, wx) · fireT Brenndauer einer Feuerfläche
+     enemyAim([vx,vy,vz],sorte) Gegnerprojektil beim Abschuss · bounce Absprungtempo vom Pilzhut
 
    Tabellen  REQ[k]=fn(d,from) · EV[k]=fn(d) · FX[k]=fn(d) · KEYDOWN/KEYUP[code]=fn(e) · MOUSEDOWN[taste]=fn(e)
              INTERACT.push(fn()->bool) · PROMPTS.push(fn()->text) · BUY[k]=fn()->bool (+ Eintrag in SHOP)

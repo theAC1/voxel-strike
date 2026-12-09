@@ -260,6 +260,7 @@ function launchProj(kind,pos,vel,o){
   request('proj',{k:kind,p:pos.map(r2),v:vel.map(r2)});
 }
 function enemyProj(kind,pos,vel,dmg,st){
+  vel=mod('enemyAim',vel,kind);
   addProj(kind,pos[0],pos[1],pos[2],vel[0],vel[1],vel[2],{auth:true,team:'e',dmg,st});
   emitEv('proj',{k:kind,p:pos.map(r2),v:vel.map(r2),by:0});
 }
@@ -277,6 +278,7 @@ function updateProjs(dt){
   projs=projs.filter(p=>!p.dead);
 }
 function stepProj(p,D,dt){
+  fire('projStep',p,D,dt);
   p.vy-=D.grav*dt;
   if(p.kind==='supply'&&p.vy<-9)p.vy=-9;
   const sp=Math.hypot(p.vx,p.vy,p.vz)||1e-6,dist=sp*dt,dx=p.vx/sp,dy=p.vy/sp,dz=p.vz/sp;
@@ -385,7 +387,7 @@ function onBoom(d){
    der eigene Schaden wird bei jedem Spieler lokal berechnet (10-player.js) */
 function spawnFire(x,y,z,r,t,by,m){
   if(!isFinite(+x+ +y+ +z))return;
-  emitEv('fire',{x:r2(+x),y:r2(+y),z:r2(+z),r:clamp(+r||0,.5,4.5),t:clamp(+t||0,.5,9),by:by|0,m:clamp(+m||1,1,1.6)});
+  emitEv('fire',{x:r2(+x),y:r2(+y),z:r2(+z),r:clamp(+r||0,.5,4.5),t:clamp(mod('fireT',+t||0),.5,9),by:by|0,m:clamp(+m||1,1,1.6)});
 }
 function onFire(d){
   if(!Number.isFinite(d.x+d.y+d.z+d.r+d.t))return;
