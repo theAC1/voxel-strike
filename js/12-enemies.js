@@ -367,6 +367,7 @@ const ENEMY_AI={
 /* ---------- Schaden und Tod (Authority) ---------- */
 function damageEnemy(e,dmg,head,dx,dz,by,km){
   if(e.dead||!(dmg>0))return;
+  dmg=mod('enemyDmg',dmg,e,by);
   e.hp-=dmg;e.flash=.18;
   const l=Math.hypot(dx,dz)||1,k=clamp(dmg*.09*(km||1)/(e.hw*e.hw*11),0,9);
   e.kx=clamp(e.kx+dx/l*k,-10,10);e.kz=clamp(e.kz+dz/l*k,-10,10);
