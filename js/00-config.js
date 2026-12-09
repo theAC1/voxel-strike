@@ -3,7 +3,7 @@
    VOXEL STRIKE – Konstanten und Datentabellen
    (Blöcke, Waffen, Gegner, Seltenheiten, Beute)
    ============================================================ */
-const VERSION='3.0';
+const VERSION='4.0';
 const WX=256,WY=64,WZ=256,CH=16,NCX=WX/CH,NCZ=WZ/CH,SEA=13,GRAV=26;
 
 const B={AIR:0,GRASS:1,DIRT:2,STONE:3,LOG:4,LEAF:5,SAND:6,BEDROCK:7,WATER:8,SNOW:9,PLANK:10,BRICK:11,
@@ -234,5 +234,25 @@ const SHOP=[
   {k:'weapon', name:'Waffenkiste',     desc:'zufällige Waffe, mindestens selten',cost:90}
 ];
 const MAX_MED=3,MAX_CELL=3;
+
+/* ---------- Spielmodi ----------
+   Der Code fragt Regeln ab (rule('respawn')), nie den Modusnamen. Fehlt eine Regel, gilt der Wert von «waves».
+   waves = Wellen laufen automatisch · respawn = 'solo-end' | 'always' | 'never' · saves = 'free' | 'suspend'
+   firstT/interT/bossT = Pause vor der ersten Welle / zwischen Wellen / vor Boss-Wellen (0 = wie interT)
+   soon = Modus ist noch nicht spielbar (Karte im Menü gesperrt) */
+const GEN_VERSION=2;               /* Version des Weltgenerators: weicht sie im Spielstand ab, entsteht die Welt neu */
+const MODES={
+  waves:{name:'Überleben',desc:'Welle um Welle überleben, plündern, bauen und aufsteigen.',
+    waves:true,core:false,missions:false,relics:false,supply:true,respawn:'solo-end',saves:'free',
+    firstT:14,interT:15,bossT:0,budgetMul:1,eliteFrom:4,variantFrom:4,regenBase:60,priceMul:1,scoreMul:1},
+  core:{name:'Kernverteidigung',desc:'Beschütze den Reaktor im Lager mit Mauern, Fallen und Türmen.',soon:true,
+    core:true,respawn:'always',firstT:75,interT:45,bossT:60,budgetMul:1.15},
+  expedition:{name:'Expedition',desc:'Aufträge in den Biomen, Rohstoffe sammeln, an der Werkbank herstellen.',soon:true,
+    waves:false,missions:true,supply:false,respawn:'always'},
+  hardcore:{name:'Hardcore',desc:'Ein Leben, härtere Wellen – dafür nach jeder Welle ein Relikt.',soon:true,
+    relics:true,respawn:'never',saves:'suspend',budgetMul:1.25,eliteFrom:2,variantFrom:2,regenBase:30,priceMul:1.5,scoreMul:1.5}
+};
+const MODE_ORDER=['waves','core','expedition','hardcore'];
+const rule=k=>{const m=MODES[G.mode]||MODES.waves;return Object.prototype.hasOwnProperty.call(m,k)?m[k]:MODES.waves[k];};
 const DAY_LENGTH=420;              /* Sekunden für einen ganzen Tag */
 const SAVE_SLOTS=3;

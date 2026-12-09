@@ -16,14 +16,14 @@ function rollVariant(x,z){
   const v=(BIOMES[biomeAt(Math.floor(x),Math.floor(z))]||BIOMES[0]).variant;
   if(v)return Math.random()<.7?v:0;
   const wv=waveVariant(G.wave);                                       /* neutrales Biom (Wiese, Fels, Herbst): Variante der Welle mischt sich ein */
-  return wv&&Math.random()<Math.min(.5,.14+.04*(G.wave-4))?wv:0;
+  return wv&&Math.random()<Math.min(.5,.14+.04*(G.wave-rule('variantFrom')))?wv:0;
 }
 /* Ab Welle 4 bringt jede Welle eine eigene Variante mit – je Welt in anderer Reihenfolge */
-const waveVariant=w=>w<4?0:1+Math.floor(hash2(w,worldSeed%977,17)*(VARIANTS.length-1))%(VARIANTS.length-1);
+const waveVariant=w=>w<rule('variantFrom')?0:1+Math.floor(hash2(w,worldSeed%977,17)*(VARIANTS.length-1))%(VARIANTS.length-1);
 const variantOf=e=>VARIANTS[e.v]||null;
 function makeEnemy(type,x,y,z,elite,v){
   const D=ENEMY[type],id=nextEnemyId++,sz=sizeOf(type,id),sc=(elite?1.2:1)*sz,lvl=Math.max(0,G.wave-1);
-  if(v===undefined)v=D.boss?0:rollVariant(x,z);
+  if(v===undefined)v=D.boss?0:mod('variant',rollVariant(x,z),x,z);
   const V=VARIANTS[v]||{hp:1,speed:1,dmg:1};
   const hp=D.hp*(1+.08*lvl)*(elite?2.5:1)*(D.boss?1+.5*(playerCount()-1):1)*V.hp;
   return {id,type,v,sz,x,y,z,vx:0,vy:0,vz:0,hw:D.hw*sc,hh:D.hh*sc,yaw:0,phase:Math.random()*6,hp,maxHp:hp,

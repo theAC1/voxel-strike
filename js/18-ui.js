@@ -34,6 +34,7 @@ function showScreen(name){
   UI.menu.classList.toggle('hidden',!name);
   if(name==='main'||name==='pause')menuRoot=name;
   if(name==='saves')renderSaves();
+  if(name==='mode')renderModes();
   if(name==='scores')renderScores();
   if(name==='main')refreshMain();
   if(name==='pause')refreshPause();
@@ -103,15 +104,19 @@ function renderSaves(){
     ?'Im laufenden Spiel kannst du speichern. Zum Laden zuerst ins Hauptmenü wechseln.'
     :'Spielstände liegen im Browser dieses Geräts. Mit Export/Import lassen sie sich als Datei sichern oder übertragen.';
   UI.saveList.replaceChildren();
+  const susp=inGame&&rule('saves')==='suspend';
+  if(susp)UI.savesHint.textContent='In diesem Modus gibt es keine freien Spielstände. «Unterbrechen» sichert die Runde; beim Fortsetzen wird der Stand gelöscht.';
   for(const id of SAVE_IDS){
     const d=readSave(id),row=el('div','saveRow'),info=el('div'),btns=el('div','row');
-    info.append(el('b','',id==='auto'?'Automatischer Spielstand':'Speicherplatz '+id),
-      el('span','',d?'Welle '+d.wave+' · '+fmt(d.score)+' Punkte · '+new Date(d.ts).toLocaleString('de-CH'):'leer'));
+    if(id==='run'&&!d&&!susp)continue;                              /* unterbrochene Runde nur zeigen, wenn es eine gibt */
+    info.append(el('b','',id==='auto'?'Automatischer Spielstand':(id==='run'?'Unterbrochene Runde':'Speicherplatz '+id)),
+      el('span','',d?MODES[has(MODES,d.mode)?d.mode:'waves'].name+' · Welle '+d.wave+' · '+fmt(d.score)+' Punkte · '+new Date(d.ts).toLocaleString('de-CH'):'leer'));
     const add=(label,cls,fn)=>{const b=el('button','btn btn-sm '+cls,label);b.addEventListener('click',()=>{sfx('ui');fn();});btns.append(b);};
-    if(inGame&&id!=='auto')add('Speichern','btn-primary',()=>{saveGame(id);renderSaves();});
-    if(!inGame&&d)add('Laden','btn-primary',()=>loadSlot(id));
-    if(d)add('Export','',()=>exportSave(id));
-    if(!inGame)add('Import','',()=>{importSlot=id;UI.importFile.click();});
+    if(inGame&&!susp&&id!=='auto'&&id!=='run')add('Speichern','btn-primary',()=>{saveGame(id);renderSaves();});
+    if(susp&&id==='run')add('Unterbrechen','btn-primary',()=>{saveGame('run');renderSaves();});
+    if(!inGame&&d)add(id==='run'?'Fortsetzen':'Laden','btn-primary',()=>loadSlot(id));
+    if(d&&id!=='run')add('Export','',()=>exportSave(id));
+    if(!inGame&&id!=='run')add('Import','',()=>{importSlot=id;UI.importFile.click();});
     if(d)add('Löschen','btn-ghost',()=>{deleteSave(id);renderSaves();});
     row.append(info,btns);UI.saveList.append(row);
   }
@@ -128,18 +133,20 @@ function makeTable(head,rows){
   return t;
 }
 function renderScores(){
-  const l=getHighscores();
-  if(!l.length){UI.scoreList.replaceChildren(el('p','muted','Noch keine Einträge – überlebe ein paar Wellen.'));return;}
+  renderScoreTabs();
+  const l=getHighscores().filter(e=>e.gm===scoreMode);
+  if(!l.length){UI.scoreList.replaceChildren(el('p','muted','Noch keine Einträge in diesem Modus.'));return;}
   UI.scoreList.replaceChildren(makeTable(['#','Name','Punkte','Welle','Kills','Kombo','Modus','Datum'],
     l.map((e,i)=>[String(i+1),cleanName(e.name),e.score|0,e.wave|0,e.kills|0,e.combo|0,String(e.mode||''),new Date(e.ts||0).toLocaleDateString('de-CH')])));
 }
 function showGameOver(rank){
   const s=G.stats,acc=s.shots?Math.round(s.hits/s.shots*100):0,m=Math.floor(s.time/60),sec=Math.floor(s.time%60);
   UI.overRank.textContent=rank?'Platz '+rank+' in der Bestenliste!':'';
-  UI.overStats.replaceChildren(makeTable(['',''],[
-    ['Punkte',G.score],['Erreichte Welle',G.wave],['Kills',G.kills],['Höchste Kombo',G.maxCombo],
+  UI.overTitle.textContent=mod('overTitle','Game Over');
+  UI.overStats.replaceChildren(makeTable(['',''],mod('overRows',[
+    ['Modus',MODES[G.mode].name],['Punkte',G.score],['Erreichte Welle',G.wave],['Kills',G.kills],['Höchste Kombo',G.maxCombo],
     ['Stufe',PR.lvl],['Trefferquote',acc+' %'],['Kopftreffer',s.heads],['Blöcke gebaut',s.built],['Blöcke abgebaut',s.mined],
-    ['Beute gesammelt',s.looted],['Spielzeit',m+':'+String(sec).padStart(2,'0')]]));
+    ['Beute gesammelt',s.looted],['Spielzeit',m+':'+String(sec).padStart(2,'0')]])));
   setHudVisible(false);
   showScreen('over');
 }
@@ -203,9 +210,9 @@ function updateHUD(dt){
   if(now-fpsAcc>=500){setTxt(UI.fps,Math.round(fpsN*1000/(now-fpsAcc))+' FPS');fpsAcc=now;fpsN=0;}
   if(state==='menu'||state==='loading'||state==='over')return;
   setTxt(UI.hWave,G.wave?String(G.wave):'–');setTxt(UI.hScore,fmt(G.score));setTxt(UI.hKills,String(G.kills));
-  setTxt(UI.hWaveSub,G.waveState==='inter'
+  setTxt(UI.hWaveSub,mod('waveSub',!rule('waves')?'':(G.waveState==='inter'
     ?'Nächste Welle in '+Math.max(0,Math.ceil(G.interT))+' s'+(isAuth()?' · Enter = sofort':'')
-    :(enemies.length+G.queue.length)+' Gegner übrig');
+    :(enemies.length+G.queue.length)+' Gegner übrig')));
   UI.hCombo.classList.toggle('on',G.combo>=2);
   setTxt(UI.hComboX,'×'+comboMult().toFixed(2)+'  ·  '+G.combo+' Kills');setW(UI.hComboBar,G.comboT/5*100);
   setW(UI.hpFill,P.hp/maxHp()*100);setTxt(UI.hpText,Math.ceil(P.hp)+' / '+maxHp());setW(UI.armorFill,P.armor/maxArmor()*100);
@@ -224,6 +231,7 @@ function updateHUD(dt){
   mapT-=dt;
   if(mapT<=0){mapT=.1;drawMinimap();}
   hudNameTags();
+  fire('hud',dt);
 }
 function hudWeapon(){
   const inst=inv.weapons[inv.cur];
@@ -265,7 +273,8 @@ function hudAbilities(){
 }
 function hudPrompt(){
   let text='';
-  if(P.dead)text=G.over?'':'Wiedereinstieg in '+Math.max(0,Math.ceil(P.respawnT))+' s';
+  if(P.dead)text=mod('deadPrompt',G.over?'':(P.respawnT===Infinity?'Ausgeschieden – du schaust zu':'Wiedereinstieg in '+Math.max(0,Math.ceil(P.respawnT))+' s'));
+  else if((text=promptExtra())){/* Hinweis eines Moduls */}
   else if(look&&look.t<4.6&&getB(look.x,look.y,look.z)===B.CRATE)text='E  Kiste öffnen';
   else if(look&&look.t<4.6&&getB(look.x,look.y,look.z)===B.SHRINE)text='E  Schrein berühren';
   else if(look&&look.t<4.6&&getB(look.x,look.y,look.z)===B.VENDOR)text='E  Automat öffnen  ·  ◆ '+PR.shards;
@@ -273,6 +282,10 @@ function hudPrompt(){
   else if(state==='playing'&&!isPointerLocked())text='Ins Spiel klicken, um die Maus einzufangen';
   UI.prompt.classList.toggle('show',!!text);
   if(text)setTxt(UI.prompt,text);
+}
+function promptExtra(){
+  for(const f of PROMPTS){const t=f();if(t)return t;}
+  return '';
 }
 /* seltener aktualisierte Teile: Waffenleiste, Bauleiste, Boss, Uhr, Punktetafel */
 function hudSlow(){
@@ -291,6 +304,7 @@ function hudSlow(){
   setTxt(UI.hClock,'Tag '+day+' · '+String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*6)*10).padStart(2,'0')+' Uhr');
   setTxt(UI.hBiome,(BIOMES[P.biome]||BIOMES[0]).name);
   hudProgress();
+  fire('hudSlow');
   if(!UI.scoreboard.classList.contains('hidden'))renderScoreboard();
 }
 /* Stufe, Erfahrung, Splitter, Segen und Zustände */
@@ -342,7 +356,7 @@ function renderScoreboard(){
   const rows=[[cleanName(SET.name)+' (du)',G.score,G.kills,PR.lvl,hpPct()+' %']];
   for(const o of NET.players.values())rows.push([o.name,o.score,o.kills,o.lvl||1,(o.fl&2?0:Math.ceil(o.hp))+' %']);
   rows.sort((a,b)=>b[1]-a[1]);
-  const kids=[el('h3','','Welle '+G.wave+' · '+(NET.mode==='solo'?'Einzelspieler':'Koop')),makeTable(['Spieler','Punkte','Kills','Stufe','Leben'],rows)];
+  const kids=[el('h3','',MODES[G.mode].name+' · Welle '+G.wave+' · '+(NET.mode==='solo'?'Einzelspieler':'Koop')),makeTable(['Spieler','Punkte','Kills','Stufe','Leben'],rows)];
   if(NET.mode==='host'&&NET.invite.length)kids.push(el('div','inv','Einladung: '+NET.invite.join('  ·  ')));
   UI.scoreboard.replaceChildren(...kids);
 }
@@ -408,6 +422,7 @@ function drawMinimap(){
   for(const p of projs)if(p.kind==='supply')dot(p.x,p.z,'#ffd23f',7);
   for(const e of enemies){const b=ENEMY[e.type].boss;dot(e.x,e.z,b?'#ff5ac0':(e.elite?'#c77dff':'#ff3b30'),b?8:(e.type==='brute'?6:(e.type==='crawler'?3:4)));}
   for(const o of NET.players.values())dot(o.x,o.z,'#4fe3ff',6);
+  fire('minimap',dot,c,k);
   c.restore();
   c.fillStyle='#fff';c.strokeStyle='#000';c.lineWidth=1;
   c.beginPath();c.moveTo(S/2,S/2-7);c.lineTo(S/2+5,S/2+5);c.lineTo(S/2,S/2+2);c.lineTo(S/2-5,S/2+5);c.closePath();c.fill();c.stroke();

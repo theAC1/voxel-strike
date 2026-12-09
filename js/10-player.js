@@ -62,7 +62,7 @@ function updatePlayer(dt){
   const pvy=P.vy,res=moveEntity(P,dt);
   P.x=clamp(P.x,.35,WX-.35);P.z=clamp(P.z,.35,WZ-.35);
   postMove(res,pvy,mf,inp);
-  const rg=perk('regen'),cap=Math.min(maxHp(),60+10*rg);
+  const rg=perk('regen'),cap=Math.min(maxHp(),mod('regenCap',rule('regenBase')+10*rg));
   if(time-P.lastHitT>7-rg*.8&&P.hp<cap)P.hp=Math.min(cap,P.hp+(5+1.5*rg)*dt);
   updateStatus(dt);
   updateCamera(dt,mr);
@@ -92,7 +92,7 @@ function handleJump(wx,wz,wl){
     sfx('jump');
   }else if(P.wallT>0){
     P.vy=8.6;P.vx=P.vx*.5+P.wallNx*7;P.vz=P.vz*.5+P.wallNz*7;
-    P.wallT=0;P.jumpBuf=0;P.airJumps=1;
+    P.wallT=0;P.jumpBuf=0;P.airJumps=mod('airJumps',1);
     burst(P.x-P.wallNx*.3,P.y+.3,P.z-P.wallNz*.3,[.85,.85,.85],6,2,null,{grav:4});
     sfx('jump');
   }else if(P.airJumps>0){
@@ -108,6 +108,7 @@ function moveHorizontal(wx,wz,low,dt){
   if(W.zoom>.5)maxSp*=adsOf(inv.cur).style==='scope'?.5:.75;
   if(P.onMud&&P.grounded)maxSp*=.55;
   if(P.slowT>0)maxSp*=.6;
+  maxSp=mod('moveSpeed',maxSp);
   const ice=P.onIce&&P.grounded;
   if(P.sliding){
     if(hs>0){const k=Math.max(0,hs-3.4*dt)/hs;P.vx*=k;P.vz*=k;}
@@ -130,7 +131,7 @@ function postMove(res,pvy,mf,inp){
   P.grounded=res.grounded;
   P.onIce=ufx==='slip';P.onMud=ufx==='slow';P.onLava=ufx==='burn';
   if(P.grounded){
-    P.airJumps=1;P.coyote=.1;
+    P.airJumps=mod('airJumps',1);P.coyote=.1;
     if(ub===B.PAD){
       P.vy=19.5;P.grounded=false;P.coyote=0;fovPunch=10;
       burst(P.x,P.y,P.z,COL.plasma,14,4,[0,1,0],{em:1,grav:4});sfx('pad');
@@ -190,7 +191,7 @@ function updateGrapple(dt,inp){
   P.vx+=dx/d*a;P.vy+=dy/d*a+GRAV*dt*.8;P.vz+=dz/d*a;
   const sp=Math.hypot(P.vx,P.vy,P.vz);
   if(sp>24){const k=24/sp;P.vx*=k;P.vy*=k;P.vz*=k;}
-  P.airJumps=1;
+  P.airJumps=mod('airJumps',1);
 }
 function updateCamera(dt,mr){
   const hs=Math.hypot(P.vx,P.vz);
@@ -217,6 +218,8 @@ function damagePlayer(d,sx,sz,self){
   if(P.dead||G.over||!(d>0))return;
   if(P.dashT>0&&!self)return;                                     /* Dash macht kurz unverwundbar */
   if(buffOn('guard'))d*=.6;
+  d=mod('dmgIn',d,self);
+  if(!(d>0))return;
   const ab=Math.min(P.armor,d*.7);
   P.armor-=ab;P.hp-=d-ab;
   P.lastHitT=time;G.waveHit=true;G.stats.dmgTaken+=d;
@@ -225,7 +228,7 @@ function damagePlayer(d,sx,sz,self){
     const dx=sx-P.x,dz=sz-P.z,cy=Math.cos(yaw),sy=Math.sin(yaw);
     hitDirA=Math.atan2(dx*cy-dz*sy,-dx*sy-dz*cy);hitDirT=1;
   }
-  if(P.hp<=0){P.hp=0;playerDied();}
+  if(P.hp<=0&&!mod('surviveDeath',false)){P.hp=0;playerDied();}     /* surviveDeath: Modul setzt P.hp selbst und meldet true */
 }
 function healPlayer(n){P.hp=Math.min(maxHp(),P.hp+n);}
 function prick(){
@@ -261,9 +264,12 @@ function updateStatus(dt){
 function playerDied(){
   P.dead=true;firing=false;aiming=false;build.on=false;W.aimThrow=false;stopGrapple();
   sfx('death');
-  if(NET.mode==='solo'){endGame();return;}
-  P.respawnT=12;
-  showBanner('AM BODEN','Wiedereinstieg in 12 Sekunden',3000);
+  fire('died');
+  const r=rule('respawn');
+  if(NET.mode==='solo'&&r!=='always'){endGame();return;}
+  if(r==='never'){P.respawnT=Infinity;showBanner('AUSGESCHIEDEN','Deine Mitspieler kämpfen weiter',3200);return;}
+  P.respawnT=mod('respawnT',12);
+  showBanner('AM BODEN','Wiedereinstieg in '+Math.ceil(P.respawnT)+' Sekunden',3000);
 }
 function updateDead(dt){
   P.vx=0;P.vz=0;P.vy-=GRAV*dt;moveEntity(P,dt);
@@ -277,5 +283,6 @@ function respawnPlayer(){
   if(overlaps(x,y,z,P.hw,1.8))y=surfaceFeet(Math.floor(x),Math.floor(z));
   P.x=x;P.y=y;P.z=z;P.vx=P.vy=P.vz=0;P.hp=Math.round(maxHp()*.7);P.armor=0;P.dead=false;P.lastHitT=time;
   P.burnT=P.slowT=P.poisonT=0;
+  fire('respawn');
   showBanner('ZURÜCK IM KAMPF','',1800);
 }

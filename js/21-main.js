@@ -11,19 +11,23 @@ function enterPlay(){
   state='playing';
   showScreen(null);setHudVisible(true);
   lockPointer();
-  showBanner('VOXEL STRIKE',G.wave?'Weiter geht es mit Welle '+(G.wave+1):'Die erste Welle kommt gleich – such dir Ausrüstung · I = Inventar',3600);
+  showBanner(G.mode==='waves'?'VOXEL STRIKE':MODES[G.mode].name.toUpperCase(),mod('startBanner',G.wave?'Weiter geht es mit Welle '+(G.wave+1):'Die erste Welle kommt gleich – such dir Ausrüstung · I = Inventar'),3600);
 }
 /* Neuen Lauf beginnen (Einzelspieler oder Host), optional aus einem Spielstand */
-function beginRun(seed,save){
+function beginRun(seed,save,mode){
   initAudio();
+  G.mode=save?(has(MODES,save.mode)?save.mode:'waves'):(has(MODES,mode)?mode:'waves');
   newRun(seed);
-  if(save)restoreGame(save);
-  else spawnLoot([{k:'weapon',w:{id:'rifle',rar:0,affix:null,lvl:0}},{k:'ammo'},{k:'shard',n:15}],P.x+1.5,P.y+1,P.z+1.5);
-  G.interT=save?10:14;
+  if(save){
+    restoreGame(save);
+    if(rule('saves')==='suspend')deleteSave('run');                 /* unterbrochene Runde lässt sich nur einmal fortsetzen */
+  }else if(mod('startLoot',true))spawnLoot([{k:'weapon',w:{id:'rifle',rar:0,affix:null,lvl:0}},{k:'ammo'},{k:'shard',n:15}],P.x+1.5,P.y+1,P.z+1.5);
+  G.interT=save?10:rule('firstT');
+  fire('start',!!save);
   beginLoading('Welt wird aufgebaut …',enterPlay);
 }
 const menuSeed=()=>edits.size?freshSeed():worldSeed;       /* unberührte Menüwelt direkt weiterverwenden */
-function startSolo(){NET.mode='solo';NET.id=1;beginRun(menuSeed(),null);}
+function startSolo(mode){NET.mode='solo';NET.id=1;beginRun(menuSeed(),null,mode);}
 function continueGame(){
   const d=latestSave();
   if(!d)return;
@@ -36,7 +40,7 @@ function loadSlot(id){
   NET.mode='solo';NET.id=1;
   beginRun(d.seed>>>0,d);
 }
-function hostGame(useSave){
+function hostGame(useSave,mode){
   initAudio();
   const save=useSave?latestSave():null;
   if(useSave&&!save){setMpStatus('Es gibt noch keinen Spielstand.',true);return;}
@@ -45,7 +49,7 @@ function hostGame(useSave){
     if(err){setMpStatus(err.message+' Starte start-multiplayer.bat auf diesem PC und öffne das Spiel über http://localhost:8080.',true);return;}
     NET.mode='host';
     setMpStatus('');
-    beginRun(save?save.seed>>>0:menuSeed(),save);
+    beginRun(save?save.seed>>>0:menuSeed(),save,mode);
     toast('Spiel gehostet – die Einladungsadresse steht im Menü (Esc)');
   });
 }
@@ -64,9 +68,9 @@ function joinGame(){
   });
 }
 function bindMenu(){
-  UI.btnNew.addEventListener('click',startSolo);
+  UI.btnNew.addEventListener('click',()=>openModeScreen('solo'));
   UI.btnContinue.addEventListener('click',continueGame);
-  UI.btnHostNew.addEventListener('click',()=>hostGame(false));
+  UI.btnHostNew.addEventListener('click',()=>openModeScreen('host'));
   UI.btnHostLoad.addEventListener('click',()=>hostGame(true));
   UI.btnJoin.addEventListener('click',joinGame);
   UI.btnResume.addEventListener('click',resumeGame);
@@ -96,6 +100,7 @@ function frame(now){
   lastT=now;lastDt=dt;
   if(!worldReady)return;
   tick(dt);
+  fire('frame',dt);                     /* läuft auch im Menü und in der Pause (z. B. Musik) */
   render();
   updateHUD(dt);
 }

@@ -82,6 +82,7 @@ function onKeyDown(e){
     case 'Tab':setScoreboard(true);break;
     case 'Enter':if(isAuth()&&G.waveState==='inter')G.interT=Math.min(G.interT,.4);break;
     case 'KeyP':case 'Escape':pauseGame();break;
+    default:if(has(KEYDOWN,c))KEYDOWN[c](e);
   }
 }
 function onKeyUp(e){
@@ -89,6 +90,7 @@ function onKeyUp(e){
   if(e.code==='KeyF')stopGrapple();
   if(e.code==='KeyG')throwRelease();
   if(e.code==='Tab')setScoreboard(false);
+  if(has(KEYUP,e.code))KEYUP[e.code](e);
 }
 function bindInput(){
   document.addEventListener('pointerlockchange',onLockChange);
@@ -98,6 +100,7 @@ function bindInput(){
     if(!isPointerLocked()){if(e.target===canvas||e.target===document.body||UI.hud.contains(e.target))lockPointer();return;}
     if(e.button===0){firing=true;fireEdge=true;fireBufT=.18;}
     else if(e.button===2)aiming=true;
+    else if(has(MOUSEDOWN,e.button)){e.preventDefault();MOUSEDOWN[e.button](e);}
   });
   document.addEventListener('mouseup',e=>{
     if(e.button===0)firing=false;

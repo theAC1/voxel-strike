@@ -4,6 +4,10 @@ let invTab='weapons';
 let invShop=false;
 
 const INV_TABS=[['weapons','Waffen'],['bag','Rucksack'],['perks','Fähigkeiten'],['shop','Automat']];
+/* Weitere Reiter aus Modulen: INV_TABS.push(['id','Titel']) und INV_EXTRA.id={render(body), show()?, badge()?}.
+   render füllt das übergebene Element; show entscheidet, ob der Reiter sichtbar ist; badge liefert eine Zahl/Text oder '' */
+const INV_EXTRA={};
+const _invTabOk=id=>id==='shop'?invShop:!(INV_EXTRA[id]&&INV_EXTRA[id].show&&!INV_EXTRA[id].show());
 let _invEl=null,_invHead=null,_invBody=null,_invScrap=null,_invScrapReset=null;
 
 function _invBtn(cls,text,fn,disabled){
@@ -37,19 +41,20 @@ function initInventory(){
 
 function setInvTab(name){
   const ok=INV_TABS.some(t=>t[0]===name);
-  invTab=!ok||(name==='shop'&&!invShop)?'weapons':name;
+  invTab=!ok||!_invTabOk(name)?'weapons':name;
   renderInventory();
 }
 
 function renderInventory(){
   if(!_invEl)return;
-  if(invTab==='shop'&&!invShop)invTab='weapons';
+  if(!_invTabOk(invTab))invTab='weapons';
   _invScrap=null;_invScrapReset=null;
   _invEl.classList.toggle('inv-shop-mode',invTab==='shop');
   _invHeadRender();
   if(invTab==='weapons')_invWeapons();
   else if(invTab==='bag')_invBag();
   else if(invTab==='perks')_invPerks();
+  else if(INV_EXTRA[invTab]){const w=el('div','inv-extra inv-x-'+invTab);INV_EXTRA[invTab].render(w);_invBody.replaceChildren(w);}
   else _invShop();
 }
 
@@ -94,11 +99,13 @@ function _invHeadRender(){
   /* Tab-Leiste */
   const tabs=el('nav','inv-tabs');
   for(const [id,label] of INV_TABS){
-    if(id==='shop'&&!invShop)continue;
+    if(!_invTabOk(id))continue;
     const tb=el('button','inv-tab'+(id==='shop'?' inv-tab-shop':'')+(invTab===id?' inv-active':''));
     tb.type='button';
     tb.append(label);
     if(id==='perks'&&PR.pts>0)tb.append(el('span','inv-badge',String(PR.pts)));
+    const bd=INV_EXTRA[id]&&INV_EXTRA[id].badge?INV_EXTRA[id].badge():'';
+    if(bd)tb.append(el('span','inv-badge',String(bd)));
     tb.addEventListener('click',()=>{if(invTab!==id){sfx('ui');setInvTab(id);}});
     tabs.append(tb);
   }
@@ -239,8 +246,8 @@ function _invBag(){
   useHead.append(el('h3','inv-sectitle','Verbrauchsgüter'));
   const useList=el('div','inv-list');
   const items=[
-    ['Medikit','Heilt 50 Leben',PR.med,MAX_MED,'H','#7dff8a','inv-pri',useMed],
-    ['Schildzelle','+50 Schild',PR.cell,MAX_CELL,'J','#4fe3ff','inv-cyan',useCell]
+    ['Medikit','Heilt 50 Leben',PR.med,medMax(),'H','#7dff8a','inv-pri',useMed],
+    ['Schildzelle','+50 Schild',PR.cell,cellMax(),'J','#4fe3ff','inv-cyan',useCell]
   ];
   for(const [name,desc,n,mx,key,col,bcls,fn] of items){
     const row=el('div','inv-row');
@@ -339,13 +346,13 @@ function _invShop(){
 
   const grid=el('div','inv-sgrid');
   for(const it of SHOP){
-    const can=PR.shards>=it.cost;
+    const cost=priceOf(it),can=PR.shards>=cost;
     const card=el('div','inv-scard'+(can?'':' inv-cant'));
     const top=el('div','inv-scard-top');
     top.append(el('div','inv-sname',it.name),el('div','inv-sdesc',it.desc));
     const foot=el('div','inv-scard-foot');
     foot.append(
-      el('span','inv-sprice','◆ '+fmt(it.cost)),
+      el('span','inv-sprice','◆ '+fmt(cost)),
       _invBtn(can?'inv-cyan':'','Kaufen',()=>{buyItem(it.k);renderInventory();},!can)
     );
     card.append(top,foot);

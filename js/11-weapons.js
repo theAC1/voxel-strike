@@ -4,8 +4,8 @@ const adsOf=id=>(has(WEAPONS,id)&&WEAPONS[id].ads)||null;
 /* Werte einer Waffe inkl. Seltenheit, Zusatz, Verbesserungsstufe, Fähigkeiten und Segen */
 function wstat(w){
   const d=WEAPONS[w.id],lvl=w.lvl|0,big=(w.affix==='mag'?1.5:1)*(1+.06*lvl);
-  return {dmg:d.dmg*RARITY[w.rar].mul*(1+.10*lvl)*(1+.06*perk('power'))*(buffOn('dmg')?1.5:1),
-    mag:Math.round((d.mag||0)*big),reload:(d.reload||0)*(w.affix==='fast'?.6:1)*(1-.1*perk('hands')),
+  return {dmg:mod('dmgOut',d.dmg*RARITY[w.rar].mul*(1+.10*lvl)*(1+.06*perk('power'))*(buffOn('dmg')?1.5:1),w),
+    mag:Math.round(mod('magSize',(d.mag||0)*big,w)),reload:mod('reload',(d.reload||0)*(w.affix==='fast'?.6:1)*(1-.1*perk('hands')),w),
     resMax:d.res===Infinity?Infinity:Math.round((d.res||0)*big)};
 }
 function newWeapon(id,rar,affix,lvl){
@@ -124,7 +124,7 @@ function hitscan(dir,inst,d,st,segs){
     const fall=t<=d.fall[0]?1:(t>=d.fall[1]?.5:lerp(1,.5,(t-d.fall[0])/(d.fall[1]-d.fall[0])));
     /* Schildträger: Treffer von vorn prallen ab – Kopf treffen oder von der Seite angreifen */
     const blocked=!!D.shield&&!head&&dir[0]*Math.sin(e.yaw)+dir[2]*Math.cos(e.yaw)<-.3;
-    hitEnemy(e,st.dmg*fall*(head?d.head*(1+.12*perk('crit')):1)*(blocked?.15:1),head,dir,ox+dir[0]*t,hy,oz+dir[2]*t,inst,blocked);
+    hitEnemy(e,st.dmg*fall*(head?mod('headMul',d.head*(1+.12*perk('crit')),inst):1)*(blocked?.15:1),head,dir,ox+dir[0]*t,hy,oz+dir[2]*t,inst,blocked);
     res=Math.max(res,head?2:1);
   }
   if(hits.length>=maxHits)end=hits[maxHits-1][0];
@@ -138,7 +138,7 @@ function hitscan(dir,inst,d,st,segs){
 const BLOOD={walker:[.5,.12,.14],runner:[.6,.1,.1],spitter:[.5,.8,.2],bomber:[1,.5,.1],drone:[.6,.62,.7],brute:[.45,.1,.2],boss:[.7,.15,.5],
   crawler:[.4,.7,.2],shield:[.5,.12,.14],phantom:[.3,.9,.9],shaman:[.4,.8,.3],queen:[.5,.85,.2],warden:[.6,.62,.7]};
 function hitEnemy(e,dmg,head,dir,x,y,z,inst,blocked){
-  dmg=Math.max(1,Math.round(dmg));
+  dmg=Math.max(1,Math.round(mod('hitDmg',dmg,e,{head,inst,blocked})));
   e.flash=.18;
   request('hit',{id:e.id,d:dmg,h:head?1:0,x:r2(dir[0]),z:r2(dir[2])});
   if(blocked)burst(x,y,z,[1,.85,.4],5,4,null,{em:1});
@@ -147,6 +147,7 @@ function hitEnemy(e,dmg,head,dir,x,y,z,inst,blocked){
   sfx(blocked?'ping':(head?'head':'hit'));
   if(head)G.stats.heads++;
   if(inst&&inst.affix==='boom')request('boom',{x:r2(x),y:r2(y),z:r2(z),r:1.9,dmg:22,bp:0,k:'plasma'});
+  fire('hit',e,{dmg,head,inst,blocked,x,y,z,dir});
 }
 function bulletHitBlock(bh,x,y,z,inst){
   const t=getB(bh.x,bh.y,bh.z),bd=BLOCKS[t];

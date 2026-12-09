@@ -1,7 +1,7 @@
 'use strict';
 /* ---------------- Spielstände, Einstellungen, Bestenliste (localStorage) ---------------- */
 const LS={save:'voxelstrike.save.',set:'voxelstrike.settings',hs:'voxelstrike.scores'};
-const SAVE_IDS=['auto','1','2','3'];
+const SAVE_IDS=['auto','1','2','3','run'];        /* run = unterbrochene Runde (Modi mit saves:'suspend'), wird beim Laden gelöscht */
 function lsGet(k){
   try{const v=localStorage.getItem(k);return v?JSON.parse(v):null;}
   catch(e){console.warn('Lesen fehlgeschlagen:',k,e.message);return null;}
@@ -21,7 +21,9 @@ function loadSettings(){
 function saveSettings(){lsSet(LS.set,SET);}
 
 function snapshotGame(){
-  return {v:2,ts:Date.now(),seed:worldSeed,edits:editsToFlat(),dayT:G.dayT,
+  const ext={};
+  fire('save',ext);                                                 /* Module legen ihren Teil unter eigenem Schlüssel ab */
+  return {v:2,gen:GEN_VERSION,mode:G.mode,ext,ts:Date.now(),seed:worldSeed,edits:editsToFlat(),dayT:G.dayT,
     wave:G.waveState==='combat'?G.wave-1:G.wave,                    /* laufende Welle beginnt nach dem Laden neu */
     score:G.score,kills:G.kills,maxCombo:G.maxCombo,stats:Object.assign({},G.stats),
     player:{x:P.x,y:P.y,z:P.z,yaw,pitch,hp:P.hp,armor:P.armor},
@@ -36,6 +38,10 @@ function validSave(d){
 function saveGame(slot,quiet){
   if(!SAVE_IDS.includes(slot))return false;
   if(NET.mode==='client'){if(!quiet)toast('Nur der Host kann die Welt speichern');return false;}
+  if(rule('saves')==='suspend'){
+    if(slot!=='auto'&&slot!=='run'){if(!quiet)toast('In diesem Modus gibt es nur «Unterbrechen»');return false;}
+    slot='run';
+  }else if(slot==='run')return false;
   if(G.over||P.dead){if(!quiet)toast('Jetzt kann nicht gespeichert werden');return false;}
   const ok=lsSet(LS.save+slot,snapshotGame());
   if(!ok)toast('Speichern fehlgeschlagen (Speicher voll?)');
@@ -50,7 +56,8 @@ function deleteSave(slot){
 function restoreGame(d){
   /* Stände aus Version 2.0 (v:1) stammen aus einer anderen Weltgenerierung: Fortschritt und Ausrüstung bleiben,
      die Welt entsteht neu und der Spieler beginnt am Startpunkt */
-  const old=d.v===1;
+  const old=d.v===1||(d.gen|0)!==GEN_VERSION;
+  if(old&&d.v!==1)toast('Spielstand aus einer älteren Version: die Welt wurde neu erzeugt');
   if(!old)applyEditList(d.edits);
   restoreProgress(d.pr);
   G.dayT=clamp(+d.dayT||0,0,1);G.wave=clamp(d.wave|0,0,9999);
@@ -79,6 +86,7 @@ function restoreGame(d){
   inv.thr=has(THROW,d.inv.thr)?d.inv.thr:'frag';
   const mats=d.inv.mats||{};
   for(const b of BUILD_LIST)inv.mats[b]=clamp(mats[b]|0,0,999);
+  fire('restore',d.ext&&typeof d.ext==='object'&&!Array.isArray(d.ext)?d.ext:{},old);
 }
 function exportSave(slot){
   const d=readSave(slot);
@@ -107,13 +115,15 @@ function importSave(file,slot,cb){
 function getHighscores(){
   const l=lsGet(LS.hs);
   if(!Array.isArray(l))return [];
-  return l.filter(e=>e&&typeof e==='object'&&Number.isFinite(e.score)).slice(0,10)
-    .map(e=>({name:cleanName(e.name),score:e.score,wave:e.wave|0,kills:e.kills|0,combo:e.combo|0,mode:e.mode==='Koop'?'Koop':'Solo',ts:+e.ts||0}));
+  return l.filter(e=>e&&typeof e==='object'&&Number.isFinite(e.score)).slice(0,10*MODE_ORDER.length)
+    .map(e=>({name:cleanName(e.name),score:e.score,wave:e.wave|0,kills:e.kills|0,combo:e.combo|0,mode:e.mode==='Koop'?'Koop':'Solo',
+      gm:has(MODES,e.gm)?e.gm:'waves',ts:+e.ts||0}));
 }
 /* Rückgabe: Platz in den Top 10 (1-basiert) oder 0 */
 function addHighscore(){
-  const entry={name:cleanName(SET.name),score:G.score,wave:G.wave,kills:G.kills,combo:G.maxCombo,mode:NET.mode==='solo'?'Solo':'Koop',ts:Date.now()};
-  const top=getHighscores().concat([entry]).sort((a,b)=>b.score-a.score).slice(0,10);
-  lsSet(LS.hs,top);
-  return top.indexOf(entry)+1;
+  const entry={name:cleanName(SET.name),score:G.score,wave:G.wave,kills:G.kills,combo:G.maxCombo,mode:NET.mode==='solo'?'Solo':'Koop',gm:G.mode,ts:Date.now()};
+  const all=getHighscores().concat([entry]).sort((a,b)=>b.score-a.score),keep=[];
+  for(const m of MODE_ORDER)keep.push(...all.filter(e=>e.gm===m).slice(0,10));     /* Top 10 je Modus */
+  lsSet(LS.hs,keep);
+  return keep.filter(e=>e.gm===G.mode).indexOf(entry)+1;
 }

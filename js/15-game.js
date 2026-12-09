@@ -27,6 +27,7 @@ function handleReq(k,d,from){
         no:from,vx:clamp(d.v[0],-6,6),vy:3,vz:clamp(d.v[2],-6,6)}],clamp(d.p[0],1,WX-1),clamp(d.p[1],1,WY),clamp(d.p[2],1,WZ-1));
       break;
     }
+    default:if(has(REQ,k))REQ[k](d,from);
   }
 }
 const validVec=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
@@ -74,6 +75,7 @@ function handleEv(k,d){
     case 'wave':onWaveClear(d);break;
     case 'fx':onFx(d);break;
     case 'over':endGame();break;
+    default:if(has(EV,k))EV[k](d);
   }
 }
 function onFx(d){
@@ -96,6 +98,7 @@ function onFx(d){
         addTracer(d.x,d.y,d.z,d.l[i],d.l[i+1],d.l[i+2],[.3,1,.4],.05,.45);burst(d.l[i],d.l[i+1],d.l[i+2],[.4,1,.5],6,2,null,{em:1,grav:-2});
       }
       addLight(d.x,d.y,d.z,[.3,1,.4],9,.4);sfxAt('heal',d.x,d.y,d.z);break;
+    default:if(has(FX,d.k))FX[d.k](d);
   }
 }
 
@@ -105,7 +108,7 @@ const bossOfWave=w=>BOSS_ORDER[(Math.floor(w/5)-1)%BOSS_ORDER.length];
 function buildWaveQueue(w,n){
   const night=Math.sin(G.dayT*Math.PI*2)<0;                          /* nachts kommen mehr Phantome */
   const q=[],types=Object.keys(WAVE_WEIGHT).filter(t=>ENEMY[t].from<=w),weights=types.map(t=>WAVE_WEIGHT[t]*(t==='phantom'&&night?3:1));
-  let budget=(7+w*4.5)*(1+.6*(n-1));
+  let budget=mod('waveBudget',(7+w*4.5)*(1+.6*(n-1))*rule('budgetMul'),w,n);
   if(w%5===0)budget*=.6;
   while(budget>0&&q.length<140){
     const t=types[weightedIndex(weights)],k=ENEMY[t].pack||1;
@@ -113,13 +116,14 @@ function buildWaveQueue(w,n){
     budget-=ENEMY[t].cost*k;
   }
   if(w%5===0)q.splice(Math.min(3,q.length),0,bossOfWave(w));
-  return q;
+  return mod('waveQueue',q,w,n);
 }
 function startWave(){
   G.wave++;G.waveState='combat';G.spawnT=1;
   G.queue=buildWaveQueue(G.wave,playerCount());
   const boss=G.wave%5===0,wv=VARIANTS[waveVariant(G.wave)];
-  emitEv('banner',{a:'WELLE '+G.wave,b:boss?'Boss-Welle: '+ENEMY[bossOfWave(G.wave)].name+'!':G.queue.length+' Gegner im Anmarsch'+(wv?' · '+wv.name+'-Gegner darunter':''),ms:2800,s:'horn',w:1});
+  fire('waveStart',G.wave);
+  emitEv('banner',{a:'WELLE '+G.wave,b:mod('waveBanner',boss?'Boss-Welle: '+ENEMY[bossOfWave(G.wave)].name+'!':G.queue.length+' Gegner im Anmarsch'+(wv?' · '+wv.name+'-Gegner darunter':''),G.wave),ms:2800,s:'horn',w:1});
 }
 function updateWaves(dt){
   if(G.waveState==='inter'){
@@ -131,7 +135,7 @@ function updateWaves(dt){
     G.spawnT-=dt;
     const maxAlive=Math.min(38,(7+G.wave*2)*(1+.4*(playerCount()-1)));
     if(G.spawnT>0||enemies.length>=maxAlive)return;
-    const t=G.queue[0],D=ENEMY[t],elite=!D.boss&&!D.pack&&G.wave>=4&&Math.random()<Math.min(.2,.04+G.wave*.006);
+    const t=G.queue[0],D=ENEMY[t],elite=!D.boss&&!D.pack&&G.wave>=rule('eliteFrom')&&Math.random()<mod('eliteChance',Math.min(.2,.04+G.wave*.006));
     const e=spawnEnemyNear(t,elite);
     G.spawnT=e?Math.max(.25,.8-G.wave*.03):.3;
     if(!e)return;
@@ -140,24 +144,29 @@ function updateWaves(dt){
   }else if(!enemies.length)waveCleared();
 }
 function waveCleared(){
-  G.waveState='inter';G.interT=15;
+  G.waveState='inter';
+  G.interT=mod('interT',(G.wave+1)%5===0&&rule('bossT')?rule('bossT'):rule('interT'),G.wave);
   emitEv('wave',{n:G.wave});
-  const alive=frameTargets.filter(t=>!t.dead),t=alive.length?pickRandom(alive):frameTargets[0];
-  const a=Math.random()*6.28,x=clamp(t.x+Math.cos(a)*7,4,WX-4),z=clamp(t.z+Math.sin(a)*7,4,WZ-4);
-  addProj('supply',x,WY+26,z,0,-9,0,{auth:true,team:'e'});
-  emitEv('proj',{k:'supply',p:[r2(x),WY+26,r2(z)],v:[0,-9,0],by:0});
+  if(rule('supply')){
+    const alive=frameTargets.filter(t=>!t.dead),t=alive.length?pickRandom(alive):frameTargets[0];
+    const a=Math.random()*6.28,x=clamp(t.x+Math.cos(a)*7,4,WX-4),z=clamp(t.z+Math.sin(a)*7,4,WZ-4);
+    addProj('supply',x,WY+26,z,0,-9,0,{auth:true,team:'e'});
+    emitEv('proj',{k:'supply',p:[r2(x),WY+26,r2(z)],v:[0,-9,0],by:0});
+  }
+  fire('waveCleared',G.wave);
   if(SET.autosave)saveGame('auto',true);
 }
 function onWaveClear(d){
-  const n=+d.n||G.wave,flawless=!G.waveHit,bonus=Math.round(120*n*(flawless?1.5:1));
+  const n=+d.n||G.wave,flawless=!G.waveHit,bonus=Math.round(120*n*(flawless?1.5:1)*rule('scoreMul'));
   G.wave=n;G.score+=bonus;
-  showBanner('Welle '+n+' überstanden','+'+bonus+' Punkte'+(flawless?' · MAKELLOS':'')+' · Versorgungskiste im Anflug',3600);
+  showBanner('Welle '+n+' überstanden','+'+bonus+' Punkte'+(flawless?' · MAKELLOS':'')+(rule('supply')?' · Versorgungskiste im Anflug':''),3600);
   sfx('clear');
-  if(!P.dead)gainXp(20+n*8+(flawless?15:0));
+  if(!P.dead)gainXp(mod('waveXp',20+n*8+(flawless?15:0),n));
+  fire('waveClear',n,flawless);
 }
 function checkAllDead(){
-  if(NET.mode==='solo'||G.over)return;
-  if(frameTargets.every(t=>t.dead))emitEv('over',{});
+  if(NET.mode==='solo'||G.over||rule('respawn')==='always')return;
+  if(frameTargets.every(t=>t.dead||t.core))emitEv('over',{});
 }
 
 /* ---------- Punkte und Kombos ---------- */
@@ -175,12 +184,13 @@ function addKillScore(d){
   if(Math.hypot(d.x-P.x,d.z-P.z)>45){pts*=1.25;tags.push('WEITSCHUSS');}
   G.multiN=time-G.multiT<1.2?G.multiN+1:1;G.multiT=time;
   if(G.multiN>=2){pts+=60*G.multiN;tags.push(MULTI_NAMES[Math.min(5,G.multiN)]);}
-  const total=Math.round(pts*comboMult());
+  const total=Math.round(pts*comboMult()*rule('scoreMul'));
   G.score+=total;
   popup('+'+total+(tags.length?'  '+tags.join(' · '):''),d.h?'hs':'score');
   if(G.combo%4===0)sfx('combo');
   const w=inv.weapons[inv.cur];
   if(w&&w.affix==='vamp'&&!P.dead)healPlayer(8);
+  fire('myKill',d);
 }
 
 /* ---------- Ablauf ---------- */
@@ -201,10 +211,11 @@ function simUpdate(dt){
   updateWeapons(dt);
   updateBuild(dt);
   updateProgress(dt);
+  fire('update',dt);
   updateAmbience(dt);
   updateFires(dt);
   updateTurrets(dt);
-  if(isAuth()){updateEnemies(dt);updateWaves(dt);checkAllDead();}
+  if(isAuth()){updateEnemies(dt);if(rule('waves'))updateWaves(dt);fire('updateAuth',dt);checkAllDead();}
   else updateEnemiesRemote(dt);
   updateRemotePlayers(dt);
   updateProjs(dt);
@@ -217,6 +228,7 @@ function simUpdate(dt){
 function endGame(){
   if(G.over)return;
   G.over=true;state='over';firing=false;aiming=false;W.aimThrow=false;invOpen=false;
+  fire('over');
   const rank=addHighscore();
   showGameOver(rank);
   if(document.exitPointerLock)document.exitPointerLock();

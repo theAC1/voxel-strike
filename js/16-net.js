@@ -96,9 +96,14 @@ function onNetMessage(m){
     else if(m.t==='roster')setRoster(m.l);
   }
 }
-const playerFlags=()=>(P.hh<1.5?1:0)|(P.dead?2:0);
+const playerFlags=()=>mod('flags',(P.hh<1.5?FLAG.CROUCH:0)|(P.dead?FLAG.DEAD:0));
 const hpPct=()=>Math.round(clamp(P.hp/maxHp(),0,1)*100);
-const gameSnap=()=>[G.wave,G.waveState==='inter'?0:1,G.queue.length,r2(G.interT),Math.round(G.dayT*1000)/1000,G.bossId];
+/* Element 6 ist ein Objekt, das Module über den Haken 'snap' füllen und über 'snapApply' auslesen */
+function gameSnap(){
+  const x={};
+  fire('snap',x);
+  return [G.wave,G.waveState==='inter'?0:1,G.queue.length,r2(G.interT),Math.round(G.dayT*1000)/1000,G.bossId,x];
+}
 function newRemote(id,name){
   return {id,name,x:P.spawnX,y:P.spawnY,z:P.spawnZ,tx:P.spawnX,ty:P.spawnY,tz:P.spawnZ,yaw:0,pitch:0,w:'pistol',fl:0,hp:100,score:0,kills:0,lvl:1,phase:0};
 }
@@ -116,16 +121,18 @@ function hostOnJoin(m){
   NET.players.set(id,o);
   /* Einstieg neben dem Host, aber immer auf festem Boden (Host kann gerade fliegen oder am Boden liegen) */
   const sy=P.grounded&&!P.dead?P.y:surfaceFeet(Math.floor(P.x),Math.floor(P.z));
-  netSend({t:'init',to:id,seed:worldSeed,edits:editsToFlat(),g:gameSnap(),spawn:[r2(P.x),r2(sy),r2(P.z)],roster:rosterList(),
+  netSend({t:'init',to:id,seed:worldSeed,mode:G.mode,edits:editsToFlat(),g:gameSnap(),spawn:[r2(P.x),r2(sy),r2(P.z)],roster:rosterList(),
     loot:loot.map(l=>({id:l.id,k:l.k,x:r2(l.x),y:r2(l.y),z:r2(l.z),w:l.w,b:l.b,n:l.n,age:r2(l.age)}))});
   setRoster(rosterList());
   netSend({t:'roster',l:rosterList()});
+  fire('playerJoin',id);
   toast(o.name+' ist beigetreten');sfx('rare');
 }
 function hostOnLeave(m){
   const o=NET.players.get(m.from);
   if(!o)return;
   NET.players.delete(m.from);
+  fire('playerLeave',m.from);
   setRoster(rosterList());
   netSend({t:'roster',l:rosterList()});
   toast(o.name+' hat das Spiel verlassen');
@@ -157,9 +164,11 @@ function applyGameSnap(g){
   if(!Array.isArray(g)||g.length<6)return;
   G.wave=g[0]|0;G.waveState=g[1]?'combat':'inter';G.queue=new Array(clamp(g[2]|0,0,500));
   G.interT=+g[3]||0;G.dayT=clamp(+g[4]||0,0,1);G.bossId=g[5]|0;
+  if(g[6]&&typeof g[6]==='object')fire('snapApply',g[6]);
 }
 function clientOnInit(m){
   if(NET.ready||!Number.isFinite(m.seed))return;
+  G.mode=has(MODES,m.mode)?m.mode:'waves';
   newRun(m.seed>>>0);
   applyEditList(m.edits);
   applyGameSnap(m.g);
@@ -169,6 +178,7 @@ function clientOnInit(m){
     P.spawnX=P.x;P.spawnY=P.y;P.spawnZ=P.z;
   }
   setRoster(m.roster);
+  fire('start',false);
   NET.ready=true;
   beginLoading('Welt des Hosts wird aufgebaut …',enterPlay);
 }

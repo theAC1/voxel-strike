@@ -6,7 +6,9 @@ function updateLook(){
   look=P.dead?null:rayVoxel(eyeX,eyeY,eyeZ,viewDir[0],viewDir[1],viewDir[2],6);
 }
 function interact(){
-  if(!look||state!=='playing'||P.dead||look.t>4.6)return;
+  if(state!=='playing'||P.dead)return;
+  for(const f of INTERACT)if(f())return;                           /* Module zuerst (Mitspieler aufheben, Reaktor, Auftragstafel …) */
+  if(!look||look.t>4.6)return;
   const t=getB(look.x,look.y,look.z);
   if(t===B.CRATE)request('open',{x:look.x,y:look.y,z:look.z});
   else if(t===B.SHRINE)request('shrine',{x:look.x,y:look.y,z:look.z});

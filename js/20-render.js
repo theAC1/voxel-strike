@@ -71,6 +71,7 @@ function buildScene(){
   for(const l of loot)if(camDist(l.x,l.y,l.z)<80)drawLootItem(l);
   for(const p of projs)drawProjectile(p);
   for(const t of turrets.values())if(camDist(t.x,t.y,t.z)<far)drawTurret(t);
+  fire('draw',far);                                                  /* Module zeichnen eigene Modelle in dieselben Stapel */
   drawThrowArc();
   drawFx();
   drawBuildGhost();

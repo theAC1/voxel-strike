@@ -91,8 +91,8 @@ function updateLoot(dt){
 function canUseLoot(l){
   switch(l.k){
     case 'ammo':return Object.values(inv.weapons).some(w=>{const d=WEAPONS[w.id];return d.kind!=='melee'&&d.res!==Infinity&&w.res<wstat(w).resMax;});
-    case 'health':return P.hp<maxHp()||PR.med<MAX_MED;
-    case 'armor':return P.armor<maxArmor()||PR.cell<MAX_CELL;
+    case 'health':return P.hp<maxHp()||PR.med<medMax();
+    case 'armor':return P.armor<maxArmor()||PR.cell<cellMax();
     case 'grenade':{const t=l.t||'frag';return (inv.throw[t]|0)<throwMax(t);}
     default:return true;
   }
@@ -111,11 +111,11 @@ function applyLoot(l){
     case 'ammo':for(const id in inv.weapons)addAmmo(inv.weapons[id],1.5);popup('+Munition','ammo');sfx('pickup');break;
     case 'health':                                              /* bei vollem Leben wandert die Heilung als Medikit in den Rucksack */
       if(P.hp<maxHp()){healPlayer(35);popup('+35 LP','heal');}
-      else{PR.med=Math.min(MAX_MED,PR.med+1);popup('+Medikit (H)','heal');}
+      else{PR.med=Math.min(medMax(),PR.med+1);popup('+Medikit (H)','heal');}
       sfx('pickup');break;
     case 'armor':
       if(P.armor<maxArmor()){P.armor=Math.min(maxArmor(),P.armor+35);popup('+35 Schild','armor');}
-      else{PR.cell=Math.min(MAX_CELL,PR.cell+1);popup('+Schildzelle (J)','armor');}
+      else{PR.cell=Math.min(cellMax(),PR.cell+1);popup('+Schildzelle (J)','armor');}
       sfx('pickup');break;
     case 'grenade':{
       const t=has(THROW,l.t)?l.t:'frag';
