@@ -176,6 +176,7 @@ addMod('airMove',(v,dt,inp)=>{
 addMod('flags',v=>P.gliding?v|FLAG.GLIDE:v);
 on('shoot',()=>glideClose(GLIDE.lockShot));                          /* Werfen schliesst nicht: Bombenabwurf ist gewollt */
 on('died',()=>glideClose(0));
+on('downed',()=>glideClose(0));                                     /* Koop: «am Boden» kommt vor «died» */
 on('update',dt=>{
   if(GL.lock>0)GL.lock-=dt;
   if(P.dashT>0)glideClose(GLIDE.lockDash);
