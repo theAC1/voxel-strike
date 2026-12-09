@@ -1,15 +1,16 @@
 'use strict';
 /* ---------------- Audio (WebAudio, vollständig synthetisch) ---------------- */
-let AC=null,master=null,noiseBuf=null,lastGroan=0;
+let AC=null,master=null,musGain=null,noiseBuf=null,lastGroan=0;
 function initAudio(){
   if(AC){if(AC.state==='suspended')AC.resume();return;}
   try{
     AC=new (window.AudioContext||window.webkitAudioContext)();
     master=AC.createGain();master.connect(AC.destination);
+    musGain=AC.createGain();musGain.connect(AC.destination);        /* Lautstärke der Musik (26-music.js), neben der für Effekte */
     applyVolume();
   }catch(e){AC=null;}
 }
-function applyVolume(){if(master)master.gain.value=SET.vol*.42;}
+function applyVolume(){if(master)master.gain.value=SET.vol*.42;if(musGain)musGain.gain.setTargetAtTime(SET.mus*.42,AC.currentTime,.02);}
 function tone(type,f0,f1,dur,vol,delay){
   if(!AC||vol<=.002)return;
   const t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();

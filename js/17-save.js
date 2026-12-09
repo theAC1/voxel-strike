@@ -14,7 +14,7 @@ function loadSettings(){
   const s=lsGet(LS.set);
   if(!s||typeof s!=='object')return;
   const num=(k,a,b)=>{if(Number.isFinite(s[k]))SET[k]=clamp(s[k],a,b);};
-  num('sens',.2,3);num('fov',60,110);num('vol',0,1);num('dist',80,220);num('scale',.5,1);
+  num('sens',.2,3);num('fov',60,110);num('vol',0,1);num('mus',0,1);num('dist',80,220);num('scale',.5,1);
   for(const k of ['bloom','bob','autosave'])if(typeof s[k]==='boolean')SET[k]=s[k];
   if(typeof s.name==='string')SET.name=cleanName(s.name);
 }

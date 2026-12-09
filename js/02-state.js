@@ -22,7 +22,7 @@ const BUY={};                             /* weitere Automaten-Artikel: k -> fn(
 const FLAG={CROUCH:1,DEAD:2,DOWN:4,GLIDE:8,CARRY:16,DRONE:32,DRONE_OFF:64};
 
 /* Einstellungen (werden in localStorage gespeichert) */
-const SET={sens:1,fov:80,vol:.7,dist:150,bloom:true,scale:1,bob:true,name:'Spieler',autosave:true};
+const SET={sens:1,fov:80,vol:.7,mus:.5,dist:150,bloom:true,scale:1,bob:true,name:'Spieler',autosave:true};
 
 /* Kamera */
 let yaw=0,pitch=0,kick=0,kickYaw=0,shake=0,camRoll=0,fovCur=80,fovPunch=0,bobU=0,walkPhase=0,landDip=0;
