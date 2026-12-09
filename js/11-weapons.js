@@ -370,6 +370,7 @@ function explodeBarrel(x,y,z,by){
 /* Explosion kommt bei jedem Spieler an: Effekt + eigener Schaden/Rückstoss */
 function onBoom(d){
   explosionFx(d.x,d.y,d.z,d.r,d.k);
+  fire('boom',d);
   if(d.by===-1||!(d.dmg>0)||P.dead)return;
   const dx=P.x-d.x,dy=P.y+.9-d.y,dz=P.z-d.z,dist=Math.hypot(dx,dy,dz),reach=d.r+.5;
   if(dist>=reach)return;

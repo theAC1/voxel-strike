@@ -13,6 +13,7 @@
      waveCleared(n)        Welle überstanden (nur Host/Solo, vor dem Autosave)
      waveClear(n,makellos) Welle überstanden (bei allen)
      kill(d)               Gegner gestorben (bei allen) · d={id,ty,x,y,z,by,h,el,v}
+     boom(d)               Explosion kommt an (bei allen, vor dem eigenen Schaden) · d={x,y,z,r,dmg,by,k,st}
      myKill(d)             Gegner durch den eigenen Spieler getötet
      hit(e,info)           eigener Treffer · info={dmg,head,inst,blocked,x,y,z,dir}
      shoot(inst,d)         eigener Schuss aus einer Schusswaffe (nicht Nahkampf, nicht Wurf)
@@ -35,6 +36,7 @@
    Rechenwerte  addMod(name,fn(v,a,b)->v) – abgefragt mit mod(name,v,a,b)
      maxHp · maxArmor · throwMax(v,sorte) · boomMul · dashCd · medMax · cellMax · medHeal · regenCap · moveSpeed · airJumps
      dmgOut(v,waffe) · magSize(v,waffe) · reload(v,waffe) · headMul(v,waffe) · hitDmg(v,gegner,info)
+     enemyDmg(v,gegner,von) – Schaden an einem Gegner bei der Authority, aus jeder Quelle (von = Spieler-ID, 0 Gegner, -1 Geschütz)
      goDown(false) – true = Modul übernimmt den Tod (Koop: am Boden) · deadPrompt(text) · nameTag(text,mitspieler)
      price(v,artikel) · upgradeCost(v,waffe) · shardGain · xpGain · waveXp(v,welle)
      waveBudget(v,welle,spieler) · waveQueue(liste,welle,spieler) · eliteChance · variant(v,x,z) · interT(v,welle)
