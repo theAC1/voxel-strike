@@ -44,11 +44,11 @@ window.addEventListener('load',()=>setTimeout(()=>{
     eq(MUT_ORDER.length,10);eq(LS.daily,'voxelstrike.daily');
     eq(MUT_ORDER.map(k=>MUTATORS[k].name).join(' | '),'Nur Kopfschüsse | Leichte Schwerkraft | Doppelte Bosse | Kein Automat | Sprengstoffwoche | Ewige Nacht | Zerbrechlich | Pazifist am Bau | Eine Variante | Schnelle Wellen');
     for(const k of MUT_ORDER)ok(MUTATORS[k].desc.length>10,'Beschreibung '+k);
-    eq(dailyModes().join(),'waves,hardcore','heute spielbare Modi mit Wellen');
-    MODES.core.soon=false;const withCore=dailyModes().join();MODES.core.soon=true;
-    eq(withCore,'waves,core,hardcore','Kernverteidigung kommt von selbst dazu');
-    MODES.expedition.soon=false;const withExp=dailyModes().join();MODES.expedition.soon=true;
-    eq(withExp,'waves,hardcore','Expedition hat keine Wellen');
+    eq(dailyModes().join(),'waves,core,hardcore','heute spielbare Modi mit Wellen');
+    MODES.core.soon=true;const noCore=dailyModes().join();delete MODES.core.soon;
+    eq(noCore,'waves,hardcore','ein gesperrter Modus fällt weg');
+    const withExp=dailyModes().join();
+    ok(!MODES.expedition.soon&&!withExp.includes('expedition'),'Expedition hat keine Wellen');
     ok(!has(MODES,'daily')&&MODE_ORDER.length===4,'kein eigener Modus');
     ok(DAILY_KITS.length>=8&&DAILY_KITS.every(k=>k.w.every(id=>has(WEAPONS,id))),'Ausrüstungen kennen ihre Waffen');
     eq(typeof dailyNoDevices,'function');eq(dailyNoDevices(),false);
@@ -63,9 +63,9 @@ window.addEventListener('load',()=>setTimeout(()=>{
       ok(S.muts.length===2&&S.muts[0]!==S.muts[1]&&S.muts.every(k=>has(MUTATORS,k)),'zwei verschiedene Sonderregeln am '+S.date);
       ok(dailyModes().includes(S.mode)&&S.variant>=1&&S.variant<VARIANTS.length,'Modus und Variante am '+S.date);
       if(prev){ok(S.seed!==prev.seed,'Seed wechselt');ok(S.muts.join()!==prev.muts.join(),'Sonderregeln wechseln');ok(S.kit!==prev.kit,'Ausrüstung wechselt');}
-      prev=S;modes.add(S.mode);S.muts.forEach(k=>muts.add(k));kits.add(DAILY_KITS.indexOf(S.kit));
+      ok(S.mode!=='core'||!S.muts.includes('pacifist'),'Kernverteidigung ohne Bauverbot am '+S.date);prev=S;modes.add(S.mode);S.muts.forEach(k=>muts.add(k));kits.add(DAILY_KITS.indexOf(S.kit));
     }
-    eq(modes.size,2,'beide Modi kommen vor');eq(muts.size,10,'alle Sonderregeln kommen vor');eq(kits.size,DAILY_KITS.length,'alle Ausrüstungen kommen vor');
+    eq(modes.size,3,'alle drei Modi kommen vor');eq(muts.size,10,'alle Sonderregeln kommen vor');eq(kits.size,DAILY_KITS.length,'alle Ausrüstungen kommen vor');
     return a.mode+' · '+a.muts.join('+')+' · '+kitText(a);
   });
   T('datum: UTC, wechsel um mitternacht',()=>{
