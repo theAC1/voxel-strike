@@ -144,10 +144,11 @@ function hostOnState(m){
   o.tx=clamp(d[0],0,WX);o.ty=clamp(d[1],-5,WY+30);o.tz=clamp(d[2],0,WZ);o.yaw=d[3];o.pitch=clamp(d[4],-1.6,1.6);
   if(has(WEAPONS,d[5]))o.w=d[5];
   o.fl=d[6]|0;o.hp=clamp(+d[7]||0,0,100);o.score=Math.max(0,d[8]|0);o.kills=Math.max(0,d[9]|0);o.lvl=clamp(d[10]|0,1,MAX_LEVEL);
+  o.rl=clamp(d[11]|0,0,99);
 }
 function sendSnapshot(){
-  const ps=[[NET.id,r2(P.x),r2(P.y),r2(P.z),r2(yaw),r2(pitch),inv.cur,playerFlags(),hpPct(),G.score,G.kills,PR.lvl]];
-  for(const o of NET.players.values())ps.push([o.id,r2(o.tx),r2(o.ty),r2(o.tz),r2(o.yaw),r2(o.pitch),o.w,o.fl,o.hp,o.score,o.kills,o.lvl]);
+  const ps=[[NET.id,r2(P.x),r2(P.y),r2(P.z),r2(yaw),r2(pitch),inv.cur,playerFlags(),hpPct(),G.score,G.kills,PR.lvl,relicCount()]];
+  for(const o of NET.players.values())ps.push([o.id,r2(o.tx),r2(o.ty),r2(o.tz),r2(o.yaw),r2(o.pitch),o.w,o.fl,o.hp,o.score,o.kills,o.lvl,o.rl|0]);
   const es=enemies.filter(e=>!e.dead).map(e=>[e.id,ENEMY_TYPES.indexOf(e.type),r2(e.x),r2(e.y),r2(e.z),r2(e.yaw),
     Math.max(0,Math.round(e.hp/e.maxHp*100)),(e.elite?1:0)|(e.atk>.3?2:0)|(e.fuse>0?4:0)|(e.burnT>0?8:0)|(e.slowT>0?16:0)|((e.v&7)<<5)]);
   netSend({t:'s',p:ps,e:es,g:gameSnap()});
@@ -193,7 +194,7 @@ function clientOnSnap(m){
     if(!o){o=newRemote(id,NET.names.get(id)||'Spieler');o.x=a[1];o.y=a[2];o.z=a[3];NET.players.set(id,o);}
     o.tx=a[1];o.ty=a[2];o.tz=a[3];o.yaw=+a[4]||0;o.pitch=+a[5]||0;
     if(has(WEAPONS,a[6]))o.w=a[6];
-    o.fl=a[7]|0;o.hp=+a[8]||0;o.score=a[9]|0;o.kills=a[10]|0;o.lvl=clamp(a[11]|0,1,MAX_LEVEL);
+    o.fl=a[7]|0;o.hp=+a[8]||0;o.score=a[9]|0;o.kills=a[10]|0;o.lvl=clamp(a[11]|0,1,MAX_LEVEL);o.rl=clamp(a[12]|0,0,99);
   }
   for(const id of [...NET.players.keys()])if(!seenP.has(id))NET.players.delete(id);
   const seenE=new Set(),byId=new Map(enemies.map(e=>[e.id,e]));
@@ -231,7 +232,7 @@ function netTick(dt){
     NET.sendT-=dt;
     if(NET.sendT<=0){
       NET.sendT=1/15;
-      netSend({t:'p',d:[r2(P.x),r2(P.y),r2(P.z),r2(yaw),r2(pitch),inv.cur,playerFlags(),hpPct(),G.score,G.kills,PR.lvl]});
+      netSend({t:'p',d:[r2(P.x),r2(P.y),r2(P.z),r2(yaw),r2(pitch),inv.cur,playerFlags(),hpPct(),G.score,G.kills,PR.lvl,relicCount()]});
     }
   }
 }

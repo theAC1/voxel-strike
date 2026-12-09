@@ -16,6 +16,11 @@
      myKill(d)             Gegner durch den eigenen Spieler getötet
      hit(e,info)           eigener Treffer · info={dmg,head,inst,blocked,x,y,z,dir}
      shoot(inst,d)         eigener Schuss aus einer Schusswaffe (nicht Nahkampf, nicht Wurf)
+     meleeHit(d)           Nahkampftreffer eines Gegners am eigenen Spieler · d={a,x,z,kb,st}
+     dash(dx,dz)           eigener Dash beginnt
+     land(vy)              eigener Spieler landet · vy = Fallgeschwindigkeit vor dem Aufprall (negativ)
+     thrown(sorte,pos,vel) Wurfgegenstand geworfen
+     crateOpen(x,y,z)      eigener Spieler öffnet eine Kiste (vor dem Wunsch 'open')
      died / respawn        eigener Spieler stirbt / steigt wieder ein
      downed / revived(von) eigener Spieler geht im Koop zu Boden / wird aufgehoben (27-coop.js; 'died' folgt erst nach der Frist)
      medUsed(n)            Medikit benutzt
@@ -30,13 +35,15 @@
    Rechenwerte  addMod(name,fn(v,a,b)->v) – abgefragt mit mod(name,v,a,b)
      maxHp · maxArmor · throwMax(v,sorte) · boomMul · dashCd · medMax · cellMax · medHeal · regenCap · moveSpeed · airJumps
      dmgOut(v,waffe) · magSize(v,waffe) · reload(v,waffe) · headMul(v,waffe) · hitDmg(v,gegner,info)
-     dmgIn(v,selbst) · surviveDeath(false) · respawnT · flags (Bits aus FLAG)
      goDown(false) – true = Modul übernimmt den Tod (Koop: am Boden) · deadPrompt(text) · nameTag(text,mitspieler)
      price(v,artikel) · upgradeCost(v,waffe) · shardGain · xpGain · waveXp(v,welle)
      waveBudget(v,welle,spieler) · waveQueue(liste,welle,spieler) · eliteChance · variant(v,x,z) · interT(v,welle)
      waveBanner(text,welle) · waveSub(text) · startBanner(text) · startLoot(true) · overRows(zeilen) · overTitle(text)
      airMove(false,dt,eingabe) -> true = Modul hat Luftsteuerung und Schwerkraft dieses Schritts selbst gerechnet (Gleiter)
      glideSink(v) = Sinken des Gleiters in m/s · glidePush([x,z]) = Schub des Windes auf den Gleiter in m/s
+     dmgIn(v,selbst) · boomDmgIn(v,d,feindlich) · surviveDeath(false) · respawnT · flags (Bits aus FLAG)
+     grapple(false,treffer)->true, wenn das Modul den Haken verbraucht · projOpts(o,sorte) eigenes Projektil, o={dmg,r,bp}
+     scoreHead(spalten) · scoreRow(zeile,mitspieler|null) Punktetafel
 
    Tabellen  REQ[k]=fn(d,from) · EV[k]=fn(d) · FX[k]=fn(d) · KEYDOWN/KEYUP[code]=fn(e) · MOUSEDOWN[taste]=fn(e)
              INTERACT.push(fn()->bool) · PROMPTS.push(fn()->text) · BUY[k]=fn()->bool (+ Eintrag in SHOP)

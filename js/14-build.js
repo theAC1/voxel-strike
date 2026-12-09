@@ -10,7 +10,7 @@ function interact(){
   for(const f of INTERACT)if(f())return;                           /* Module zuerst (Mitspieler aufheben, Reaktor, Auftragstafel …) */
   if(!look||look.t>4.6)return;
   const t=getB(look.x,look.y,look.z);
-  if(t===B.CRATE)request('open',{x:look.x,y:look.y,z:look.z});
+  if(t===B.CRATE){fire('crateOpen',look.x,look.y,look.z);request('open',{x:look.x,y:look.y,z:look.z});}
   else if(t===B.SHRINE)request('shrine',{x:look.x,y:look.y,z:look.z});
   else if(t===B.VENDOR)openInventory('shop',true);
 }

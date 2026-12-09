@@ -127,6 +127,7 @@ function postMove(res,pvy,mf,inp){
   if(res.grounded&&!P.grounded){
     if(pvy<-8){landDip=Math.min(.35,-pvy*.014);sfx('land',clamp(-pvy/20,.2,1));}
     if(pvy<-22&&!P.inWater&&ufx!=='bounce')damagePlayer((-pvy-22)*4.5,P.x,P.z,true);
+    fire('land',pvy);
   }
   P.grounded=res.grounded;
   P.onIce=ufx==='slip';P.onMud=ufx==='slow';P.onLava=ufx==='burn';
@@ -170,12 +171,14 @@ function tryDash(wx,wz){
   if(!dx&&!dz){dx=-Math.sin(yaw);dz=-Math.cos(yaw);}
   P.dashX=dx;P.dashZ=dz;P.dashT=.15;P.dashCd=dashCdMax();P.sliding=false;fovPunch=14;
   sfx('dash');
+  fire('dash',dx,dz);
 }
 function startGrapple(){
   const g=P.grapple;
   if(g.on||g.cd>0||P.dead||state!=='playing')return;
   computeViewBasis();
   const h=rayVoxel(eyeX,eyeY,eyeZ,viewDir[0],viewDir[1],viewDir[2],48);
+  if(mod('grapple',false,h))return;                               /* Modul hat den Haken verbraucht (z. B. Gegner herangerissen) */
   if(!h){sfx('empty');return;}
   g.on=true;g.t=0;g.x=eyeX+viewDir[0]*h.t;g.y=eyeY+viewDir[1]*h.t;g.z=eyeZ+viewDir[2]*h.t;
   sfx('grapple');

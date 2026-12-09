@@ -1,1 +1,69 @@
-/* relics */
+/* Hardcore-Modus: Reliktwahl, Reliktleiste im HUD, Inventar-Reiter «Relikte»
+   --rc = Farbe des Relikts (Seltenheit oder Fluch), wird je Karte per JavaScript gesetzt */
+
+/* ---------- Karte (Auswahl und Inventar) ---------- */
+.rel-card{--rc:#c3ccd6;position:relative;display:flex;flex-direction:column;gap:8px;text-align:left;padding:14px 14px 12px;color:#eef2f7;
+  font:inherit;border:1px solid rgba(255,255,255,.12);border-top:3px solid var(--rc);border-radius:6px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--rc) 13%,rgba(12,17,26,.96)),rgba(9,13,20,.96) 62%)}
+.rel-head{display:flex;align-items:center;gap:10px}
+.rel-tag{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:5px;
+  border:2px solid var(--rc);color:var(--rc);background:color-mix(in srgb,var(--rc) 16%,rgba(8,12,20,.9));
+  font-size:15px;font-weight:900;letter-spacing:.04em}
+.rel-ttl{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rel-name{font-size:16px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;line-height:1.1}
+.rel-meta{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--rc)}
+.rel-desc{margin:0;font-size:13px;line-height:1.42;opacity:.9}
+.rel-bad{margin:0;font-size:12.5px;line-height:1.4;font-weight:700;color:#ff8f9f}
+.rel-foot{margin-top:auto;padding-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.rel-stage{opacity:.72}
+.rel-pips{display:inline-flex;gap:4px}
+.rel-pips i{width:14px;height:6px;border-radius:2px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06)}
+.rel-pips i.on{background:var(--rc);border-color:var(--rc)}
+.rel-card.rel-curse{border-color:rgba(255,77,106,.34);border-top-color:var(--rc)}
+
+/* ---------- Auswahl-Bildschirm ---------- */
+#relPick{width:min(1080px,100%);display:flex;flex-direction:column;gap:16px;padding:20px 20px 16px;border-radius:6px;
+  border:1px solid rgba(255,255,255,.12);border-top:2px solid var(--accent);
+  background:linear-gradient(180deg,rgba(14,19,29,.95),rgba(9,13,20,.96));
+  box-shadow:0 24px 70px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(8px)}
+.rel-pickhead h2{margin:0;font-size:26px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.rel-pickhead p{margin:4px 0 0;font-size:13px;opacity:.8}
+.rel-pickhead .rel-timer{color:var(--warn);opacity:1;font-weight:700;min-height:18px}
+.rel-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+button.rel-card{min-height:236px;cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s}
+button.rel-card:hover,button.rel-card:focus-visible{transform:translateY(-4px);border-color:var(--rc);outline:none;
+  box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 22px color-mix(in srgb,var(--rc) 34%,transparent)}
+.rel-key{position:absolute;right:10px;top:10px;display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;
+  padding:0 5px;border-radius:3px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);
+  font:800 11px/1 inherit;color:#eef2f7}
+button.rel-card .rel-head{flex-direction:column;align-items:flex-start;gap:9px}      /* Kürzel oben, Name darunter: passt auch bei fünf Karten */
+button.rel-card .rel-name{overflow-wrap:anywhere}
+.rel-many .rel-name{font-size:14px;letter-spacing:.03em}
+.rel-pickfoot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:12px;border-top:1px solid rgba(255,255,255,.09);
+  font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.rel-pickfoot>span:first-child{opacity:.66;margin-right:4px}
+
+/* ---------- Reliktleiste im HUD ---------- */
+.rel-chip{--rc:#c3ccd6;position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:26px;border-radius:4px;
+  border:1px solid var(--rc);color:var(--rc);background:color-mix(in srgb,var(--rc) 14%,rgba(8,12,20,.78));
+  font-size:11px;font-weight:900;letter-spacing:.02em;text-shadow:none}
+.rel-chip i{position:absolute;right:-4px;bottom:-4px;min-width:13px;height:13px;padding:0 2px;border-radius:7px;background:var(--rc);color:#0b0f17;
+  font-style:normal;font-size:9px;font-weight:900;line-height:13px;text-align:center}
+#relicBar{left:14px;top:172px;display:flex;flex-wrap:wrap;gap:7px 6px;max-width:240px}
+
+/* ---------- Inventar-Reiter ---------- */
+#inv .inv-x-relics{display:flex;flex-direction:column;gap:12px}
+#inv .rel-banner{padding:8px 12px;border-radius:4px;font-size:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09)}
+#inv .rel-banner b{color:var(--accent);font-weight:900}
+#inv .rel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:10px}
+#inv .rel-sub{margin:4px 0 -4px;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.6}
+#inv .rel-rest .rel-card{opacity:.5;padding:10px 12px}
+#inv .rel-rest .rel-tag{width:32px;height:32px;font-size:12px}
+#inv .rel-rest .rel-name{font-size:13.5px}
+#inv .rel-rest .rel-desc,#inv .rel-rest .rel-bad{font-size:12px}
+
+@media (max-width:860px){
+  #relPick{padding:14px}
+  button.rel-card{min-height:0}
+}

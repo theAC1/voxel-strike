@@ -70,6 +70,7 @@ function handleEv(k,d){
       damagePlayer(+d.a||0,+d.x,+d.z);
       if(d.st)applyStatus(d.st);
       if(d.kb&&!P.dead){const dx=P.x-d.x,dz=P.z-d.z,l=Math.hypot(dx,dz)||1;P.vx+=dx/l*d.kb;P.vz+=dz/l*d.kb;P.vy+=d.kb*.35;}
+      fire('meleeHit',d);
       break;
     case 'banner':showBanner(String(d.a||''),String(d.b||''),+d.ms||2500);if(d.s)sfx(d.s);if(d.w)G.waveHit=false;break;
     case 'wave':onWaveClear(d);break;
