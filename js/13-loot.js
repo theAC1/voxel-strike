@@ -89,6 +89,8 @@ function updateLoot(dt){
   if(isAuth())for(const id of expired)emitEv('lootDel',{id,by:0});
 }
 function canUseLoot(l){
+  const x=mod('lootCan',null,l);
+  if(x!==null)return x;
   switch(l.k){
     case 'ammo':return Object.values(inv.weapons).some(w=>{const d=WEAPONS[w.id];return d.kind!=='melee'&&d.res!==Infinity&&w.res<wstat(w).resMax;});
     case 'health':return P.hp<maxHp()||PR.med<medMax();
@@ -106,6 +108,7 @@ function addAmmo(w,mags){
 function weaponLabel(w){return RARITY[w.rar].name+' · '+WEAPONS[w.id].name+(w.lvl?' +'+w.lvl:'')+(w.affix?' ['+AFFIX[w.affix].name+']':'');}
 function applyLoot(l){
   G.stats.looted++;
+  if(mod('lootApply',false,l))return;
   switch(l.k){
     case 'weapon':applyWeaponLoot(l.w);break;
     case 'ammo':for(const id in inv.weapons)addAmmo(inv.weapons[id],1.5);popup('+Munition','ammo');sfx('pickup');break;

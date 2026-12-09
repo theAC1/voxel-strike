@@ -1,6 +1,7 @@
 'use strict';
 /* ---------------- Waffen, Projektile, Explosionen ---------------- */
 const adsOf=id=>(has(WEAPONS,id)&&WEAPONS[id].ads)||null;
+const FIRE_KIND={};                 /* weitere Feuerarten: kind -> fn(inst,d,dt), aufgerufen, sobald die Waffe bereit ist */
 /* Werte einer Waffe inkl. Seltenheit, Zusatz, Verbesserungsstufe, Fähigkeiten und Segen */
 function wstat(w){
   const d=WEAPONS[w.id],lvl=w.lvl|0,big=(w.affix==='mag'?1.5:1)*(1+.06*lvl);
@@ -65,6 +66,7 @@ function updateWeapons(dt){
   if(W.reloading){W.reloadT-=dt;if(W.reloadT<=0)finishReload(inst);}
   fireBufT-=dt;
   if(build.on||state!=='playing'||W.cd>0||W.switchT>0||W.aimThrow)return;
+  if(has(FIRE_KIND,d.kind)){FIRE_KIND[d.kind](inst,d,dt);return;}
   if(d.kind==='melee'){if(firing)meleeSwing(inst,d);return;}
   if(W.reloading)return;
   /* Dauerfeuer: Taste halten · Einzelfeuer: ein Klick, kurz gepuffert */
@@ -309,6 +311,7 @@ function stepProj(p,D,dt){
 }
 function projImpact(p){
   if(!p.auth)return;
+  if(mod('projHit',false,p))return;
   if(p.kind==='supply'){
     spawnLoot(rollLoot('supply',p.x,p.z),p.x,p.y+.6,p.z);
     emitEv('boom',{x:r2(p.x),y:r2(p.y),z:r2(p.z),r:2,dmg:0,by:-1,k:'supply'});

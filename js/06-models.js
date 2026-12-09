@@ -538,6 +538,7 @@ function drawTurret(t){
 function drawLootItem(l){
   const y=l.y+.45+Math.sin(l.age*3+l.id)*.08,spin=l.age*2+l.id;
   if(LOOT_LIFE-l.age<8&&Math.floor(l.age*6)%2===0)return;
+  if(mod('lootDraw',false,l,y))return;
   let rar=0;
   switch(l.k){
     case 'weapon':rar=l.w.rar;drawGunWorld(batOpaque,WEAPONS[l.w.id],rar,l.x,y+.15,l.z,spin,.2,1.5,-.1);break;

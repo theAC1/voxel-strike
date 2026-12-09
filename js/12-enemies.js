@@ -33,7 +33,7 @@ function makeEnemy(type,x,y,z,elite,v){
     burnT:0,burnBy:0,burnTick:0,slowT:0};
 }
 /* Tempo inkl. Frost-Verlangsamung */
-const espeed=e=>e.speed*(e.slowT>0?(ENEMY[e.type].boss?.7:.4):1);
+const espeed=e=>mod('enemySpeed',e.speed*(e.slowT>0?(ENEMY[e.type].boss?.7:.4):1),e);
 /* Freie Stelle 22–38 m von einem der Ziele entfernt, aber nicht direkt neben einem Spieler */
 function findSpawnSpot(type,ts){
   const D=ENEMY[type];
