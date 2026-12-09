@@ -21,6 +21,7 @@ const CO={down:false,bleed:false,safeT:-9,graceT:0,rev:null,pingT:-9,myPings:[],
 const coopOn=()=>NET.mode!=='solo';
 const coopName=id=>id===NET.id?cleanName(SET.name):(NET.names.get(id)||(NET.players.get(id)||{}).name||'Spieler');
 const coopNow=()=>performance.now()/1000;
+const reviveT=by=>mod('reviveT',COOP.reviveT,by);              /* Dauer des Aufhebens je Helfer */
 const hostSt=id=>{let s=CO.st.get(id);if(!s)CO.st.set(id,s={pings:[],pingT:-9,n:-1,rev:null,revT:-9});return s;};
 /* Ort und Zustand eines Spielers, wie der Host sie kennt */
 function hostView(id){
@@ -102,7 +103,7 @@ function updateRevive(dt){
   else if(!keys.KeyE||state!=='playing')stopRevive('Aufheben abgebrochen');
   else if(P.lastHitT>r.t0)stopRevive('Getroffen – Aufheben abgebrochen');
   else if(Math.hypot(o.x-P.x,o.y-P.y,o.z-P.z)>COOP.reviveR+.4)stopRevive('Zu weit weg – Aufheben abgebrochen');
-  else if((r.t+=dt)>=COOP.reviveT){CO.rev=null;request('revive',{id:r.id,p:1});}
+  else if((r.t+=dt)>=reviveT(NET.id)){CO.rev=null;request('revive',{id:r.id,p:1});}
 }
 
 /* ---------- Aufheben: Host prüft, alle erfahren es ---------- */
@@ -123,7 +124,7 @@ REQ.revive=(d,from)=>{
   }
   const r=st.rev;
   /* Dauer: die Spielzeit läuft nie schneller als die echte Zeit, darum zählt die grössere der beiden Spannen */
-  if(!r||r.id!==id||Math.max(time-r.t0,coopNow()-r.w0)<COOP.reviveT-.3){
+  if(!r||r.id!==id||Math.max(time-r.t0,coopNow()-r.w0)<reviveT(from)-.3){
     if(r&&r.id===id)emitEv('msg',{to:from,t:'Aufheben nicht gelungen – nochmals versuchen'});
     drop();return;
   }
@@ -337,10 +338,10 @@ on('hud',()=>{
   if(!CO.bar&&UI.hud){CO.bar=el('div','hidden');CO.bar.id='coopBar';CO.bar.append(el('i'));UI.hud.append(CO.bar);}
   if(!CO.bar)return;
   let f=-1,up=false;
-  if(CO.rev){f=CO.rev.t/COOP.reviveT;up=true;}
+  if(CO.rev){f=CO.rev.t/reviveT(NET.id);up=true;}
   else if(CO.down&&!G.over){
     const h=CO.help.get(NET.id);
-    if(h){f=(time-h.t0)/COOP.reviveT;up=true;}else f=P.downT/COOP.downT;
+    if(h){f=(time-h.t0)/reviveT(h.by);up=true;}else f=P.downT/COOP.downT;
   }
   CO.bar.classList.toggle('hidden',f<0);
   CO.bar.classList.toggle('up',up);

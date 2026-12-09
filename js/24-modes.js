@@ -31,6 +31,9 @@
      hud(dt) / hudSlow     HUD je Bild / alle 0,2 s
      minimap(dot,ctx,k)    Minikarte: dot(x,z,farbe,grösse)
      draw(weite)           eigene Modelle in die Stapel batOpaque/batGlow zeichnen
+     startKit              Startausrüstung ist verteilt (Ende von giveStartKit(); ein geladener Stand überschreibt sie danach)
+     export(d) / import(d) Spielstand-Datei: d vor dem Herunterladen ergänzen bzw. nach der Prüfung auslesen (36-profile.js)
+     missionDone / vaultCleared   Auftrag erfüllt / Gewölbe ausgeräumt (Expedition, Gewölbe) – das Profil schreibt dafür Marken gut
 
    Rechenwerte  addMod(name,fn(v,a,b)->v) – abgefragt mit mod(name,v,a,b)
      maxHp · maxArmor · throwMax(v,sorte) · boomMul · dashCd · medMax · cellMax · medHeal · regenCap · moveSpeed · airJumps
@@ -44,6 +47,11 @@
      dmgIn(v,selbst) · boomDmgIn(v,d,feindlich) · surviveDeath(false) · respawnT · flags (Bits aus FLAG)
      grapple(false,treffer)->true, wenn das Modul den Haken verbraucht · projOpts(o,sorte) eigenes Projektil, o={dmg,r,bp}
      scoreHead(spalten) · scoreRow(zeile,mitspieler|null) Punktetafel
+     enemyDmg(v,gegner,von) Schaden, den ein Gegner beim Host nimmt (Markierung) · mineSpeed(1) Fortschritt je Schlag der Hacke
+     dashUse(v) Abklingzeit, die ein Dash auslöst (zweite Ladung) · viewBob(v) Wippen des Blicks beim Laufen · reviveT(v,helfer) Dauer des Aufhebens
+     shopLock(null,artikel) -> Text = Artikel ist am Automaten gesperrt (Grund; Anzeige und Kaufknopf in _invShop(), buyItem() selbst prüft nicht)
+     playerCol(rgb,mitspieler) Farbe der Figur
+     modePick(false,modus,art) -> true = Modul übernimmt nach der Moduswahl (Klassenwahl) · art = 'solo' | 'host'
 
    Tabellen  REQ[k]=fn(d,from) · EV[k]=fn(d) · FX[k]=fn(d) · KEYDOWN/KEYUP[code]=fn(e) · MOUSEDOWN[taste]=fn(e)
              INTERACT.push(fn()->bool) · PROMPTS.push(fn()->text) · BUY[k]=fn()->bool (+ Eintrag in SHOP)
@@ -67,6 +75,7 @@ function renderModes(){
     b.append(el('h3','',m.name),el('p','',m.desc),el('small','',m.soon?'folgt':(best?'Bestwert '+fmt(best)+' Punkte':'noch kein Bestwert')));
     b.addEventListener('click',()=>{
       sfx('ui');
+      if(mod('modePick',false,id,modeKind))return;
       if(modeKind==='host'){showScreen('multi');hostGame(false,id);}
       else startSolo(id);
     });
