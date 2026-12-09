@@ -441,7 +441,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
   });
   T('host: ausgeschieden, rückkehr nach der welle mit halbem leben',()=>{
     rel({});RL.pend=[];enemies=[];loot=[];onNetMessage(gp(4,0,0));step(2);P.hp=50;damagePlayer(999,P.x,P.z);      /* loot=[]: herumliegende Heilung würde das Ergebnis verfälschen */
-    eq(P.dead,true);eq(P.respawnT,Infinity);eq(G.over,false);eq(state,'playing');step(30);eq(P.dead,true,'steigt von selbst wieder ein');
+    eq(P.dead,true);step(800);/* Koop: erst 25 s am Boden, dann ausgeschieden */eq(P.respawnT,Infinity);eq(G.over,false);eq(state,'playing');step(30);eq(P.dead,true,'steigt von selbst wieder ein');
     G.interT=0;onNetMessage(gp(4,0,0));step(2);eq(G.waveState,'combat');G.queue=[];enemies=[];step(1);
     eq(P.dead,false);eq(P.hp,50);eq(RL.pend.length,1,'Rückkehrer wählt nicht');G.interT=1e6;RL.pend=[];
     rel({glass:1});damagePlayer(999,P.x,P.z);eq(P.dead,true);fire('waveClear',G.wave,false);eq(P.hp,25,'halbes Leben mit Glaskanone');RL.pend=[];rel({});
@@ -484,7 +484,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     ok(q.some(m=>m.k==='rpull'&&m.d.id===901),'rpull packt den vordersten');ok(!q.some(m=>m.k==='rpull'&&m.d.id===904),'rpull durch einen Gegner hindurch');ok(q.some(m=>m.k==='rcrate'&&m.d.n===2&&m.d.x===5),'rcrate');
     /* Effekt des Hosts und Rückkehr als Gast */
     onNetMessage({t:'e',k:'fx',d:{k:'rboom',x:P.x,y:P.y,z:P.z-4,r:2.5}});for(const bad of [{k:'rboom'},{k:'rboom',x:'a',y:null,z:{}},{k:'rboom',x:1,y:2,z:3,r:'x'}])onNetMessage({t:'e',k:'fx',d:bad});
-    rel({});RL.pend=[];P.hp=30;damagePlayer(999,P.x,P.z);eq(P.dead,true);eq(P.respawnT,Infinity);eq(state,'playing');
+    rel({});RL.pend=[];P.hp=30;damagePlayer(999,P.x,P.z);eq(P.dead,true);step(800);/* Koop: erst 25 s am Boden, dann ausgeschieden */eq(P.respawnT,Infinity);eq(state,'playing');
     onNetMessage({t:'e',k:'wave',d:{n:5}});eq(P.dead,false);eq(P.hp,50);eq(RL.pend.length,1);
     eq(saveGame('run',true),false,'Gast speichert');RL.pend=[];render();updateHUD(.3);
     return ks.join(' ').slice(0,260);
