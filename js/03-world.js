@@ -448,6 +448,7 @@ function buildCamp(c){
   }
   put(0,1,0,B.VENDOR);put(1,1,0,B.CRATE);
   put(3,-1,0,B.LOG);put(3,-1,1,B.LOG);put(3,-1,2,B.LAMP);
+  fire('camp',at,y,put);
 }
 /* Schrein: Sockel 5×5, Podest 3×3, darauf der Schreinblock; an den Ecken 2–4 niedrige Säulen */
 function buildShrine(rnd,s){

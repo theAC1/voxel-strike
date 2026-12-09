@@ -368,6 +368,22 @@ function tilePainters(rnd){
     sandstone:each((put,x,y)=>{
       const row=y+(hash2(x>>2,0,71)<.5?1:0);
       put(x,y,sh(row%5===4?[176,146,90]:(row%5<2?[220,194,132]:[204,176,112]),1+(rnd()*2-1)*.06));}),
+    /* --- Expedition (ohne rnd, damit die Texturen danach unverändert bleiben) --- */
+    board_side:each((put,x,y)=>{
+      const edge=x===0||y===0||x===15||y===15,n1=x>=2&&x<=6&&y>=2&&y<=6,n2=x>=9&&x<=13&&y>=3&&y<=8,n3=x>=3&&x<=8&&y>=9&&y<=13;
+      const pin=(x===4&&y===2)||(x===11&&y===3)||(x===5&&y===9),ln=(n1||n2||n3)&&y%2===0&&x%5!==1;
+      put(x,y,sh(pin?[214,58,50]:(edge?[84,60,36]:(n1?[236,230,206]:(n2?[232,214,150]:(n3?[204,226,232]:[168,128,84])))),ln?.8:.94+hash2(x,y,81)*.1));}),
+    bench_side:each((put,x,y)=>{
+      const leg=x<=2||x>=13,dr=x>=5&&x<=10&&y>=6&&y<=9;
+      const c=y<3?[112,82,48]:(leg?[92,68,40]:(y>=12?[34,27,22]:(dr?((x===7||x===8)&&y===7?[214,204,172]:[124,90,52]):[152,114,68])));
+      put(x,y,sh(c,y===3?.8:.94+hash2(x,y,83)*.1));}),
+    bench_top:each((put,x,y)=>{
+      const pap=x>=4&&x<=10&&y>=8&&y<=13,saw=y===4&&x>=3&&x<=9,grip=y>=3&&y<=5&&x>=10&&x<=12;
+      const c=grip?[96,60,34]:(saw?[178,184,194]:(pap?(x===7||y===10?[214,232,250]:[76,128,196]):(y%4===3?[122,90,52]:[164,124,74])));
+      put(x,y,sh(c,.94+hash2(x,y,85)*.1));}),
+    mast_side:each((put,x,y)=>{
+      const edge=x===0||x===15||y===0||y===15,cross=x===y||x===15-y||x===y+1||x===14-y,box=x>=6&&x<=9&&y>=6&&y<=9;
+      put(x,y,sh(box?((x===7||x===8)&&(y===7||y===8)?[120,34,30]:[30,34,40]):(edge?[104,112,126]:(cross?[128,138,154]:[46,52,62])),.94+hash2(x,y,87)*.1));}),
     /* --- ab hier leuchtende Texturen (siehe TILES) --- */
     lava:each((put,x,y)=>{
       const f=.5+.5*Math.sin(x*.9+Math.sin(y*.7)*2.2)*Math.cos(y*.8+Math.sin(x*.6)*1.7);
@@ -380,6 +396,16 @@ function tilePainters(rnd){
       put(x,y,d<2.2?[214,255,236]:(sq(x,y)>6.5?[26,96,88]:(lam?[130,255,214]:[34,142,124])));}),
     shrine_top:each((put,x,y)=>{
       const d=sq(x,y),cross=(x===y||x===15-y)&&d<4;
-      put(x,y,d>6.5?[58,32,108]:((d>4&&d<5.5)||cross?[232,184,255]:[150,84,232]));})
+      put(x,y,d>6.5?[58,32,108]:((d>4&&d<5.5)||cross?[232,184,255]:[150,84,232]));}),
+    /* --- Expedition, leuchtend --- */
+    nest:each((put,x,y)=>{
+      const hot=hash2(x>>2,y>>2,91)<.3&&(x&3)>0&&(x&3)<3&&(y&3)>0&&(y&3)<3,vein=(x+((y*3)>>2))%5===0;
+      put(x,y,sh(hot?[255,150,60]:(vein?[130,34,58]:[44,18,32]),.9+hash2(x,y,93)*.2));}),
+    mast_on:each((put,x,y)=>{
+      const edge=x===0||x===15||y===0||y===15,cross=x===y||x===15-y||x===y+1||x===14-y,box=x>=5&&x<=10&&y>=5&&y<=10;
+      put(x,y,box?((x+y)%2?[150,255,206]:[96,240,176]):(edge?[40,70,66]:(cross?[56,120,108]:[14,22,24])));}),
+    geode:each((put,x,y)=>{
+      const k=((x+y)>>2)+((x-y+16)>>2)*2,line=(x+y)%8===2||(x-y+16)%8===6;
+      put(x,y,sh(line?[255,244,204]:[[255,196,80],[236,146,38],[255,224,134],[208,108,28]][k%4],.95+hash2(x,y,95)*.1));})
   };
 }

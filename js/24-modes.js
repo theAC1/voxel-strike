@@ -36,6 +36,9 @@
      startKit              Startausrüstung ist verteilt (Ende von giveStartKit(); ein geladener Stand überschreibt sie danach)
      export(d) / import(d) Spielstand-Datei: d vor dem Herunterladen ergänzen bzw. nach der Prüfung auslesen (36-profile.js)
      missionDone / vaultCleared   Auftrag erfüllt / Gewölbe ausgeräumt (Expedition, Gewölbe) – das Profil schreibt dafür Marken gut
+     camp(at,y,put)        Weltgenerator baut das Startlager: at(u,v)->[x,z] · y = Boden · put(u,v,dy,block) ohne Änderungsprotokoll
+     harvest([x,y,z],block) eigener Spieler hat einen Block abgebaut (nach dem Wunsch 'edits')
+     missionDone(auftrag)  Auftrag der Expedition erfüllt (bei allen) · auftrag={id,k,bio,lv,rep,sh,rs,bp}
 
    Rechenwerte  addMod(name,fn(v,a,b)->v) – abgefragt mit mod(name,v,a,b)
      maxHp · maxArmor · throwMax(v,sorte) · boomMul · dashCd · medMax · cellMax · medHeal · regenCap · moveSpeed · airJumps
@@ -59,6 +62,9 @@
      shopLock(null,artikel) -> Text = Artikel ist am Automaten gesperrt (Grund; Anzeige und Kaufknopf in _invShop(), buyItem() selbst prüft nicht)
      playerCol(rgb,mitspieler) Farbe der Figur
      modePick(false,modus,art) -> true = Modul übernimmt nach der Moduswahl (Klassenwahl) · art = 'solo' | 'host'
+     lootValid(false,beute)->true = eigene Beuteart ist gültig (Prüfung bei allen) · waveLabel(text) Wellenangabe der Punktetafel
+     regenWorld(false)->true = newRun() erzeugt die Welt auch bei gleichem Seed neu (Lager hängt vom Modus ab)
+     pickOk(true,beute,von)->false = Host lehnt den Wunsch 'pick' dieses Spielers ab (Beute gehört jemand anderem)
 
    Tabellen  REQ[k]=fn(d,from) · EV[k]=fn(d) · FX[k]=fn(d) · KEYDOWN/KEYUP[code]=fn(e) · MOUSEDOWN[taste]=fn(e)
              INTERACT.push(fn()->bool) · PROMPTS.push(fn()->text) · BUY[k]=fn()->bool (+ Eintrag in SHOP)

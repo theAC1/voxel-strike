@@ -43,7 +43,7 @@ function validLoot(it){
   if(it.k==='mats')return BUILD_LIST.includes(it.b)&&it.n>0&&it.n<100;
   if(it.k==='shard')return it.n>0&&it.n<=200;
   if(it.k==='grenade')return it.t===undefined||has(THROW,it.t);
-  return it.k==='ammo'||it.k==='health'||it.k==='armor';
+  return it.k==='ammo'||it.k==='health'||it.k==='armor'||mod('lootValid',false,it);
 }
 function onLootAdd(d){
   if(!Array.isArray(d.l))return;
