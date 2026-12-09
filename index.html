@@ -7,6 +7,7 @@
 <title>VOXEL STRIKE</title>
 <link rel="stylesheet" href="vendor/daisyui.css">
 <link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/inventory.css">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -14,7 +15,8 @@
 <!-- ======================= HUD ======================= -->
 <div id="hud" class="hidden">
   <div id="vignette"></div>
-  <div id="scope"></div>
+  <div id="tint"></div>
+  <div id="scope"><span id="scopeInfo"></span></div>
   <div id="hitdir"></div>
   <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="hitmarker"></div>
@@ -31,9 +33,10 @@
   <div id="topRight">
     <canvas id="minimap" width="150" height="150"></canvas>
     <div id="hClock"></div>
+    <div id="hBiome"></div>
     <div id="fps"></div>
   </div>
-  <div id="bossBar" class="hidden"><span>KOLOSS</span><div class="bar"><i id="bossFill"></i></div></div>
+  <div id="bossBar" class="hidden"><span id="bossName">KOLOSS</span><div class="bar"><i id="bossFill"></i></div></div>
   <div id="killfeed"></div>
   <div id="banner"><div id="bannerMain"></div><div id="bannerSub"></div></div>
   <div id="popups"></div>
@@ -41,12 +44,17 @@
   <div id="nameTags"></div>
 
   <div id="vitals">
+    <div id="statusRow"></div>
+    <div id="lvlRow"><b id="hLvl">Stufe 1</b><div class="bar"><i id="xpFill"></i></div><span id="hShards">◆ 0</span></div>
+    <div id="hPts" class="hidden"></div>
     <div class="vbar armor"><i id="armorFill"></i><span id="armorText">0</span></div>
     <div class="vbar hp"><i id="hpFill"></i><span id="hpText">100</span></div>
     <div id="abilities">
       <div class="abil" id="abDash"><kbd class="kbd kbd-sm">Q</kbd><span>Dash</span><i></i></div>
       <div class="abil" id="abGrap"><kbd class="kbd kbd-sm">F</kbd><span>Haken</span><i></i></div>
-      <div class="abil" id="abGren"><kbd class="kbd kbd-sm">G</kbd><span id="hGren">2 Granaten</span></div>
+      <div class="abil" id="abGren"><kbd class="kbd kbd-sm">G</kbd><span id="hGren">2 Granate</span><kbd class="kbd kbd-sm">V</kbd></div>
+      <div class="abil" id="abMed"><kbd class="kbd kbd-sm">H</kbd><span id="hMed">1 Medikit</span></div>
+      <div class="abil" id="abCell"><kbd class="kbd kbd-sm">J</kbd><span id="hCell">0 Zelle</span></div>
       <div class="abil" id="abLamp"><kbd class="kbd kbd-sm">T</kbd><span>Licht</span></div>
     </div>
   </div>
@@ -58,9 +66,9 @@
   </div>
   <div id="slots"></div>
   <div id="buildBar" class="hidden"></div>
-  <div id="toasts"></div>
   <div id="scoreboard" class="hidden"></div>
 </div>
+<div id="toasts"></div>
 
 <!-- ======================= Menüs ======================= -->
 <div id="menu" class="overlay">
@@ -152,19 +160,24 @@
         <div><kbd class="kbd">Q</kbd><span>Dash (kurz unverwundbar)</span></div>
         <div><kbd class="kbd">F</kbd><span>Greifhaken (halten)</span></div>
         <div><kbd class="kbd">Linksklick</kbd><span>Schiessen · Hacke: schlagen und abbauen</span></div>
-        <div><kbd class="kbd">Rechtsklick</kbd><span>Zielen (Präzisionsgewehr) · im Baumodus: abbauen</span></div>
-        <div><kbd class="kbd">1</kbd>–<kbd class="kbd">7</kbd><kbd class="kbd">Mausrad</kbd><span>Waffe wählen</span></div>
+        <div><kbd class="kbd">Rechtsklick</kbd><span>Zielen mit Visier (alle Schusswaffen) · im Baumodus: abbauen</span></div>
+        <div><kbd class="kbd">Mausrad</kbd><span>Waffe wählen · im Zielfernrohr: Zoomstufe</span></div>
+        <div><kbd class="kbd">1</kbd>–<kbd class="kbd">7</kbd><span>Waffe direkt wählen</span></div>
         <div><kbd class="kbd">X</kbd><span>Letzte Waffe</span></div>
         <div><kbd class="kbd">R</kbd><span>Nachladen · im Baumodus: Form wechseln</span></div>
-        <div><kbd class="kbd">G</kbd><span>Granate werfen</span></div>
+        <div><kbd class="kbd">G</kbd><span>Wurfgegenstand: halten = Flugbahn, loslassen = werfen</span></div>
+        <div><kbd class="kbd">V</kbd><span>Wurfgegenstand wechseln (Granate, Molotow, Frost)</span></div>
+        <div><kbd class="kbd">I</kbd><span>Inventar: Waffen verbessern, Rucksack, Fähigkeiten</span></div>
+        <div><kbd class="kbd">H</kbd><kbd class="kbd">J</kbd><span>Medikit · Schildzelle benutzen</span></div>
         <div><kbd class="kbd">B</kbd><span>Baumodus an/aus</span></div>
-        <div><kbd class="kbd">E</kbd><span>Kiste öffnen</span></div>
+        <div><kbd class="kbd">E</kbd><span>Kiste öffnen · Schrein berühren · Automat (Shop)</span></div>
         <div><kbd class="kbd">T</kbd><span>Taschenlampe</span></div>
         <div><kbd class="kbd">Enter</kbd><span>Nächste Welle sofort starten</span></div>
         <div><kbd class="kbd">Tab</kbd><span>Punktetafel</span></div>
         <div><kbd class="kbd">Esc</kbd><span>Pause / Menü</span></div>
       </div>
-      <p class="muted">Tipp: Sprinten → Slide → Sprung behält den Schwung. Raketen und Sprungfelder schleudern dich hoch. Holzwände halten Schlurfer auf, aber keinen Brocken.</p>
+      <p class="muted">Tipp: Sprinten → Slide → Sprung behält den Schwung. Raketen und Sprungfelder schleudern dich hoch. Holzwände halten Schlurfer auf, aber keinen Brocken.
+        Schildträger triffst du am Kopf oder von der Seite. Feuer frisst Laub und Holz, Eis ist rutschig, Lava brennt, Pilzhüte federn.</p>
       <div class="row end"><button class="btn" data-back>Zurück</button></div>
     </div></div>
   </section>
@@ -174,6 +187,7 @@
       <h2 class="card-title" id="pauseTitle">Pause</h2>
       <div id="inviteBox" class="hidden"></div>
       <button class="btn btn-primary" id="btnResume">Weiter</button>
+      <button class="btn" id="btnInv">Inventar</button>
       <button class="btn" data-go="saves">Speichern / Laden</button>
       <button class="btn" data-go="settings">Einstellungen</button>
       <button class="btn" data-go="controls">Steuerung</button>
@@ -228,5 +242,7 @@
 <script src="js/19-input.js"></script>
 <script src="js/20-render.js"></script>
 <script src="js/21-main.js"></script>
+<script src="js/22-progress.js"></script>
+<script src="js/23-inventory.js"></script>
 </body>
 </html>

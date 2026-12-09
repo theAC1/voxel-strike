@@ -97,9 +97,10 @@ function onNetMessage(m){
   }
 }
 const playerFlags=()=>(P.hh<1.5?1:0)|(P.dead?2:0);
+const hpPct=()=>Math.round(clamp(P.hp/maxHp(),0,1)*100);
 const gameSnap=()=>[G.wave,G.waveState==='inter'?0:1,G.queue.length,r2(G.interT),Math.round(G.dayT*1000)/1000,G.bossId];
 function newRemote(id,name){
-  return {id,name,x:P.spawnX,y:P.spawnY,z:P.spawnZ,tx:P.spawnX,ty:P.spawnY,tz:P.spawnZ,yaw:0,pitch:0,w:'pistol',fl:0,hp:100,score:0,kills:0,phase:0};
+  return {id,name,x:P.spawnX,y:P.spawnY,z:P.spawnZ,tx:P.spawnX,ty:P.spawnY,tz:P.spawnZ,yaw:0,pitch:0,w:'pistol',fl:0,hp:100,score:0,kills:0,lvl:1,phase:0};
 }
 
 /* ---------- Host ---------- */
@@ -135,13 +136,13 @@ function hostOnState(m){
   for(let i=0;i<5;i++)if(!Number.isFinite(d[i]))return;
   o.tx=clamp(d[0],0,WX);o.ty=clamp(d[1],-5,WY+30);o.tz=clamp(d[2],0,WZ);o.yaw=d[3];o.pitch=clamp(d[4],-1.6,1.6);
   if(has(WEAPONS,d[5]))o.w=d[5];
-  o.fl=d[6]|0;o.hp=clamp(+d[7]||0,0,100);o.score=Math.max(0,d[8]|0);o.kills=Math.max(0,d[9]|0);
+  o.fl=d[6]|0;o.hp=clamp(+d[7]||0,0,100);o.score=Math.max(0,d[8]|0);o.kills=Math.max(0,d[9]|0);o.lvl=clamp(d[10]|0,1,MAX_LEVEL);
 }
 function sendSnapshot(){
-  const ps=[[NET.id,r2(P.x),r2(P.y),r2(P.z),r2(yaw),r2(pitch),inv.cur,playerFlags(),Math.round(P.hp),G.score,G.kills]];
-  for(const o of NET.players.values())ps.push([o.id,r2(o.tx),r2(o.ty),r2(o.tz),r2(o.yaw),r2(o.pitch),o.w,o.fl,o.hp,o.score,o.kills]);
+  const ps=[[NET.id,r2(P.x),r2(P.y),r2(P.z),r2(yaw),r2(pitch),inv.cur,playerFlags(),hpPct(),G.score,G.kills,PR.lvl]];
+  for(const o of NET.players.values())ps.push([o.id,r2(o.tx),r2(o.ty),r2(o.tz),r2(o.yaw),r2(o.pitch),o.w,o.fl,o.hp,o.score,o.kills,o.lvl]);
   const es=enemies.filter(e=>!e.dead).map(e=>[e.id,ENEMY_TYPES.indexOf(e.type),r2(e.x),r2(e.y),r2(e.z),r2(e.yaw),
-    Math.max(0,Math.round(e.hp/e.maxHp*100)),(e.elite?1:0)|(e.atk>.3?2:0)|(e.fuse>0?4:0)]);
+    Math.max(0,Math.round(e.hp/e.maxHp*100)),(e.elite?1:0)|(e.atk>.3?2:0)|(e.fuse>0?4:0)|(e.burnT>0?8:0)|(e.slowT>0?16:0)|((e.v&7)<<5)]);
   netSend({t:'s',p:ps,e:es,g:gameSnap()});
 }
 
@@ -182,7 +183,7 @@ function clientOnSnap(m){
     if(!o){o=newRemote(id,NET.names.get(id)||'Spieler');o.x=a[1];o.y=a[2];o.z=a[3];NET.players.set(id,o);}
     o.tx=a[1];o.ty=a[2];o.tz=a[3];o.yaw=+a[4]||0;o.pitch=+a[5]||0;
     if(has(WEAPONS,a[6]))o.w=a[6];
-    o.fl=a[7]|0;o.hp=+a[8]||0;o.score=a[9]|0;o.kills=a[10]|0;
+    o.fl=a[7]|0;o.hp=+a[8]||0;o.score=a[9]|0;o.kills=a[10]|0;o.lvl=clamp(a[11]|0,1,MAX_LEVEL);
   }
   for(const id of [...NET.players.keys()])if(!seenP.has(id))NET.players.delete(id);
   const seenE=new Set(),byId=new Map(enemies.map(e=>[e.id,e]));
@@ -192,13 +193,14 @@ function clientOnSnap(m){
     if(!type||!Number.isFinite(a[2]+a[3]+a[4]))continue;
     let e=byId.get(a[0]);
     if(!e){
-      const D=ENEMY[type],el=!!(a[7]&1),sc=el?1.2:1;
-      e={id:a[0],type,x:a[2],y:a[3],z:a[4],hw:D.hw*sc,hh:D.hh*sc,phase:Math.random()*6,flash:0,elite:el,dead:false,hp:100,maxHp:100,atk:0,fuse:0,yaw:0};
+      const D=ENEMY[type],el=!!(a[7]&1),sz=sizeOf(type,a[0]),sc=(el?1.2:1)*sz,v=(a[7]>>5)&7;
+      e={id:a[0],type,v:VARIANTS[v]?v:0,sz,x:a[2],y:a[3],z:a[4],hw:D.hw*sc,hh:D.hh*sc,phase:Math.random()*6,flash:0,elite:el,dead:false,
+        hp:100,maxHp:100,atk:0,fuse:0,yaw:0,burnT:0,slowT:0};
       enemies.push(e);
     }
     if(e.dead)continue;
     seenE.add(e.id);
-    e.tx=a[2];e.ty=a[3];e.tz=a[4];e.yaw=+a[5]||0;e.hp=+a[6]||0;e.atk=a[7]&2?1:0;e.fuse=a[7]&4?.5:0;
+    e.tx=a[2];e.ty=a[3];e.tz=a[4];e.yaw=+a[5]||0;e.hp=+a[6]||0;e.atk=a[7]&2?1:0;e.fuse=a[7]&4?.5:0;e.burnT=a[7]&8?1:0;e.slowT=a[7]&16?1:0;
   }
   enemies=enemies.filter(e=>seenE.has(e.id));
   applyGameSnap(m.g);
@@ -219,7 +221,7 @@ function netTick(dt){
     NET.sendT-=dt;
     if(NET.sendT<=0){
       NET.sendT=1/15;
-      netSend({t:'p',d:[r2(P.x),r2(P.y),r2(P.z),r2(yaw),r2(pitch),inv.cur,playerFlags(),Math.round(P.hp),G.score,G.kills]});
+      netSend({t:'p',d:[r2(P.x),r2(P.y),r2(P.z),r2(yaw),r2(pitch),inv.cur,playerFlags(),hpPct(),G.score,G.kills,PR.lvl]});
     }
   }
 }

@@ -79,7 +79,28 @@ const SFX={
     if(!AC||AC.currentTime-lastGroan<.4)return;
     lastGroan=AC.currentTime;
     tone('sawtooth',62+Math.random()*40,48,.5,.07*v);tone('sawtooth',70+Math.random()*40,55,.5,.05*v);
-  }
+  },
+  throw:v=>{noise(.16,.18*v,900,2600);},
+  molotov:v=>{noise(.16,.3*v,6000,2500);tone('sine',2200,1300,.08,.08*v);noise(.5,.4*v,700,120,.1);tone('sine',110,40,.45,.4*v,.1);},
+  fire:v=>{noise(.3,.1*v,1800,500);tone('sawtooth',90,60,.28,.04*v);},
+  frost:v=>{noise(.2,.2*v,7000,3000);tone('sine',3000,1800,.3,.1*v);tone('sine',4200,2400,.22,.06*v,.03);},
+  sizzle:v=>{noise(.25,.14*v,5000,2000);},
+  levelup:v=>{tone('triangle',392,392,.16,.18*v);tone('triangle',523,523,.16,.18*v,.14);tone('triangle',659,659,.16,.18*v,.28);tone('triangle',784,1046,.34,.2*v,.42);},
+  perk:v=>{tone('sine',660,660,.1,.16*v);tone('sine',990,1100,.2,.18*v,.09);},
+  upgrade:v=>{tone('square',900,300,.08,.12*v);noise(.1,.25*v,5000,1500);tone('sine',500,1000,.28,.16*v,.1);},
+  buy:v=>{tone('square',1568,1568,.07,.1*v);tone('sine',2093,2093,.35,.16*v,.07);noise(.04,.12*v,6000,3000);},
+  deny:v=>{tone('square',150,90,.18,.16*v);tone('square',110,70,.12,.12*v,.1);},
+  shard:v=>{tone('sine',2600+Math.random()*600,3200,.06,.05*v);},
+  med:v=>{tone('sine',440,880,.3,.16*v);tone('triangle',660,1320,.3,.08*v,.06);},
+  cell:v=>{tone('sawtooth',300,1500,.25,.1*v);tone('square',1800,1800,.02,.1*v,.26);},
+  shrine:v=>{tone('sine',220,220,1.2,.14*v);tone('sine',277.7,277.7,1.2,.12*v);tone('sine',331.5,331.5,1.2,.1*v);},
+  buff:v=>{tone('sawtooth',180,900,.4,.14*v);tone('sine',360,1800,.4,.1*v);},
+  turret:v=>{tone('square',500,100,.04,.07*v);noise(.05,.12*v,2200,500);},
+  ping:v=>{tone('sine',3200,1800,.15,.1*v);tone('triangle',5000,3000,.05,.04*v);},
+  blink:v=>{tone('sine',1800,200,.12,.16*v);noise(.1,.1*v,4000,800);},
+  heal:v=>{tone('sine',200,330,.6,.12*v);tone('sine',203,336,.6,.1*v);tone('triangle',100,165,.6,.08*v);},
+  ads:v=>{tone('square',1500,1100,.02,.03*v);},
+  screech:v=>{tone('sawtooth',1500,2800,.8,.14*v);tone('square',2100,3300,.8,.08*v);noise(.7,.12*v,6000,3000);}
 };
 function sfx(name,v){if(AC&&SFX[name])SFX[name](v===undefined?1:v);}
 /* Positions-Sound: leiser mit der Entfernung zur Kamera */

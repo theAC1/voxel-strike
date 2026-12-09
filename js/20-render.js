@@ -16,6 +16,11 @@ function computeEnv(){
     lightCol:up?[sunC[0]*sunI,sunC[1]*sunI,sunC[2]*sunI]:[.55*moonI,.66*moonI,moonI],
     amb:v3mix([.11,.13,.22],[.37,.42,.52],day),zen,hor,fog:hor,fogNear:SET.dist*.5,fogFar:SET.dist,
     night:1-day,cloud:lerp(.14,1,day),sunC:[sunC[0]*disc,sunC[1]*disc,sunC[2]*disc],water:false};
+  if(amb.k>.01&&state!=='menu'){                                      /* Biom-Dunst: färbt Nebel und Horizont, verkürzt die Sicht */
+    const dl=.12+.88*day,f=[amb.fog[0]*dl,amb.fog[1]*dl,amb.fog[2]*dl];
+    env.hor=v3mix(hor,f,amb.k*.75);env.fog=v3mix(hor,f,amb.k);
+    env.fogNear=SET.dist*.5*(1-amb.k*.65);env.fogFar=SET.dist*(1-amb.k*.4);
+  }
   if(P.headWater&&state!=='menu'){env.fog=v3mix([.02,.08,.14],[.06,.26,.40],day);env.fogNear=1;env.fogFar=24;env.water=true;}
   return env;
 }
@@ -65,6 +70,8 @@ function buildScene(){
   for(const o of NET.players.values()){drawRemotePlayer(o);blobShadow(o.x,o.y,o.z,.45);}
   for(const l of loot)if(camDist(l.x,l.y,l.z)<80)drawLootItem(l);
   for(const p of projs)drawProjectile(p);
+  for(const t of turrets.values())if(camDist(t.x,t.y,t.z)<far)drawTurret(t);
+  drawThrowArc();
   drawFx();
   drawBuildGhost();
   const g=P.grapple;

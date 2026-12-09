@@ -6,12 +6,15 @@ function updateLook(){
   look=P.dead?null:rayVoxel(eyeX,eyeY,eyeZ,viewDir[0],viewDir[1],viewDir[2],6);
 }
 function interact(){
-  if(!look||state!=='playing'||P.dead)return;
-  if(getB(look.x,look.y,look.z)===B.CRATE&&look.t<4.6)request('open',{x:look.x,y:look.y,z:look.z});
+  if(!look||state!=='playing'||P.dead||look.t>4.6)return;
+  const t=getB(look.x,look.y,look.z);
+  if(t===B.CRATE)request('open',{x:look.x,y:look.y,z:look.z});
+  else if(t===B.SHRINE)request('shrine',{x:look.x,y:look.y,z:look.z});
+  else if(t===B.VENDOR)openInventory('shop',true);
 }
 function toggleBuild(){
   if(P.dead)return;
-  build.on=!build.on;W.zoom=0;W.reloading=false;
+  build.on=!build.on;W.zoom=0;W.reloading=false;W.aimThrow=false;
   sfx('ui');
 }
 const boxHitsCell=(px,py,pz,hw,hh,x,y,z)=>px+hw>x&&px-hw<x+1&&pz+hw>z&&pz-hw<z+1&&py+hh>y&&py<y+1;
@@ -64,7 +67,7 @@ function reqEdits(flat){
     const i=flat[k],t=flat[k+1];
     if(!Number.isInteger(i)||i<0||i>=max)continue;
     const old=blocks[i];
-    if(t===0){if(old&&old!==B.BEDROCK&&old!==B.WATER)out.push(i,0);}
+    if(t===0){if(old&&!FIXED_BLOCKS.has(old))out.push(i,0);}
     else if(BUILD_LIST.includes(t)&&(old===B.AIR||old===B.WATER))out.push(i,t);
   }
   if(out.length)emitEv('edits',{l:out});

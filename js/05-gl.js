@@ -56,7 +56,7 @@ void main(){
   }
   vec4 t=texture(uTex,vUV);
   if(t.a<.5)discard;
-  float em=abs(vUV.z-uLamp)<.5?1.:0.;
+  float em=vUV.z>uLamp-.5?1.:0.;
   vec3 c=mix(lit(t.rgb,n,vW,mix(.40,1.,vL.x),vL.y),t.rgb*1.25,em);
   o=vec4(mix(c,uFogCol,f),em*(1.-f));
 }`;
@@ -280,6 +280,12 @@ function tilePainters(rnd){
     const edge=x===0||y===0||x===15||y===15;
     put(x,y,sh((deco&&deco(x,y))||(edge?frame:inner),1+(rnd()*2-1)*.06));
   });
+  const mix3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+  const sq=(x,y)=>Math.max(Math.abs(x-7.5),Math.abs(y-7.5));
+  const MY=[124,84,142],CAPR=[198,50,62],CAPD=[246,234,214];
+  const capDot=(x,y)=>((x+2)%8<2&&(y+1)%8<2)||((x+6)%8<2&&(y+5)%8<2);
+  const RUNES=['','','  #   #   ###','  #  #    # #','  ###     ###','  #  #      #','  #   #   ###','','',
+    '   #     #   #','  ###    #   #',' # # #   #####','   #       #','   #       #','',''];
   return {
     grass_top:noise(GR,.10,()=>rnd()<.08?[84,146,52]:null),
     grass_side:topped(GR,2),
@@ -318,6 +324,62 @@ function tilePainters(rnd){
       put(x,y,sh(green?[78,120,70]:(mortar?[86,90,86]:[128,132,128]),1+(rnd()*2-1)*.08));}),
     cactus_side:each((put,x,y)=>put(x,y,sh(x%4===1?[58,110,48]:(x%4===3&&y%5===2?[214,226,170]:[84,150,66]),1+(rnd()*2-1)*.06))),
     cactus_top:noise([92,158,72],.08,(x,y)=>(x===0||y===0||x===15||y===15)?[58,110,48]:null),
-    pine:noise([34,84,58],.18,()=>{const r=rnd();return r<.12?[20,54,40]:(r<.16?[58,112,78]:null);})
+    pine:noise([34,84,58],.18,()=>{const r=rnd();return r<.12?[20,54,40]:(r<.16?[58,112,78]:null);}),
+    /* --- Biom-Blöcke --- */
+    mud:noise([62,50,36],.10,()=>{const r=rnd();return r<.10?[44,35,26]:(r<.14?[88,74,54]:null);}),
+    ash:noise([74,70,72],.09,()=>{const r=rnd();return r<.09?[52,48,50]:(r<.14?[102,98,100]:null);}),
+    basalt:each((put,x,y)=>{
+      const crack=((x+(y>>3)*3)%7===2&&hash2(x,y>>2,31)<.4)||(y%8===6&&hash2(x>>2,y>>3,33)<.35);
+      put(x,y,sh(crack?[24,22,30]:(hash2(x,y,35)<.08?[68,66,78]:[50,48,58]),1+(rnd()*2-1)*.10));}),
+    ice:each((put,x,y)=>{
+      const crack=((x+y*2)%13===4&&hash2(x>>1,y>>2,41)<.7)||((x*2-y+32)%17===3&&hash2(x>>2,y>>1,43)<.6);
+      put(x,y,sh(crack?[232,246,255]:(hash2(x>>2,y>>2,45)<.3?[178,220,248]:[164,210,244]),1+(rnd()*2-1)*.025));}),
+    mycel_top:noise(MY,.12,()=>{const r=rnd();return r<.10?[162,116,182]:(r<.17?[90,58,108]:null);}),
+    mycel_side:topped(MY,2),
+    stem:each((put,x,y)=>put(x,y,sh(x%4===1?[198,186,158]:(hash2(x,y>>1,51)<.06?[188,170,140]:[224,212,186]),1+(rnd()*2-1)*.05))),
+    cap_side:each((put,x,y)=>put(x,y,sh(capDot(x,y)&&y<14?CAPD:CAPR,(y>=14?.8:1)*(1+(rnd()*2-1)*.07)))),
+    cap_top:each((put,x,y)=>put(x,y,sh(capDot(x,y)||sq(x,y)<1?CAPD:CAPR,(sq(x,y)>6.5?.86:1)*(1+(rnd()*2-1)*.07)))),
+    deadwood:each((put,x,y)=>put(x,y,sh(hash2(x,y,61)<.05?[92,84,80]:[[46,40,38],[32,28,27],[58,50,46],[40,35,33]][(x*7+((x*x)>>1))%4],1+(rnd()*2-1)*.08))),
+    autumn:noise([214,116,36],.14,()=>{const r=rnd();return r<.13?[166,60,28]:(r<.24?[240,172,52]:null);}),
+    swleaf:noise([36,64,36],.16,()=>{const r=rnd();return r<.14?[22,40,26]:(r<.24?[74,94,44]:null);}),
+    shrine_side:each((put,x,y)=>{
+      const edge=x===0||y===0||x===15||y===15,rune=RUNES[y].charAt(x)==='#';
+      put(x,y,sh(rune?[196,120,255]:(edge?[28,26,38]:[48,44,60]),rune?1:1+(rnd()*2-1)*.10));}),
+    vendor_side:each((put,x,y)=>{
+      const edge=x===0||y===0||x===15||y===15;
+      let c=edge?[28,82,82]:[50,150,140];
+      if(x>=3&&x<=12&&y>=2&&y<=6)c=(y===3&&x>=4&&x<=10)||(y===5&&x>=4&&x<=7)?[120,255,220]:[14,32,38];
+      else if(x>=4&&x<=11&&y>=10&&y<=12)c=[12,16,20];
+      else if(x>=4&&x<=11&&y===9)c=[110,210,200];
+      else if((x===13)&&(y===10||y===11))c=[250,204,70];
+      else if((x===2||x===13)&&y===14)c=[190,226,222];
+      put(x,y,sh(c,1+(rnd()*2-1)*.04));}),
+    vendor_top:framed([120,134,146],[66,78,90],(x,y)=>((x===2||x===13)&&(y===2||y===13))?[206,214,224]:(y%3===1&&x>=4&&x<=11&&y>=4&&y<=11?[78,90,102]:null)),
+    turret_side:each((put,x,y)=>{
+      const edge=x===0||y===0||x===15||y===15,d=Math.hypot(x-7.5,y-7.5);
+      let c=edge?[62,68,80]:[108,116,128];
+      if(d<2.6)c=[20,22,26];else if(d<4.1)c=[172,180,192];
+      else if((x===11||x===12)&&(y===2||y===3))c=[255,72,60];
+      else if(y===13||y===14)c=((x+y)>>1)%2?[240,196,40]:[40,36,30];
+      put(x,y,sh(c,1+(rnd()*2-1)*.05));}),
+    turret_top:each((put,x,y)=>{
+      const edge=x===0||y===0||x===15||y===15,d=Math.hypot(x-7.5,y-7.5);
+      put(x,y,sh(edge?[66,72,84]:(d<1.6?[204,212,224]:(d>4.4&&d<6.1?[56,62,74]:[132,142,156])),1+(rnd()*2-1)*.05));}),
+    sandstone:each((put,x,y)=>{
+      const row=y+(hash2(x>>2,0,71)<.5?1:0);
+      put(x,y,sh(row%5===4?[176,146,90]:(row%5<2?[220,194,132]:[204,176,112]),1+(rnd()*2-1)*.06));}),
+    /* --- ab hier leuchtende Texturen (siehe TILES) --- */
+    lava:each((put,x,y)=>{
+      const f=.5+.5*Math.sin(x*.9+Math.sin(y*.7)*2.2)*Math.cos(y*.8+Math.sin(x*.6)*1.7);
+      put(x,y,sh(f<.2?[124,30,8]:mix3([214,66,10],[255,216,72],sstep(.2,.95,f)),1+(rnd()*2-1)*.06));}),
+    crystal:each((put,x,y)=>{
+      const k=((x+y)>>2)+((x-y+16)>>2)*2,line=(x+y)%8===3||(x-y+16)%8===5;
+      put(x,y,sh(line?[236,252,255]:[[118,220,255],[76,188,246],[168,240,255],[58,160,232]][k%4],1+(rnd()*2-1)*.05));}),
+    cap_glow:each((put,x,y)=>{
+      const d=Math.hypot(x-7.5,y-7.5),a=Math.atan2(y-7.5,x-7.5),lam=Math.floor((a+Math.PI)*12/Math.PI)%2===0;
+      put(x,y,d<2.2?[214,255,236]:(sq(x,y)>6.5?[26,96,88]:(lam?[130,255,214]:[34,142,124])));}),
+    shrine_top:each((put,x,y)=>{
+      const d=sq(x,y),cross=(x===y||x===15-y)&&d<4;
+      put(x,y,d>6.5?[58,32,108]:((d>4&&d<5.5)||cross?[232,184,255]:[150,84,232]));})
   };
 }

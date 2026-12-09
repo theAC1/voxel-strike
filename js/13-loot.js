@@ -8,15 +8,17 @@ function rollRarity(src,luck){
 function rollWeapon(src,luck){
   const id=LOOT_WEAPONS[weightedIndex(LOOT_WEAPONS.map(w=>w[1]))][0],rar=rollRarity(src,luck);
   const affix=(rar>=2||(rar===1&&Math.random()<.3))?pickRandom(Object.keys(AFFIX)):null;
-  return {k:'weapon',w:{id,rar,affix}};
+  return {k:'weapon',w:{id,rar,affix,lvl:0}};
 }
 function rollMisc(){
   const r=Math.random();
-  if(r<.30)return {k:'ammo'};
-  if(r<.50)return {k:'health'};
-  if(r<.68)return {k:'armor'};
-  if(r<.86)return {k:'mats',b:pickRandom([B.PLANK,B.PLANK,B.BRICK,B.BRICK,B.METAL,B.GLASS,B.LAMP,B.PAD]),n:5+((Math.random()*8)|0)};
-  return {k:'grenade',n:1};
+  if(r<.27)return {k:'ammo'};
+  if(r<.43)return {k:'health'};
+  if(r<.57)return {k:'armor'};
+  if(r<.71)return {k:'mats',b:pickRandom([B.PLANK,B.PLANK,B.BRICK,B.BRICK,B.METAL,B.GLASS,B.LAMP,B.PAD]),n:5+((Math.random()*8)|0)};
+  if(r<.74)return {k:'mats',b:B.TURRET,n:1};
+  if(r<.84)return {k:'shard',n:3+((Math.random()*6)|0)};
+  return {k:'grenade',t:r<.92?'frag':(r<.97?'molotov':'frost'),n:1};
 }
 /* Beute je Quelle. Glück steigt mit der Entfernung vom Startpunkt und der Welle */
 function rollLoot(src,x,z){
@@ -26,7 +28,7 @@ function rollLoot(src,x,z){
     case 'elite':out.push(rollWeapon(src,luck),rollMisc());break;
     case 'crate':if(Math.random()<.65)out.push(rollWeapon(src,luck));out.push({k:'ammo'},rollMisc());if(Math.random()<.5)out.push(rollMisc());break;
     case 'supply':out.push(rollWeapon(src,luck),{k:'ammo'},{k:'health'},rollMisc(),rollMisc());break;
-    case 'boss':out.push(rollWeapon(src,luck),rollWeapon(src,luck),{k:'armor'},{k:'health'},{k:'ammo'},{k:'grenade',n:2});break;
+    case 'boss':out.push(rollWeapon(src,luck),rollWeapon(src,luck),{k:'armor'},{k:'health'},{k:'ammo'},{k:'grenade',t:'frag',n:2},{k:'grenade',t:'molotov',n:2},{k:'mats',b:B.TURRET,n:1});break;
   }
   return out;
 }
@@ -39,7 +41,9 @@ function validLoot(it){
   if(!it||!Number.isFinite(it.id)||!Number.isFinite(it.x+it.y+it.z))return false;
   if(it.k==='weapon')return !!it.w&&has(WEAPONS,it.w.id)&&Number.isInteger(it.w.rar)&&it.w.rar>=0&&it.w.rar<RARITY.length;
   if(it.k==='mats')return BUILD_LIST.includes(it.b)&&it.n>0&&it.n<100;
-  return it.k==='ammo'||it.k==='health'||it.k==='armor'||it.k==='grenade';
+  if(it.k==='shard')return it.n>0&&it.n<=200;
+  if(it.k==='grenade')return it.t===undefined||has(THROW,it.t);
+  return it.k==='ammo'||it.k==='health'||it.k==='armor';
 }
 function onLootAdd(d){
   if(!Array.isArray(d.l))return;
@@ -74,18 +78,22 @@ function updateLoot(dt){
       else l.y=ny;
     }else if(!restsOn(Math.floor(l.x),Math.floor(l.y-.1),Math.floor(l.z)))l.rest=false;
     if(l.age>LOOT_LIFE)expired.push(l.id);
-    if(P.dead||l.age<.6||l.req>0)continue;
-    const dx=l.x-P.x,dy=l.y-P.y,dz=l.z-P.z;
-    if(dx*dx+dz*dz<2.6&&dy>-1.5&&dy<2.2&&canUseLoot(l)){l.req=1;request('pick',{id:l.id});}
+    if(P.dead||l.age<.6||l.req>0||(l.no===NET.id&&l.age<6))continue;
+    const dx=l.x-P.x,dy=l.y-P.y,dz=l.z-P.z,d2=dx*dx+dz*dz;
+    if(l.k==='shard'&&d2<30&&d2>.3&&Math.abs(dy)<4){                 /* Splitter fliegen dem Spieler zu */
+      const d=Math.sqrt(d2),k=Math.min(1,9*dt/d);
+      l.x-=dx*k;l.z-=dz*k;l.y+=(P.y+.4-l.y)*Math.min(1,6*dt);l.rest=true;
+    }
+    if(d2<2.6&&dy>-1.5&&dy<2.2&&canUseLoot(l)){l.req=1;request('pick',{id:l.id});}
   }
   if(isAuth())for(const id of expired)emitEv('lootDel',{id,by:0});
 }
 function canUseLoot(l){
   switch(l.k){
     case 'ammo':return Object.values(inv.weapons).some(w=>{const d=WEAPONS[w.id];return d.kind!=='melee'&&d.res!==Infinity&&w.res<wstat(w).resMax;});
-    case 'health':return P.hp<100;
-    case 'armor':return P.armor<100;
-    case 'grenade':return inv.grenades<6;
+    case 'health':return P.hp<maxHp()||PR.med<MAX_MED;
+    case 'armor':return P.armor<maxArmor()||PR.cell<MAX_CELL;
+    case 'grenade':{const t=l.t||'frag';return (inv.throw[t]|0)<throwMax(t);}
     default:return true;
   }
 }
@@ -93,33 +101,44 @@ function addAmmo(w,mags){
   const d=WEAPONS[w.id];
   if(d.kind==='melee'||d.res===Infinity)return;
   const s=wstat(w);
-  w.res=Math.min(s.resMax,w.res+Math.max(1,Math.round(s.mag*mags)));
+  w.res=Math.min(s.resMax,w.res+Math.max(1,Math.round(s.mag*mags*(1+.15*perk('loot')))));
 }
-function weaponLabel(w){return RARITY[w.rar].name+' · '+WEAPONS[w.id].name+(w.affix?' ['+AFFIX[w.affix].name+']':'');}
+function weaponLabel(w){return RARITY[w.rar].name+' · '+WEAPONS[w.id].name+(w.lvl?' +'+w.lvl:'')+(w.affix?' ['+AFFIX[w.affix].name+']':'');}
 function applyLoot(l){
   G.stats.looted++;
   switch(l.k){
     case 'weapon':applyWeaponLoot(l.w);break;
     case 'ammo':for(const id in inv.weapons)addAmmo(inv.weapons[id],1.5);popup('+Munition','ammo');sfx('pickup');break;
-    case 'health':healPlayer(35);popup('+35 LP','heal');sfx('pickup');break;
-    case 'armor':P.armor=Math.min(100,P.armor+35);popup('+35 Schild','armor');sfx('pickup');break;
-    case 'grenade':inv.grenades=Math.min(6,inv.grenades+(l.n||1));popup('+Granate','ammo');sfx('pickup');break;
+    case 'health':                                              /* bei vollem Leben wandert die Heilung als Medikit in den Rucksack */
+      if(P.hp<maxHp()){healPlayer(35);popup('+35 LP','heal');}
+      else{PR.med=Math.min(MAX_MED,PR.med+1);popup('+Medikit (H)','heal');}
+      sfx('pickup');break;
+    case 'armor':
+      if(P.armor<maxArmor()){P.armor=Math.min(maxArmor(),P.armor+35);popup('+35 Schild','armor');}
+      else{PR.cell=Math.min(MAX_CELL,PR.cell+1);popup('+Schildzelle (J)','armor');}
+      sfx('pickup');break;
+    case 'grenade':{
+      const t=has(THROW,l.t)?l.t:'frag';
+      addThrow(t,l.n||1);popup('+'+THROW[t].name,'ammo');sfx('pickup');break;
+    }
+    case 'shard':addShards(l.n|0);break;
     case 'mats':addMat(l.b,l.n);popup('+'+l.n+' '+MAT_NAMES[l.b],'mat');sfx('pickup');break;
   }
 }
 function applyWeaponLoot(lw){
   const own=inv.weapons[lw.id],name=WEAPONS[lw.id].name;
   if(!own){
-    inv.weapons[lw.id]=newWeapon(lw.id,lw.rar,lw.affix);
+    inv.weapons[lw.id]=newWeapon(lw.id,lw.rar,lw.affix,lw.lvl);
     popup('NEU: '+weaponLabel(lw),'r'+lw.rar);sfx(lw.rar>0?'rare':'pickup');
     if(inv.cur==='pistol'||inv.cur==='pick')switchWeapon(lw.id);
   }else if(lw.rar>own.rar){
-    const n=newWeapon(lw.id,lw.rar,lw.affix);
+    const n=newWeapon(lw.id,lw.rar,lw.affix,Math.max(own.lvl|0,lw.lvl|0));     /* Verbesserungsstufe bleibt erhalten */
     n.res=Math.min(wstat(n).resMax,own.res+n.res);
     inv.weapons[lw.id]=n;
     if(inv.cur===lw.id){W.reloading=false;W.switchT=.25;}
     popup('UPGRADE: '+weaponLabel(lw),'r'+lw.rar);sfx('rare');
   }else{
     addAmmo(own,1.5);popup('+Munition · '+name,'ammo');sfx('pickup');
+    addShards(3+lw.rar*6);                                       /* doppelte Waffe wird zu Splittern */
   }
 }

@@ -21,15 +21,16 @@ function loadSettings(){
 function saveSettings(){lsSet(LS.set,SET);}
 
 function snapshotGame(){
-  return {v:1,ts:Date.now(),seed:worldSeed,edits:editsToFlat(),dayT:G.dayT,
+  return {v:2,ts:Date.now(),seed:worldSeed,edits:editsToFlat(),dayT:G.dayT,
     wave:G.waveState==='combat'?G.wave-1:G.wave,                    /* laufende Welle beginnt nach dem Laden neu */
     score:G.score,kills:G.kills,maxCombo:G.maxCombo,stats:Object.assign({},G.stats),
     player:{x:P.x,y:P.y,z:P.z,yaw,pitch,hp:P.hp,armor:P.armor},
-    inv:{weapons:Object.values(inv.weapons).map(w=>Object.assign({},w)),cur:inv.cur,grenades:inv.grenades,mats:Object.assign({},inv.mats)}};
+    inv:{weapons:Object.values(inv.weapons).map(w=>Object.assign({},w)),cur:inv.cur,throw:Object.assign({},inv.throw),thr:inv.thr,mats:Object.assign({},inv.mats)},
+    pr:{lvl:PR.lvl,xp:PR.xp,pts:PR.pts,perks:Object.assign({},PR.perks),shards:PR.shards,med:PR.med,cell:PR.cell}};
 }
 function validSave(d){
   const num=Number.isFinite,obj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
-  return obj(d)&&d.v===1&&num(d.seed)&&num(d.ts)&&num(d.wave)&&num(d.score)&&Array.isArray(d.edits)&&d.edits.length<=4e6&&
+  return obj(d)&&(d.v===1||d.v===2)&&num(d.seed)&&num(d.ts)&&num(d.wave)&&num(d.score)&&Array.isArray(d.edits)&&d.edits.length<=4e6&&
     obj(d.player)&&obj(d.inv)&&Array.isArray(d.inv.weapons)&&d.inv.weapons.length<=16;
 }
 function saveGame(slot,quiet){
@@ -47,21 +48,25 @@ function deleteSave(slot){
 }
 /* Spielstand auf einen frisch erzeugten Lauf (newRun mit gleichem Seed) anwenden */
 function restoreGame(d){
-  applyEditList(d.edits);
+  /* Stände aus Version 2.0 (v:1) stammen aus einer anderen Weltgenerierung: Fortschritt und Ausrüstung bleiben,
+     die Welt entsteht neu und der Spieler beginnt am Startpunkt */
+  const old=d.v===1;
+  if(!old)applyEditList(d.edits);
+  restoreProgress(d.pr);
   G.dayT=clamp(+d.dayT||0,0,1);G.wave=clamp(d.wave|0,0,9999);
   G.score=Math.max(0,d.score|0);G.kills=Math.max(0,d.kills|0);G.maxCombo=Math.max(0,d.maxCombo|0);
   if(d.stats)for(const k in G.stats)if(Number.isFinite(d.stats[k]))G.stats[k]=d.stats[k];
   const p=d.player;
-  if(Number.isFinite(p.x+p.y+p.z)){
+  if(!old&&Number.isFinite(p.x+p.y+p.z)){
     P.x=clamp(p.x,1,WX-1);P.z=clamp(p.z,1,WZ-1);P.y=clamp(p.y,1,WY+10);
     if(overlaps(P.x,P.y,P.z,P.hw,P.hh))P.y=surfaceFeet(Math.floor(P.x),Math.floor(P.z));
   }
   yaw=+p.yaw||0;pitch=clamp(+p.pitch||0,-1.55,1.55);
-  P.hp=clamp(+p.hp||100,1,100);P.armor=clamp(+p.armor||0,0,100);
+  P.hp=clamp(+p.hp||100,1,maxHp());P.armor=clamp(+p.armor||0,0,maxArmor());
   inv.weapons={};
   for(const w of d.inv.weapons){
     if(!w||!has(WEAPONS,w.id))continue;
-    const n=newWeapon(w.id,w.rar,w.affix),s=wstat(n);
+    const n=newWeapon(w.id,w.rar,w.affix,w.lvl),s=wstat(n);
     n.mag=clamp(w.mag|0,0,s.mag);
     n.res=s.resMax===Infinity?0:clamp(w.res|0,0,s.resMax);
     inv.weapons[w.id]=n;
@@ -69,7 +74,9 @@ function restoreGame(d){
   if(!inv.weapons.pick)inv.weapons.pick=newWeapon('pick',0);
   if(!inv.weapons.pistol)inv.weapons.pistol=newWeapon('pistol',0);
   inv.cur=has(inv.weapons,d.inv.cur)?d.inv.cur:'pistol';
-  inv.grenades=clamp(d.inv.grenades|0,0,6);
+  const th=d.inv.throw||{frag:d.inv.grenades};
+  for(const k of THROW_ORDER)inv.throw[k]=clamp(th[k]|0,0,throwMax(k));
+  inv.thr=has(THROW,d.inv.thr)?d.inv.thr:'frag';
   const mats=d.inv.mats||{};
   for(const b of BUILD_LIST)inv.mats[b]=clamp(mats[b]|0,0,999);
 }

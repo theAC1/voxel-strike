@@ -9,7 +9,7 @@ function lockPointer(){
     if(p&&typeof p.catch==='function')p.catch(()=>{/* Hinweis im HUD fordert zum Klicken auf */});
   }catch(e){/* Browser verweigert Pointer Lock – Hinweis im HUD */}
 }
-function clearKeys(){for(const k in keys)keys[k]=false;firing=false;fireEdge=false;aiming=false;}
+function clearKeys(){for(const k in keys)keys[k]=false;firing=false;fireEdge=false;aiming=false;W.aimThrow=false;}
 function pauseGame(){
   if(state!=='playing')return;
   state='paused';clearKeys();stopGrapple();setScoreboard(false);
@@ -18,9 +18,27 @@ function pauseGame(){
 }
 function resumeGame(){
   if(state!=='paused')return;
-  state='playing';
+  state='playing';invOpen=false;
   showScreen(null);
   lockPointer();
+}
+/* Inventar (Taste I) bzw. Automat (E am Automaten). Im Einzelspieler pausiert das Spiel so lange */
+function openInventory(tab,shop){
+  if(state!=='playing'||P.dead)return;
+  invOpen=true;invShop=!!shop;
+  if(tab)invTab=tab;
+  else if(PR.pts>0)invTab='perks';
+  else if(invTab==='shop')invTab='weapons';
+  state='paused';clearKeys();stopGrapple();setScoreboard(false);
+  renderInventory();
+  showScreen('inventory');
+  sfx('ui');
+  if(isPointerLocked())document.exitPointerLock();
+}
+function closeInventory(){
+  if(!invOpen)return;
+  sfx('ui');
+  resumeGame();
 }
 function onLockChange(){
   if(isPointerLocked())return;
@@ -30,7 +48,7 @@ function onLockChange(){
 function onMouseMove(e){
   if(state!=='playing'||!isPointerLocked())return;
   const mx=clamp(e.movementX||0,-300,300),my=clamp(e.movementY||0,-300,300);
-  const s=.0022*SET.sens*(1-W.zoom*.72);
+  const s=.0022*SET.sens*Math.min(1,Math.tan(fovCur*Math.PI/360)/Math.tan(SET.fov*Math.PI/360));     /* im Visier feinfühliger */
   yaw-=mx*s;pitch=clamp(pitch-my*s,-1.55,1.55);
   swayX=clamp(swayX+mx*.00012,-.03,.03);swayY=clamp(swayY+my*.00012,-.03,.03);
 }
@@ -39,6 +57,7 @@ function onKeyDown(e){
   if(c==='Tab'||c==='Space'||c.startsWith('Arrow')||c==='F1'||c==='F3')e.preventDefault();
   if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'))return;
   keys[c]=true;
+  if(invOpen&&state==='paused'&&!e.repeat&&(c==='KeyI'||c==='Escape')){closeInventory();return;}
   if(state!=='playing'||e.repeat)return;
   if(c.startsWith('Digit')){
     const n=+c.slice(5)-1;
@@ -52,7 +71,11 @@ function onKeyDown(e){
     case 'KeyF':startGrapple();break;
     case 'KeyE':interact();break;
     case 'KeyR':if(build.on){build.shape=(build.shape+1)%BUILD_SHAPES.length;sfx('ui');}else startReload();break;
-    case 'KeyG':throwGrenade();break;
+    case 'KeyG':throwStart();break;
+    case 'KeyV':cycleThrow();break;
+    case 'KeyH':useMed();break;
+    case 'KeyJ':useCell();break;
+    case 'KeyI':openInventory();break;
     case 'KeyB':toggleBuild();break;
     case 'KeyX':switchWeapon(inv.last);break;
     case 'KeyT':P.flashlight=!P.flashlight;sfx('ui');break;
@@ -64,6 +87,7 @@ function onKeyDown(e){
 function onKeyUp(e){
   keys[e.code]=false;
   if(e.code==='KeyF')stopGrapple();
+  if(e.code==='KeyG')throwRelease();
   if(e.code==='Tab')setScoreboard(false);
 }
 function bindInput(){
@@ -83,8 +107,10 @@ function bindInput(){
   document.addEventListener('wheel',e=>{
     if(state!=='playing'||!e.deltaY)return;
     const dir=e.deltaY>0?1:-1;
+    const ads=adsOf(inv.cur);
     if(build.on){build.mat=(build.mat+dir+BUILD_LIST.length)%BUILD_LIST.length;sfx('ui');}
-    else cycleWeapon(dir);
+    else if(W.zoom>.5&&ads&&ads.fov2){const z=dir<0?1:0;if(z!==W.zlvl){W.zlvl=z;sfx('ads');}}      /* Zielfernrohr: Zoomstufe */
+    else if(W.zoom<.3)cycleWeapon(dir);
   },{passive:true});
   addEventListener('keydown',onKeyDown);
   addEventListener('keyup',onKeyUp);

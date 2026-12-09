@@ -46,6 +46,12 @@ function explosionFx(x,y,z,r,kind){
   if(kind==='bolt'){burst(x,y,z,COL.red,10,4,null,{em:1});addLight(x,y,z,[1,.25,.3],r*3,.2);sfxAt('splat',x,y,z);return;}
   if(kind==='plasma'){burst(x,y,z,COL.plasma,12,5,null,{em:1});addLight(x,y,z,[.3,.9,1],r*3,.22);sfxAt('zap',x,y,z);return;}
   if(kind==='supply'){smokePuff(x,y,z,10,1.4,[.7,.62,.45]);sfxAt('land',x,y,z);return;}
+  if(kind==='frost'){
+    burst(x,y,z,[.7,.92,1],Math.round(r*8),r*2.6,null,{em:1,grav:5});burst(x,y,z,[.9,.97,1],Math.round(r*5),r*1.6,null,{grav:9});
+    addLight(x,y,z,[.4,.8,1],r*4,.5);sfxAt('frost',x,y,z,1.4);addShake(clamp((r*4-d)*.008,0,.1),.2);return;
+  }
+  if(kind==='molotov'){burst(x,y,z,[1,.6,.15],16,5,null,{em:1,grav:8});burst(x,y,z,[.5,.8,.6],8,3);sfxAt('molotov',x,y,z,1.3);return;}
+  if(kind==='ember'){burst(x,y,z,[1,.5,.1],12,4,null,{em:1,grav:6});addLight(x,y,z,[1,.5,.15],r*3,.25);sfxAt('molotov',x,y,z,.8);return;}
   addLight(x,y,z,[1,.62,.25],r*4.5,.45);
   if(d<110){
     burst(x,y,z,[1,.75,.25],Math.round(r*7),r*3.2,null,{em:1,grav:6});
@@ -80,6 +86,15 @@ function drawFx(){
     if(p.em)boxAA(batGlow,p.x,p.y,p.z,s,s,s,[p.r*k,p.g*k,p.b*k],1);
     else boxAA(batOpaque,p.x,p.y,p.z,s,s,s,[p.r,p.g,p.b],0);
   }
+  for(const f of fires){                                             /* Flammenzungen auf dem Boden, flackernd */
+    if(camDist(f.x,f.y,f.z)>90)continue;
+    const fade=Math.min(1,f.t*1.5,(f.max-f.t)*4+.2);
+    for(let i=0;i<f.spots.length;i++){
+      const s=f.spots[i],fl=.55+.45*Math.sin(time*(11+i%5)+i*2.1),h=(.35+.55*fl)*fade,w=(.34+.1*Math.sin(time*7+i))*fade;
+      boxAA(batGlow,s[0],s[1]+h/2,s[2],w,h,w,[.9*fl*fade,.32*fl*fade,.05*fade],1);
+      boxAA(batGlow,s[0],s[1]+h*.3,s[2],w*.5,h*.6,w*.5,[.9*fade,.7*fade,.2*fade],1);
+    }
+  }
   for(const t of tracers){
     const k=t.t/t.max;
     segBox(batGlow,t.x1,t.y1,t.z1,t.x2,t.y2,t.z2,t.w,[t.col[0]*k,t.col[1]*k,t.col[2]*k],1);
@@ -90,12 +105,43 @@ const lightPos=new Float32Array(32),lightCol=new Float32Array(24);
 function collectLights(){
   const cand=[];
   for(const l of lights){const k=l.t/l.max;cand.push([camDist(l.x,l.y,l.z)-l.rad,l.x,l.y,l.z,l.rad,l.r*k,l.g*k,l.b*k]);}
-  for(const p of lamps.values()){const d=camDist(p[0],p[1],p[2]);if(d<60)cand.push([d,p[0],p[1],p[2],12,1,.78,.42]);}
-  for(const p of projs){const c=PROJ[p.kind].col;if(p.kind!=='grenade'&&p.kind!=='rock'&&p.kind!=='supply')cand.push([camDist(p.x,p.y,p.z)-6,p.x,p.y,p.z,7,c[0],c[1],c[2]]);}
+  for(const p of lamps.values()){
+    const d=camDist(p[0],p[1],p[2]);
+    if(d<60){const c=LIGHT_BLOCKS[p[3]]||LIGHT_BLOCKS[B.LAMP];cand.push([d,p[0],p[1],p[2],c[3],c[0],c[1],c[2]]);}
+  }
+  for(const f of fires){const k=Math.min(1,f.t)*(.8+.2*Math.sin(time*23+f.x));cand.push([camDist(f.x,f.y,f.z)-f.r*3,f.x,f.y+.8,f.z,f.r*3.4,1*k,.5*k,.14*k]);}
+  for(const p of projs){const c=PROJ[p.kind].col;if(p.kind!=='grenade'&&p.kind!=='frost'&&p.kind!=='rock'&&p.kind!=='supply')cand.push([camDist(p.x,p.y,p.z)-6,p.x,p.y,p.z,7,c[0],c[1],c[2]]);}
   cand.sort((a,b)=>a[0]-b[0]);
   for(let i=0;i<8;i++){
     const c=cand[i];
     if(c){lightPos[i*4]=c[1];lightPos[i*4+1]=c[2];lightPos[i*4+2]=c[3];lightPos[i*4+3]=c[4];lightCol[i*3]=c[5];lightCol[i*3+1]=c[6];lightCol[i*3+2]=c[7];}
     else{lightPos[i*4+3]=.001;lightCol[i*3]=lightCol[i*3+1]=lightCol[i*3+2]=0;}
+  }
+}
+
+/* ---------- Biom-Stimmung: Wetterpartikel um die Kamera, Nebelfarbe ---------- */
+const amb={fog:[0,0,0],k:0,acc:0};
+function updateAmbience(dt){
+  const bi=biomeAt(Math.floor(P.x),Math.floor(P.z)),bm=BIOMES[bi]||BIOMES[0],kk=Math.min(1,dt*.9);
+  P.biome=bi;
+  const tf=bm.fog||amb.fog;
+  for(let i=0;i<3;i++)amb.fog[i]+=(tf[i]-amb.fog[i])*kk;
+  amb.k+=((bm.fog?bm.fogK:0)-amb.k)*kk;
+  if(!bm.wx||P.headWater||particles.length>620)return;
+  const night=Math.sin(G.dayT*Math.PI*2)<.05;
+  if(bm.wx==='firefly'&&!night)return;
+  amb.acc+=dt*({snow:46,ember:16,dust:22,spore:12,firefly:7,leaf:9}[bm.wx]||0);
+  while(amb.acc>=1){
+    amb.acc-=1;
+    const x=eyeX+rr(-15,15)+P.vx*.6,z=eyeZ+rr(-15,15)+P.vz*.6,y=eyeY+rr(-3,9);
+    if(y<=hTop[clamp(Math.floor(x),0,WX-1)+clamp(Math.floor(z),0,WZ-1)*WX]+1)continue;        /* nicht unter Dächern oder im Boden */
+    switch(bm.wx){
+      case 'snow':addParticle(x,y,z,rr(-.6,.2),rr(-2.2,-1.2),rr(-.3,.3),3.2,.06,[.95,.97,1],{grav:0});break;
+      case 'ember':addParticle(x,eyeY+rr(-4,3),z,rr(-.5,.5),rr(.6,1.8),rr(-.5,.5),2.6,.05,[1,.45,.1],{em:1,grav:-.4});break;
+      case 'dust':addParticle(x,eyeY+rr(-2,3),z,rr(2,4.5),rr(-.2,.3),rr(-.5,.5),2.2,.05,[.86,.76,.52],{grav:0});break;
+      case 'spore':addParticle(x,eyeY+rr(-3,4),z,rr(-.3,.3),rr(.1,.5),rr(-.3,.3),4,.05,Math.random()<.5?[.4,1,.8]:[.8,.5,1],{em:1,grav:0});break;
+      case 'firefly':addParticle(x,eyeY+rr(-2,2),z,rr(-.7,.7),rr(-.2,.4),rr(-.7,.7),3.5,.06,[.85,1,.35],{em:1,grav:0});break;
+      case 'leaf':addParticle(x,y,z,rr(-.8,.8),rr(-1.6,-.8),rr(-.8,.8),4,.08,Math.random()<.5?[.9,.5,.12]:[.75,.25,.1],{grav:.3});break;
+    }
   }
 }

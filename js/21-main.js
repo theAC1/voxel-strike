@@ -11,14 +11,14 @@ function enterPlay(){
   state='playing';
   showScreen(null);setHudVisible(true);
   lockPointer();
-  showBanner('VOXEL STRIKE',G.wave?'Weiter geht es mit Welle '+(G.wave+1):'Die erste Welle kommt gleich – such dir Ausrüstung',3600);
+  showBanner('VOXEL STRIKE',G.wave?'Weiter geht es mit Welle '+(G.wave+1):'Die erste Welle kommt gleich – such dir Ausrüstung · I = Inventar',3600);
 }
 /* Neuen Lauf beginnen (Einzelspieler oder Host), optional aus einem Spielstand */
 function beginRun(seed,save){
   initAudio();
   newRun(seed);
   if(save)restoreGame(save);
-  else spawnLoot([{k:'weapon',w:{id:'rifle',rar:0,affix:null}},{k:'ammo'}],P.x+1.5,P.y+1,P.z+1.5);
+  else spawnLoot([{k:'weapon',w:{id:'rifle',rar:0,affix:null,lvl:0}},{k:'ammo'},{k:'shard',n:15}],P.x+1.5,P.y+1,P.z+1.5);
   G.interT=save?10:14;
   beginLoading('Welt wird aufgebaut …',enterPlay);
 }
@@ -70,6 +70,7 @@ function bindMenu(){
   UI.btnHostLoad.addEventListener('click',()=>hostGame(true));
   UI.btnJoin.addEventListener('click',joinGame);
   UI.btnResume.addEventListener('click',resumeGame);
+  UI.btnInv.addEventListener('click',()=>{if(state!=='paused'||P.dead)return;state='playing';openInventory();});
   UI.btnQuit.addEventListener('click',()=>location.reload());
   UI.btnAgain.addEventListener('click',()=>location.reload());
 }
@@ -119,7 +120,7 @@ function showFatal(msg){
 function init(){
   try{
     loadSettings();
-    initGL();initBatches();initChunks();initUI();bindInput();bindMenu();onResize();
+    initGL();initBatches();initChunks();initUI();initInventory();bindInput();bindMenu();onResize();
     genWorld(freshSeed());rebuildMinimap();
     giveStartKit();
     const s=spawnPoint();
