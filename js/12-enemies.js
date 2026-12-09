@@ -14,9 +14,9 @@ const sizeOf=(type,id)=>ENEMY[type].boss?1:.92+hash2(id,7,3)*.16;
 /* Biom-Variante: die meisten Gegner passen sich dem Biom an, in dem sie erscheinen */
 function rollVariant(x,z){
   const v=(BIOMES[biomeAt(Math.floor(x),Math.floor(z))]||BIOMES[0]).variant;
-  if(v)return Math.random()<.7?v:0;
+  if(v)return runRnd('variant',G.wave,G.queue.length)<.7?v:0;
   const wv=waveVariant(G.wave);                                       /* neutrales Biom (Wiese, Fels, Herbst): Variante der Welle mischt sich ein */
-  return wv&&Math.random()<Math.min(.5,.14+.04*(G.wave-rule('variantFrom')))?wv:0;
+  return wv&&runRnd('variant',G.wave,G.queue.length)<Math.min(.5,.14+.04*(G.wave-rule('variantFrom')))?wv:0;
 }
 /* Ab Welle 4 bringt jede Welle eine eigene Variante mit – je Welt in anderer Reihenfolge */
 const waveVariant=w=>w<rule('variantFrom')?0:1+Math.floor(hash2(w,worldSeed%977,17)*(VARIANTS.length-1))%(VARIANTS.length-1);
@@ -88,7 +88,7 @@ function updateEnemies(dt){
     }
     const t=pickTarget(e,dt);
     if(t){ENEMY_AI[e.type](e,t,dt);rescueLost(e,t,dt);}
-    else{e.vx=0;e.vz=0;if(!ENEMY[e.type].fly){e.vy-=GRAV*dt;moveEntity(e,dt);}}
+    else{e.vx=0;e.vz=0;if(!ENEMY[e.type].fly){e.vy-=gravNow()*dt;moveEntity(e,dt);}}
     if(e.y<-8)e.dead=true;
   }
   enemies=enemies.filter(e=>!e.dead);
@@ -132,7 +132,7 @@ function groundMove(e,t,dt,keep){
   const gap=e.hw+.95-d;
   if(gap>0){e.vx-=dx/d*gap*8;e.vz-=dz/d*gap*8;}                    /* Abstand halten statt im Ziel zu stehen */
   const kd=Math.max(0,1-7*dt);e.kx*=kd;e.kz*=kd;
-  if(wet)e.vy=Math.min(e.vy+30*dt,2.5);else e.vy-=GRAV*dt;
+  if(wet)e.vy=Math.min(e.vy+30*dt,2.5);else e.vy-=gravNow()*dt;
   if(e.vy<-40)e.vy=-40;
   const res=moveEntity(e,dt);
   e.x=clamp(e.x,1,WX-1);e.z=clamp(e.z,1,WZ-1);e.gr=res.grounded;

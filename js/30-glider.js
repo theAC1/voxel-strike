@@ -151,7 +151,7 @@ function glideStep(dt){
   GL.lift+=(glideLiftAt(P.x,P.y,P.z)-GL.lift)*Math.min(1,dt*3);
   const vyT=GL.s*sg-sink*Math.cos(GL.g)+GL.lift*(GLIDE.lift+sink);
   if(!GL.sync){                                                      /* Sprungbogen läuft aus, ein Fall wird abgefangen */
-    P.vy=P.vy>vyT?Math.max(vyT,P.vy-GRAV*dt):Math.min(vyT,P.vy+34*dt);
+    P.vy=P.vy>vyT?Math.max(vyT,P.vy-gravNow()*dt):Math.min(vyT,P.vy+34*dt);
     GL.sync=P.vy===vyT;
   }else P.vy=vyT;
   GL.cvy=P.vy;

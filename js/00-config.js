@@ -253,6 +253,6 @@ const MODES={
     relics:true,respawn:'never',saves:'suspend',budgetMul:1.25,eliteFrom:2,variantFrom:2,regenBase:30,priceMul:1.5,scoreMul:1.5}
 };
 const MODE_ORDER=['waves','core','expedition','hardcore'];
-const rule=k=>{const m=MODES[G.mode]||MODES.waves;return Object.prototype.hasOwnProperty.call(m,k)?m[k]:MODES.waves[k];};
+const rule=k=>{const m=MODES[G.mode]||MODES.waves;return mod('rule',Object.prototype.hasOwnProperty.call(m,k)?m[k]:MODES.waves[k],k);};
 const DAY_LENGTH=420;              /* Sekunden für einen ganzen Tag */
 const SAVE_SLOTS=3;
