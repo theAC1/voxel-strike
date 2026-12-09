@@ -53,7 +53,7 @@ let nextEnemyId=1,nextLootId=1,nextProjId=1;
 const blockDmg=new Map();
 
 /* Partie */
-const G={mode:'waves',wave:0,waveState:'inter',interT:12,queue:[],spawnT:0,waveHit:false,dayT:.07,
+const G={mode:'waves',wave:0,waveState:'inter',interT:12,queue:[],spawnT:0,waveHit:false,dayT:.07,event:'',eventT:0,
   score:0,kills:0,combo:0,comboT:0,maxCombo:0,multiT:0,multiN:0,bossId:0,over:false,
   stats:{shots:0,hits:0,heads:0,built:0,mined:0,looted:0,dmgTaken:0,time:0}};
 
@@ -67,7 +67,7 @@ let vig=0,hitDirT=0,hitDirA=0;
 function resetRunState(){
   enemies=[];projs=[];loot=[];particles=[];tracers=[];lights=[];timers=[];fires=[];blockDmg.clear();shrineCd.clear();
   nextEnemyId=1;nextLootId=1;nextProjId=1;
-  Object.assign(G,{wave:0,waveState:'inter',interT:12,queue:[],spawnT:0,waveHit:false,dayT:.07,
+  Object.assign(G,{wave:0,waveState:'inter',interT:12,queue:[],spawnT:0,waveHit:false,dayT:.07,event:'',eventT:0,
     score:0,kills:0,combo:0,comboT:0,maxCombo:0,multiT:0,multiN:0,bossId:0,over:false,
     stats:{shots:0,hits:0,heads:0,built:0,mined:0,looted:0,dmgTaken:0,time:0}});
   Object.assign(W,{cd:0,reloading:false,reloadT:0,swing:0,recoil:0,switchT:0,flash:0,bloom:0,zoom:0,zlvl:0,grenCd:0,aimThrow:false,mineKey:-1,mineP:0});

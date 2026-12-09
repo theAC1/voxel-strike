@@ -137,7 +137,7 @@ function postMove(res,pvy,mf,inp){
       P.vy=19.5;P.grounded=false;P.coyote=0;fovPunch=10;
       burst(P.x,P.y,P.z,COL.plasma,14,4,[0,1,0],{em:1,grav:4});sfx('pad');
     }else if(ufx==='bounce'&&pvy<-5&&!P.crouchHeld){                 /* Pilzhut federt (Ducken = stehen bleiben) */
-      P.vy=clamp(-pvy*.85,8,17);P.grounded=false;P.coyote=0;
+      P.vy=mod('bounce',clamp(-pvy*.85,8,17));P.grounded=false;P.coyote=0;
       burst(P.x,P.y,P.z,BLOCKS[B.CAP].col,8,3,[0,1,0],{grav:6});sfx('pad',.6);
     }
     if(ufx==='prick')prick();

@@ -22,7 +22,7 @@ function computeEnv(){
     env.fogNear=SET.dist*.5*(1-amb.k*.65);env.fogFar=SET.dist*(1-amb.k*.4);
   }
   if(P.headWater&&state!=='menu'){env.fog=v3mix([.02,.08,.14],[.06,.26,.40],day);env.fogNear=1;env.fogFar=24;env.water=true;}
-  return env;
+  return mod('env',env);
 }
 function setCommon(pr,env,mvp){
   const u=pr.u;
