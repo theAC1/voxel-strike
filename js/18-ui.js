@@ -369,7 +369,7 @@ function hudNameTags(){
     t.style.display=p?'':'none';
     if(!p)continue;
     t.style.left=p[0].toFixed(0)+'px';t.style.top=p[1].toFixed(0)+'px';
-    setTxt(t.firstElementChild,o.name+(o.fl&2?' (am Boden)':''));
+    setTxt(t.firstElementChild,mod('nameTag',o.name+(o.fl&2?' (am Boden)':''),o));
     setW(t.lastElementChild,o.hp);
   }
 }

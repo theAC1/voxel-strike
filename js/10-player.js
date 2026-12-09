@@ -263,6 +263,7 @@ function updateStatus(dt){
 }
 function playerDied(){
   P.dead=true;firing=false;aiming=false;build.on=false;W.aimThrow=false;stopGrapple();
+  if(mod('goDown',false))return;                                  /* Koop: erst «am Boden», ein Modul ruft playerDied() später erneut */
   sfx('death');
   fire('died');
   const r=rule('respawn');

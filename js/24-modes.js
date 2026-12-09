@@ -16,6 +16,7 @@
      myKill(d)             Gegner durch den eigenen Spieler getötet
      hit(e,info)           eigener Treffer · info={dmg,head,inst,blocked,x,y,z,dir}
      died / respawn        eigener Spieler stirbt / steigt wieder ein
+     downed / revived(von) eigener Spieler geht im Koop zu Boden / wird aufgehoben (27-coop.js; 'died' folgt erst nach der Frist)
      medUsed(n)            Medikit benutzt
      over                  Runde zu Ende (vor der Abrechnung)
      playerJoin(id) / playerLeave(id)   nur Host
@@ -29,6 +30,7 @@
      maxHp · maxArmor · throwMax(v,sorte) · boomMul · dashCd · medMax · cellMax · medHeal · regenCap · moveSpeed · airJumps
      dmgOut(v,waffe) · magSize(v,waffe) · reload(v,waffe) · headMul(v,waffe) · hitDmg(v,gegner,info)
      dmgIn(v,selbst) · surviveDeath(false) · respawnT · flags (Bits aus FLAG)
+     goDown(false) – true = Modul übernimmt den Tod (Koop: am Boden) · deadPrompt(text) · nameTag(text,mitspieler)
      price(v,artikel) · upgradeCost(v,waffe) · shardGain · xpGain · waveXp(v,welle)
      waveBudget(v,welle,spieler) · waveQueue(liste,welle,spieler) · eliteChance · variant(v,x,z) · interT(v,welle)
      waveBanner(text,welle) · waveSub(text) · startBanner(text) · startLoot(true) · overRows(zeilen) · overTitle(text)
