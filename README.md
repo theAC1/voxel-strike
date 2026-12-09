@@ -140,8 +140,14 @@ Raketen unter die eigenen Füsse geben einen Raketensprung (kostet Leben).
 - **Bosse:** jede 5. Welle im Wechsel Koloss, Brutmutter (brütet Kriecher) und Sturmvogt (fliegt, Bolzensalven und Brandbomben).
 - **Welt:** 256 × 256 Blöcke grosse Insel mit acht Biomen: Wiese, Wüste (Kakteen stechen, Pyramiden), Schneeland (Eis ist rutschig),
   Felsgebirge, Sumpf (Schlamm bremst, Pfahlhütten), Aschland (Lava brennt), Pilzwald (Pilzhüte federn, Kristalle leuchten)
-  und Herbstwald. Jedes Biom hat eigenen Nebel und eigenes Wetter. Dazu Höhlen, Ruinen, Bunker, Türme, Depots und ein Startlager.
+  und Herbstwald. Jedes Biom hat eigenen Nebel und eigenes Wetter. Dazu Höhlen, Gewölbe, Ruinen, Bunker, Türme, Depots und ein Startlager.
   Tag-Nacht-Wechsel, Wasser, Lampen. Fast alles ist zerstörbar.
+- **Gewölbe:** Jede Welt hat vier unterirdische Anlagen unter den Sonderbiomen. Den Eingang erkennst du am Torbau mit Runensteinen;
+  einmal gesehen, steht er auf der Minikarte. Unten warten fünf bis sieben Räume: Kampfräume (Türen zu, bis alle Gegner tot sind),
+  Fallenräume, dunkle Gänge (Taschenlampe!), eine Vorratskammer, der Wächter und dahinter die Schatzkammer.
+  Die Truhe gibt jedem eine epische oder legendäre Waffe, Splitter und die Belohnung des Modus: einen Fähigkeitspunkt,
+  im Hardcore ein legendäres Relikt, in der Expedition Ruf und einen Bauplan. Wände und Türen sind unzerstörbar.
+  Solange alle unter Tage sind, hält die Pause zwischen den Wellen an; eine laufende Welle folgt nach unten.
 - **Bauen:** 8 Materialien (Holz, Stein, Metall, Glas, Lampe, Sprungfeld, Sprengfass, Geschütz) in 4 Formen.
   Das Geschütz schiesst selbst auf Gegner. Material gibt es durch Abbauen, aus Beute und am Automaten.
   In der Kernverteidigung kommen Fallen und Türme dazu.
