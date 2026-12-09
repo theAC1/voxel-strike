@@ -25,6 +25,14 @@ small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
 .mainnav{display:flex;flex-direction:column;gap:8px;width:min(320px,100%)}
 .mainnav .btn{justify-content:flex-start;text-transform:uppercase;letter-spacing:.08em;font-weight:800}
 .foot{font-size:12px;opacity:.6}
+/* niedrige Fenster (Laptop, 720p): das Hauptmenü mit acht Knöpfen passt ohne Scrollen */
+@media (max-height:860px){
+  .screen[data-screen=main]{gap:12px}
+  .brand h1{font-size:clamp(40px,7vw,70px)}
+  .brand p{margin-top:8px}
+  .mainnav{gap:5px}
+  .mainnav .btn{height:40px;min-height:40px;font-size:15px}
+}
 .pane{width:min(560px,100%);background:color-mix(in oklab,var(--color-base-200) 92%,transparent);
   border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 60px rgba(0,0,0,.55);backdrop-filter:blur(6px)}
 .pane.wide{width:min(820px,100%)}
