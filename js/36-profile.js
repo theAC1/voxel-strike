@@ -767,7 +767,7 @@ function classGo(){
   sfx('ui');
   if(PROF.cls!==c){PROF.cls=c;profSave();}
   PF.next=c;PF.nextT=performance.now();
-  if(k==='host'){showScreen('multi');hostGame(false,PF.pickMode);}
+  if(k==='host'){showScreen('multi');hostGame(false,PF.pickMode,typeof lanHostOpts==='function'?lanHostOpts(PF.pickMode):null);}
   else if(k==='join'){showScreen('multi');joinGame();}
   else startSolo(PF.pickMode);
 }

@@ -35,6 +35,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setRoomInfo(String name, String mode) { lanServer.setRoomInfo(name, mode); }
         @JavascriptInterface
+        public void setRoomConfig(String name, String mode, int max, boolean headless) { lanServer.setRoomConfig(name, mode, max, headless); }
+        @JavascriptInterface
+        public String getStats() { return lanServer.getStatsJson(); }
+        @JavascriptInterface
         public String getUrls() { return lanServer.getUrlsJson(); }
         @JavascriptInterface
         public void startScan() { lanServer.startScan(); }

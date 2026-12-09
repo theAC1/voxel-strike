@@ -106,31 +106,55 @@ window.addEventListener('load',()=>setTimeout(()=>{
     return 'adsFire+aimAssist ok';
   });
 
-  T('60 Hz netz-taktrate (host u/s split & client p)',()=>{
+  T('dynamische 30-120 Hz + quantisierte pakete + headless-host + checker',()=>{
     const sent=[];
-    const fake={readyState:1,send:s=>sent.push(JSON.parse(s)),close(){}};
-    NET.mode='host';NET.id=1;NET.ws=fake;NET.snapT=0;NET.tickN=0;
-    NET.players.set(2,newRemote(2,'Gast'));
+    const fake={readyState:1,bufferedAmount:0,send:s=>sent.push(JSON.parse(s)),close(){}};
+    NET.mode='host';NET.id=1;NET.ws=fake;NET.headless=false;NET.hzPref=60;NET.hzNow=60;
+    NET.snapT=0;NET.fullT=0;NET.tickN=0;NET.lastFast.clear();
+    NET.players.clear();NET.players.set(2,newRemote(2,'Gast'));
     for(let i=0;i<60;i++)netTick(1/60);
     const nU=sent.filter(m=>m.t==='u').length,nS=sent.filter(m=>m.t==='s').length;
-    assert(nU+nS===60,'Host muss exakt 60 Pakete/s senden, erhalten: '+(nU+nS));
-    assert(nS===12&&nU===48,'Aufteilung 12x s + 48x u erwartet, erhalten: s='+nS+' u='+nU);
-
-    /* Client empfaengt u-Paket und aktualisiert Zielposition */
+    assert(nU+nS===60,'Host bei 60 Hz muss 60 Pakete/s senden, erhalten: '+(nU+nS));
     const uMsg=sent.find(m=>m.t==='u');
+    assert(uMsg&&uMsg.q===1&&typeof uMsg.p[0]==='number','Quantisiertes flaches u-Paket erwartet');
+
+    /* 120 Hz Modus testen */
+    sent.length=0;NET.hzPref=120;NET.hzNow=120;NET.snapT=0;NET.fullT=0;NET.tickN=0;
+    for(let i=0;i<120;i++)netTick(1/120);
+    assert(sent.length===120,'120 Hz Modus muss 120 Pakete/s liefern: '+sent.length);
+
+    /* Dynamisches Herunterregeln bei 16 Spielern (Airtime-Schutz) */
+    NET.hzPref=0;NET.hzNow=120;NET.adaptT=0;
+    for(let id=3;id<=16;id++)NET.players.set(id,newRemote(id,'P'+id));
+    netAdaptHz(1.1);
+    assert(NET.hzNow<=45&&NET.hzNow>=30,'Bei 16 Spielern muss Airtime-Deckel auf 30-45 Hz regeln: '+NET.hzNow);
+
+    /* Client entpackt quantisiertes u-Paket + uebernimmt dynamische Hz */
     NET.mode='client';NET.id=2;NET.ready=true;NET.players.clear();
     NET.players.set(1,newRemote(1,'Host'));
     onNetMessage(uMsg);
     const h=NET.players.get(1);
-    assert(Math.abs(h.tx-r2(P.x))<.02,'clientOnFast hat Host-Position nicht uebernommen');
+    assert(Math.abs(h.tx-r2(P.x))<.03,'clientOnFast quantisiert entpackt Host-Position');
 
-    /* Client sendet p mit 60 Hz bei Bewegung */
-    sent.length=0;NET.sendT=0;NET.lastSig='';
-    for(let i=0;i<60;i++){P.x+=.05;netTick(1/60);}
-    const nP=sent.filter(m=>m.t==='p').length;
-    assert(nP===60,'Client muss bei Bewegung exakt 60 p-Pakete/s senden, erhalten: '+nP);
-    NET.ws=null;NET.mode='solo';NET.players.clear();
-    return 'host='+nS+'s+'+nU+'u=60Hz client='+nP+'p=60Hz';
+    /* Hardware/Netz-Checker + Spielerlimits (Koop=6, VS=8..16) */
+    const d1=lanDiagnose(false),d2=lanDiagnose(true);
+    assert(d1.recPvp>=8&&d1.recPvp<=16&&d1.recPvp%2===0,'PvP-Empfehlung muss 2er-Stufe 8..16 sein: '+d1.recPvp);
+    assert(d2.recPvp>=d1.recPvp,'Headless-Host darf nicht schlechter bewertet sein');
+    assert(lanHostOpts('waves').maxPlayers===6,'Koop-Limit muss fest 6 sein');
+    UI.mpPvpMax.value='16';
+    assert(lanHostOpts('vs').maxPlayers===16,'VS-Limit 16 uebernommen');
+
+    /* Dedizierter Headless-Host Dashboard + target-Ausschluss */
+    NET.mode='host';NET.id=1;NET.headless=true;NET.maxPlayers=16;NET.players.clear();
+    NET.players.set(2,newRemote(2,'GastA'));NET.invite=['http://192.168.43.1:8080'];
+    refreshTargets();
+    assert(frameTargets.length===1&&frameTargets[0].id===2,'Headless-Host darf keinen eigenen Spielerkörper in frameTargets haben');
+    lanShowHeadlessDash(true);
+    assert(LAN.dash&&!LAN.dash.classList.contains('hidden'),'Headless-Dashboard sichtbar');
+    assert(LAN.dash.querySelector('canvas.lan-qr')&&LAN.dash.textContent.includes('GastA'),'QR-Code & Spielerliste im Headless-Dashboard');
+    lanShowHeadlessDash(false);
+    NET.headless=false;NET.ws=null;NET.mode='solo';NET.players.clear();NET.hzPref=0;NET.hzNow=60;
+    return 'q-pack+120Hz+airtime+headless+diag ok';
   });
 
   o.textContent=L.join('\n')+'\nJS-FEHLER:\n'+__err.join('\n');

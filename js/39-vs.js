@@ -25,7 +25,7 @@ function vsSetupArena(){
   VS.pads=[];
   if(!VS.on)return;
   VS.cx=P.spawnX||WX/2;VS.cz=P.spawnZ||WZ/2;
-  VS.kills[NET.id]=0;VS.deaths[NET.id]=0;
+  if(!NET.headless){VS.kills[NET.id]=0;VS.deaths[NET.id]=0;}
   for(const o of NET.players.values()){VS.kills[o.id]=0;VS.deaths[o.id]=0;}
   for(let i=0;i<VS_PAD_SPEC.length;i++){
     const sp=VS_PAD_SPEC[i];
@@ -36,7 +36,7 @@ function vsSetupArena(){
   }
 }
 function vsGiveLoadout(){
-  if(!isVs())return;
+  if(!isVs()||NET.headless)return;
   inv.weapons={
     pick:newWeapon('pick',0),
     pistol:newWeapon('pistol',1),
@@ -180,7 +180,7 @@ REQ.vsReset=()=>{
 };
 
 EV.pvpDmg=d=>{
-  if(!isVs()||d.to!==NET.id||P.dead||VS.winner)return;
+  if(!isVs()||NET.headless||d.to!==NET.id||P.dead||VS.winner)return;
   if(VS.safeT>0)return;                                              /* Spawnschutz nach Wiedereinstieg */
   VS.lastBy=d.from|0;VS.lastH=!!d.h;VS.lastT=time;
   damagePlayer(d.d,d.sx,d.sz,false);
@@ -236,7 +236,7 @@ EV.vsReset=()=>{
   if(!isVs())return;
   vsHideEndOverlay();
   VS.winner=0;VS.kills={};VS.deaths={};
-  VS.kills[NET.id]=0;VS.deaths[NET.id]=0;
+  if(!NET.headless){VS.kills[NET.id]=0;VS.deaths[NET.id]=0;}
   for(const o of NET.players.values()){VS.kills[o.id]=0;VS.deaths[o.id]=0;}
   for(const p of VS.pads)p.cd=0;
   G.kills=0;G.score=0;
@@ -253,7 +253,7 @@ function vsShowEndOverlay(){
     VS.winEl=el('div','vs-end hidden');
     UI.hud.append(VS.winEl);
   }
-  const ids=new Set([NET.id,...NET.players.keys(),...Object.keys(VS.kills).map(Number)]);
+  const ids=new Set([...(NET.headless?[]:[NET.id]),...NET.players.keys(),...Object.keys(VS.kills).map(Number)]);
   const rows=[...ids].filter(Boolean).map(id=>[vsName(id),VS.kills[id]|0,VS.deaths[id]|0])
     .sort((a,b)=>b[1]-a[1]||a[2]-b[2]);
   const box=el('div','vs-end-card');
@@ -309,12 +309,12 @@ on('update',dt=>{
   if(VS.safeT>0)VS.safeT=Math.max(0,VS.safeT-dt);
   for(const pad of VS.pads){
     if(pad.cd>0){pad.cd=Math.max(0,pad.cd-dt);continue;}
-    if(!P.dead&&!VS.winner&&Math.hypot(P.x-pad.x,P.z-pad.z)<1.6&&Math.abs(P.y-pad.y)<2.2){
+    if(!NET.headless&&!P.dead&&!VS.winner&&Math.hypot(P.x-pad.x,P.z-pad.z)<1.6&&Math.abs(P.y-pad.y)<2.2){
       request('vsPad',{i:pad.i});
     }
   }
   /* Arena-Grenze: wer zu weit wegläuft, bekommt eine Warnung und leichten Schaden */
-  if(!P.dead&&!VS.winner){
+  if(!NET.headless&&!P.dead&&!VS.winner){
     const dist=Math.hypot(P.x-VS.cx,P.z-VS.cz);
     if(dist>VS_RAD+8){
       VS.outT+=dt;
@@ -333,7 +333,7 @@ on('snapApply',o=>{
   if(Array.isArray(o.vs.p))for(let i=0;i<VS.pads.length&&i<o.vs.p.length;i++)VS.pads[i].cd=o.vs.p[i];
 });
 on('draw',()=>{
-  if(!isVs())return;
+  if(!isVs()||NET.headless)return;
   for(const pad of VS.pads){
     const ready=pad.cd<=0,c=pad.spec.col;
     boxAA(batOpaque,pad.x,pad.y+.06,pad.z,1.1,.12,1.1,ready?[.18,.22,.28]:[.12,.12,.14],0);
@@ -352,8 +352,7 @@ on('minimap',(dot)=>{
   }
 });
 on('hudSlow',()=>{
-  if(!UI.modeHud)return;
-  if(!isVs()){return;}
+  if(!UI.modeHud||!isVs()||NET.headless)return;
   const ids=new Set([NET.id,...NET.players.keys()]);
   const top=[...ids].map(id=>({id,k:VS.kills[id]|0,n:vsName(id)})).sort((a,b)=>b.k-a.k).slice(0,3);
   const txt=top.map(r=>(r.id===NET.id?'Du':r.n)+' '+r.k).join('  ·  ')+'  /  Ziel '+VS_GOAL;

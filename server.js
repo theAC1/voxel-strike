@@ -11,13 +11,13 @@ const PORT=Number(process.env.PORT)||8080;
 const ROOT=__dirname;
 const MAX_MSG=16*1024*1024;          /* grösste Nachricht (Welt-Änderungen beim Beitritt) */
 const MAX_BACKLOG=24*1024*1024;      /* Sendestau, ab dem ein Client getrennt wird */
-const MAX_PLAYERS=8;
+const HARD_MAX_PLAYERS=16;
 const WS_GUID='258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json; charset=utf-8','.svg':'image/svg+xml'};
 const ALLOWED=/^\/(index\.html|manifest\.webmanifest|icon\.svg|js\/[\w.-]+\.js|css\/[\w.-]+\.css|vendor\/[\w.-]+\.css)$/;
 
 const clients=new Map();             /* id -> Verbindung */
-let host=null,nextId=2;
+let host=null,nextId=2,maxPlayers=6,hostHeadless=false;
 const log=msg=>process.stdout.write('['+new Date().toLocaleTimeString('de-CH')+'] '+msg+'\n');
 const cleanName=n=>((typeof n==='string'?n:'').replace(/[^\p{L}\p{N} _.-]/gu,'').trim().slice(0,14))||'Spieler';
 
@@ -143,12 +143,15 @@ function register(c,m){
   if(m.t==='host'){
     if(host){send(c,{t:'error',msg:'Auf diesem Server läuft bereits ein Spiel – tritt bei, statt zu hosten.'});return;}
     c.role='host';c.id=1;c.name=cleanName(m.name);
+    maxPlayers=Math.max(2,Math.min(HARD_MAX_PLAYERS,(m.max|0)||6));
+    hostHeadless=!!m.headless;
     host=c;clients.set(1,c);
     send(c,{t:'hosted',id:1,urls:lanUrls()});
-    log(c.name+' hostet ein Spiel');
+    log(c.name+(hostHeadless?' startet Dedizierten Server':' hostet ein Spiel')+' (max '+maxPlayers+' Spieler)');
   }else if(m.t==='join'){
     if(!host){send(c,{t:'error',msg:'Auf diesem Server läuft noch kein Spiel. Der Host muss zuerst «Spiel hosten» wählen.'});return;}
-    if(clients.size>=MAX_PLAYERS){send(c,{t:'error',msg:'Das Spiel ist voll ('+MAX_PLAYERS+' Spieler).'});return;}
+    const active=Math.max(0,clients.size-(hostHeadless?1:0));
+    if(active>=maxPlayers){send(c,{t:'error',msg:'Das Spiel ist voll ('+maxPlayers+' Spieler).'});return;}
     c.role='client';c.id=nextId++;c.name=cleanName(m.name);
     clients.set(c.id,c);
     send(c,{t:'joined',id:c.id});

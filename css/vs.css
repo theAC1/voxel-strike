@@ -1,4 +1,4 @@
-/* VOXEL STRIKE – Klassisch VS (PvP) & Hotspot-LAN / QR-Code */
+/* VOXEL STRIKE – Klassisch VS (PvP), Hotspot-LAN, Hardware-Checker, QR-Code & Headless-Dashboard */
 .lan-inv{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .lan-inv-info{flex:1 1 180px;display:flex;flex-direction:column;gap:5px;min-width:0}
 .lan-inv-info code{display:block;color:var(--accent);font-size:14px;font-weight:800;word-break:break-all}
@@ -10,6 +10,59 @@
 }
 .lan-room b{display:block;font-size:13px;color:var(--accent)}
 .lan-room span{display:block;font-size:11px}
+
+/* Hardware- & Netzwerk-Empfehlung im Mehrspieler-Menü */
+.lan-check{
+  display:flex;flex-direction:column;gap:4px;padding:9px 11px;border-radius:7px;
+  background:rgba(79,227,255,.07);border:1px solid rgba(79,227,255,.26);font-size:12px;
+}
+.lan-check-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.lan-badge{
+  font-size:11px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;
+  padding:2px 8px;border-radius:5px;color:#081018;background:var(--warn);
+}
+.lan-badge.t2{background:var(--cyan)}
+.lan-badge.t3{background:var(--accent)}
+.lan-check-rec{font-weight:800;color:#eef5ff;font-size:12.5px}
+.lan-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lan-hl-toggle{padding:6px 9px;border-radius:7px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09)}
+@media (max-width:600px){.lan-opts{grid-template-columns:1fr}}
+
+/* Dedizierter Headless-Host: Live-Dashboard (AMOLED-dunkel, 0 % GPU) */
+.hl-dash{
+  position:fixed;inset:0;z-index:28;overflow:auto;
+  background:#04060a;color:#eef3fa;padding:16px 20px;
+  display:flex;flex-direction:column;gap:14px;touch-action:pan-y;
+}
+.hl-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.1)}
+.hl-title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hl-title h1{margin:0;font-size:24px;font-weight:900;letter-spacing:.06em;color:var(--accent)}
+.hl-pill{font-size:11px;font-weight:800;letter-spacing:.08em;padding:3px 9px;border-radius:12px;
+  background:rgba(79,227,255,.16);border:1px solid rgba(79,227,255,.45);color:var(--cyan)}
+.hl-grid{display:grid;grid-template-columns:minmax(220px,280px) 1fr;gap:14px;align-items:start}
+@media (max-width:720px){.hl-grid{grid-template-columns:1fr}}
+.hl-card{background:rgba(14,20,32,.92);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:14px 16px;
+  display:flex;flex-direction:column;gap:10px}
+.hl-card h3{margin:0;font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.hl-qr-card{align-items:center;text-align:center}
+.hl-qr-box .lan-qr{width:184px;height:184px}
+.hl-urls{display:flex;flex-direction:column;gap:4px;width:100%}
+.hl-urls code{display:block;padding:5px 8px;border-radius:6px;background:rgba(0,0,0,.45);
+  color:var(--accent);font-size:14px;font-weight:800;word-break:break-all;user-select:text;-webkit-user-select:text}
+.hl-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.hl-stat{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:8px 10px;
+  display:flex;flex-direction:column;gap:2px}
+.hl-stat b{font-size:16px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
+.hl-ctrl{gap:8px}
+.hl-ctrl .select{max-width:250px}
+.hl-plist table{width:100%}
+.hl-plist td.num{text-align:right;font-variant-numeric:tabular-nums}
+.hl-dim{
+  position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.86);
+  display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;
+  color:rgba(255,255,255,.55);font-size:15px;font-weight:700;cursor:pointer;
+}
 
 /* VS Rundenende-Overlay */
 .vs-end{

@@ -107,8 +107,9 @@ function renderModes(){
     b.append(el('h3','',m.name),el('p','',m.desc),el('small','',m.soon?'folgt':(best?'Bestwert '+fmt(best)+' Punkte':'noch kein Bestwert')));
     b.addEventListener('click',()=>{
       sfx('ui');
-      if(mod('modePick',false,id,modeKind))return;
-      if(modeKind==='host'){showScreen('multi');hostGame(false,id);}
+      const opts=modeKind==='host'&&typeof lanHostOpts==='function'?lanHostOpts(id):null;
+      if(!(opts&&opts.headless)&&mod('modePick',false,id,modeKind))return;
+      if(modeKind==='host'){showScreen('multi');hostGame(false,id,opts);}
       else startSolo(id);
     });
     UI.modeList.append(b);

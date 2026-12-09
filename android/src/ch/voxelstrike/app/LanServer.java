@@ -35,6 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -45,7 +46,7 @@ import org.json.JSONObject;
  */
 public class LanServer {
     private static final String WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
-    private static final int MAX_PLAYERS = 12;
+    private static final int HARD_MAX_PLAYERS = 16;
     private static final int MAX_MSG = 16 * 1024 * 1024;
     private static final int DISC_PORT = 41234;
 
@@ -58,9 +59,13 @@ public class LanServer {
     private volatile int port = 8080;
     private volatile String roomName = "Spieler";
     private volatile String roomMode = "waves";
+    private volatile int maxPlayers = 6;
+    private volatile boolean hostHeadless = false;
 
     private final ConcurrentHashMap<Integer, WsClient> clients = new ConcurrentHashMap<>();
     private final AtomicInteger nextId = new AtomicInteger(2);
+    private final AtomicLong droppedFrames = new AtomicLong(0);
+    private final AtomicLong bytesSent = new AtomicLong(0);
     private volatile WsClient hostClient = null;
     private final Object roomLock = new Object();
 
@@ -75,6 +80,8 @@ public class LanServer {
         String name;
         String mode;
         int players;
+        int max;
+        boolean headless;
         long seenAt;
     }
 
@@ -139,6 +146,27 @@ public class LanServer {
     public void setRoomInfo(String name, String mode) {
         if (name != null && !name.trim().isEmpty()) this.roomName = cleanName(name);
         if (mode != null && !mode.trim().isEmpty()) this.roomMode = mode.trim();
+    }
+
+    public void setRoomConfig(String name, String mode, int max, boolean headless) {
+        setRoomInfo(name, mode);
+        this.maxPlayers = Math.max(2, Math.min(HARD_MAX_PLAYERS, max));
+        this.hostHeadless = headless;
+    }
+
+    public String getStatsJson() {
+        try {
+            int active = Math.max(0, clients.size() - (hostHeadless ? 1 : 0));
+            JSONObject o = new JSONObject();
+            o.put("players", active);
+            o.put("max", maxPlayers);
+            o.put("headless", hostHeadless);
+            o.put("dropped", droppedFrames.get());
+            o.put("bytes", bytesSent.get());
+            return o.toString();
+        } catch (Exception e) {
+            return "{}";
+        }
     }
 
     public String getUrlsJson() {
@@ -229,11 +257,14 @@ public class LanServer {
                         List<String> urls = getLanUrls();
                         if (!urls.isEmpty()) {
                             String primaryHost = urls.get(0).replace("http://", "");
+                            int active = Math.max(0, clients.size() - (hostHeadless ? 1 : 0));
                             JSONObject j = new JSONObject();
                             j.put("app", "voxelstrike");
                             j.put("name", roomName);
                             j.put("mode", roomMode);
-                            j.put("players", Math.max(1, clients.size()));
+                            j.put("players", active);
+                            j.put("max", maxPlayers);
+                            j.put("headless", hostHeadless);
                             j.put("addr", primaryHost);
                             byte[] data = j.toString().getBytes(StandardCharsets.UTF_8);
                             for (InetAddress target : getBroadcastTargets()) {
@@ -290,7 +321,9 @@ public class LanServer {
                         r.addr = addr;
                         r.name = cleanName(j.optString("name", "Spieler"));
                         r.mode = j.optString("mode", "waves");
-                        r.players = Math.max(1, j.optInt("players", 1));
+                        r.players = Math.max(0, j.optInt("players", 1));
+                        r.max = Math.max(2, j.optInt("max", 6));
+                        r.headless = j.optBoolean("headless", false);
                         r.seenAt = System.currentTimeMillis();
                         discovered.put(addr, r);
                     } catch (IOException ignored) {}
@@ -329,6 +362,8 @@ public class LanServer {
                 o.put("name", r.name);
                 o.put("mode", r.mode);
                 o.put("players", r.players);
+                o.put("max", r.max);
+                o.put("headless", r.headless);
                 arr.put(o);
             } catch (Exception ignored) {}
         }
@@ -499,11 +534,13 @@ public class LanServer {
                 byte[] frame = c.sendQ.take();
                 if (c.gone || frame.length == 0) break;
                 c.out.write(frame);
+                bytesSent.addAndGet(frame.length);
                 /* Nachfolgende wartende Frames direkt vor einem gemeinsamen Flush schreiben */
                 byte[] next;
                 while (!c.gone && (next = c.sendQ.poll()) != null) {
                     if (next.length == 0) return;
                     c.out.write(next);
+                    bytesSent.addAndGet(next.length);
                 }
                 c.out.flush();
             }
@@ -570,6 +607,10 @@ public class LanServer {
                     c.id = 1;
                     c.name = cleanName(m.optString("name", "Spieler"));
                     roomName = c.name;
+                    if (m.has("max")) maxPlayers = Math.max(2, Math.min(HARD_MAX_PLAYERS, m.optInt("max", maxPlayers)));
+                    if (m.has("headless")) hostHeadless = m.optBoolean("headless", false);
+                    droppedFrames.set(0);
+                    bytesSent.set(0);
                     hostClient = c;
                     clients.put(1, c);
                     JSONObject reply = new JSONObject();
@@ -584,8 +625,9 @@ public class LanServer {
                         sendText(c, "{\"t\":\"error\",\"msg\":\"Auf diesem Gerät läuft noch kein gehostetes Spiel.\"}");
                         return;
                     }
-                    if (clients.size() >= MAX_PLAYERS) {
-                        sendText(c, "{\"t\":\"error\",\"msg\":\"Das Spiel ist voll (" + MAX_PLAYERS + " Spieler).\"}");
+                    int active = Math.max(0, clients.size() - (hostHeadless ? 1 : 0));
+                    if (active >= maxPlayers) {
+                        sendText(c, "{\"t\":\"error\",\"msg\":\"Das Spiel ist voll (" + maxPlayers + " Spieler).\"}");
                         return;
                     }
                     c.role = "client";
@@ -650,7 +692,10 @@ public class LanServer {
     private void enqueueFrame(WsClient c, byte[] raw, boolean droppable) {
         if (c == null || c.gone) return;
         /* Langsame WLAN-Clients bekommen bei Stau veraltete 60-Hz-Positionspakete verworfen, ohne andere zu bremsen */
-        if (droppable && c.sendQ.size() >= 6) return;
+        if (droppable && c.sendQ.size() >= 6) {
+            droppedFrames.incrementAndGet();
+            return;
+        }
         if (!c.sendQ.offer(raw) && !droppable) {
             c.sendQ.poll();
             c.sendQ.offer(raw);

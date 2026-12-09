@@ -134,10 +134,32 @@
       <label class="field"><span>Dein Name</span><input class="input" id="mpName" maxlength="14" autocomplete="off"></label>
       <div class="cols">
         <div class="box">
-          <h3>Spiel hosten (Koop &amp; VS)</h3>
+          <h3>Spiel hosten (Koop max. 6 · VS 8–16)</h3>
           <p class="muted" id="mpHostHint">Auf dem Host-PC <b>start-multiplayer.bat</b> starten (auf Android-APK startet der Hotspot-Server automatisch ohne PC!). Mitspieler verbinden sich im selben WLAN/Hotspot per QR-Code oder Adresse.</p>
+          <div id="lanCheck" class="lan-check"></div>
+          <div class="lan-opts">
+            <label class="field"><span>VS-Spielerlimit (2er-Stufen)</span>
+              <select class="select select-sm" id="mpPvpMax">
+                <option value="8">8 Spieler (Stufe 1 · Hotspot)</option>
+                <option value="10">10 Spieler (Stufe 1+)</option>
+                <option value="12" selected>12 Spieler (Stufe 2 · WLAN)</option>
+                <option value="14">14 Spieler (Stufe 2+)</option>
+                <option value="16">16 Spieler (Stufe 3 · Router / Server)</option>
+              </select>
+            </label>
+            <label class="field"><span>Netz-Taktrate (30–120 Hz)</span>
+              <select class="select select-sm" id="mpHzPref">
+                <option value="0" selected>Dynamisch (30–120 Hz)</option>
+                <option value="30">Fest 30 Hz (max. Airtime)</option>
+                <option value="60">Fest 60 Hz (Standard)</option>
+                <option value="90">Fest 90 Hz (Schnell)</option>
+                <option value="120">Fest 120 Hz (E-Sport)</option>
+              </select>
+            </label>
+          </div>
+          <label class="field inline lan-hl-toggle"><span><b>Dedizierter Server (Headless)</b><small class="muted" style="display:block;text-transform:none;letter-spacing:0">Für Tablet / Zweithandy: 3D aus, volle Netz-Power</small></span><input type="checkbox" class="toggle toggle-primary" id="mpHeadless"></label>
           <div class="row">
-            <button class="btn btn-primary" id="btnHostNew">Koop hosten</button>
+            <button class="btn btn-primary" id="btnHostNew">Koop hosten (max. 6)</button>
             <button class="btn btn-secondary" id="btnHostVs">Klassisch VS (PvP)</button>
             <button class="btn" id="btnHostLoad">Stand hosten</button>
           </div>

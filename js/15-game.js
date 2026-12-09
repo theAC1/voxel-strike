@@ -127,6 +127,7 @@ function startWave(){
   emitEv('banner',{a:'WELLE '+G.wave,b:mod('waveBanner',boss?'Boss-Welle: '+ENEMY[bossOfWave(G.wave)].name+'!':G.queue.length+' Gegner im Anmarsch'+(wv?' · '+wv.name+'-Gegner darunter':''),G.wave),ms:2800,s:'horn',w:1});
 }
 function updateWaves(dt){
+  if(NET.headless&&!NET.players.size)return;                          /* Headless-Server wartet, bis mindestens 1 Spieler da ist */
   if(G.waveState==='inter'){
     G.interT-=dt;
     if(G.interT<=0)startWave();
@@ -150,9 +151,11 @@ function waveCleared(){
   emitEv('wave',{n:G.wave});
   if(rule('supply')){
     const alive=frameTargets.filter(t=>!t.dead),t=alive.length?pickRandom(alive):frameTargets[0];
-    const a=Math.random()*6.28,x=clamp(t.x+Math.cos(a)*7,4,WX-4),z=clamp(t.z+Math.sin(a)*7,4,WZ-4);
-    addProj('supply',x,WY+26,z,0,-9,0,{auth:true,team:'e'});
-    emitEv('proj',{k:'supply',p:[r2(x),WY+26,r2(z)],v:[0,-9,0],by:0});
+    if(t){
+      const a=Math.random()*6.28,x=clamp(t.x+Math.cos(a)*7,4,WX-4),z=clamp(t.z+Math.sin(a)*7,4,WZ-4);
+      addProj('supply',x,WY+26,z,0,-9,0,{auth:true,team:'e'});
+      emitEv('proj',{k:'supply',p:[r2(x),WY+26,r2(z)],v:[0,-9,0],by:0});
+    }
   }
   fire('waveCleared',G.wave);
   if(SET.autosave)saveGame('auto',true);
@@ -166,7 +169,7 @@ function onWaveClear(d){
   fire('waveClear',n,flawless);
 }
 function checkAllDead(){
-  if(NET.mode==='solo'||G.over||rule('respawn')==='always')return;
+  if(NET.mode==='solo'||G.over||rule('respawn')==='always'||(NET.headless&&!NET.players.size))return;
   if(frameTargets.every(t=>t.dead||t.core))emitEv('over',{});
 }
 
@@ -203,17 +206,19 @@ function newRun(seed){
   resetPlayer(s[0],s[1],s[2]);
   yaw=Math.PI*.25;pitch=0;
 }
-function simUpdate(dt){
+function simUpdate(dt,skipNet){
   G.stats.time+=dt;
   if(isAuth())G.dayT=(G.dayT+dt/DAY_LENGTH)%1;
   refreshTargets();
-  updateLook();
-  updatePlayer(dt);
-  updateWeapons(dt);
-  updateBuild(dt);
-  updateProgress(dt);
+  if(!NET.headless){
+    updateLook();
+    updatePlayer(dt);
+    updateWeapons(dt);
+    updateBuild(dt);
+    updateProgress(dt);
+  }
   fire('update',dt);
-  updateAmbience(dt);
+  if(!NET.headless)updateAmbience(dt);
   updateFires(dt);
   updateTurrets(dt);
   if(isAuth()){updateEnemies(dt);if(rule('waves'))updateWaves(dt);fire('updateAuth',dt);checkAllDead();}
@@ -221,10 +226,10 @@ function simUpdate(dt){
   updateRemotePlayers(dt);
   updateProjs(dt);
   updateLoot(dt);
-  updateFx(dt);
+  if(!NET.headless)updateFx(dt);
   G.comboT-=dt;
   if(G.comboT<=0)G.combo=0;
-  netTick(dt);
+  if(!skipNet)netTick(dt);
 }
 function endGame(){
   if(G.over)return;

@@ -10,7 +10,13 @@ function beginLoading(text,cb){
 }
 function enterPlay(){
   state='playing';
-  showScreen(null);setHudVisible(true);
+  showScreen(null);
+  if(NET.headless){
+    setHudVisible(false);
+    if(typeof lanShowHeadlessDash==='function')lanShowHeadlessDash(true);
+    return;
+  }
+  setHudVisible(true);
   lockPointer();
   showBanner(G.mode==='waves'?'VOXEL STRIKE':MODES[G.mode].name.toUpperCase(),mod('startBanner',G.wave?'Weiter geht es mit Welle '+(G.wave+1):'Die erste Welle kommt gleich – such dir Ausrüstung · I = Inventar'),3600);
 }
@@ -41,23 +47,28 @@ function loadSlot(id){
   NET.mode='solo';NET.id=1;
   beginRun(d.seed>>>0,d);
 }
-function hostGame(useSave,mode){
+function hostGame(useSave,mode,opts){
   initAudio();
   const save=useSave?latestSave():null;
   if(useSave&&!save){setMpStatus('Es gibt noch keinen Spielstand.',true);return;}
+  const gm=save?(has(MODES,save.mode)?save.mode:'waves'):(has(MODES,mode)?mode:'waves');
+  const hl=!!(opts&&opts.headless);
+  const maxP=gm==='vs'?clamp((opts&&opts.maxPlayers)||12,NET_PVP_MIN,NET_PVP_MAX):NET_COOP_MAX;
+  NET.headless=hl;NET.maxPlayers=maxP;
+  NET.hzNow=NET.hzPref>0?clamp(NET.hzPref,NET_MIN_HZ,NET_MAX_HZ):60;
   let addr='';
   if(typeof lanPrepareHost==='function'){
-    const r=lanPrepareHost(mode||(save&&save.mode)||'waves');
-    if(r&&r.err){setMpStatus(r.err,true);return;}
+    const r=lanPrepareHost(gm,maxP,hl);
+    if(r&&r.err){NET.headless=false;setMpStatus(r.err,true);return;}
     if(r&&r.addr)addr=r.addr;
   }
-  setMpStatus('Verbinde mit dem Server …');
+  setMpStatus(hl?'Starte dedizierten Server …':'Verbinde mit dem Server …');
   netConnect(addr,'host',err=>{
-    if(err){setMpStatus(err.message+(typeof lanHasNative==='function'&&lanHasNative()?'':' Starte start-multiplayer.bat auf diesem PC und öffne das Spiel über http://localhost:8080.'),true);return;}
+    if(err){NET.headless=false;setMpStatus(err.message+(typeof lanHasNative==='function'&&lanHasNative()?'':' Starte start-multiplayer.bat auf diesem PC und öffne das Spiel über http://localhost:8080.'),true);return;}
     NET.mode='host';
     setMpStatus('');
-    beginRun(save?save.seed>>>0:menuSeed(),save,mode);
-    toast(typeof lanHasNative==='function'&&lanHasNative()
+    beginRun(save?save.seed>>>0:menuSeed(),save,gm);
+    if(!hl)toast(typeof lanHasNative==='function'&&lanHasNative()
       ?'Hotspot-Spiel aktiv – QR-Code & Adresse im Menü (II)'
       :'Spiel gehostet – die Einladungsadresse steht im Menü (Esc)');
   });
@@ -80,8 +91,8 @@ function bindMenu(){
   UI.btnNew.addEventListener('click',()=>openModeScreen('solo'));
   UI.btnContinue.addEventListener('click',continueGame);
   UI.btnHostNew.addEventListener('click',()=>openModeScreen('host'));
-  if(UI.btnHostVs)UI.btnHostVs.addEventListener('click',()=>{sfx('ui');hostGame(false,'vs');});
-  UI.btnHostLoad.addEventListener('click',()=>hostGame(true));
+  if(UI.btnHostVs)UI.btnHostVs.addEventListener('click',()=>{sfx('ui');hostGame(false,'vs',typeof lanHostOpts==='function'?lanHostOpts('vs'):null);});
+  UI.btnHostLoad.addEventListener('click',()=>hostGame(true,null,typeof lanHostOpts==='function'?lanHostOpts('waves'):null));
   UI.btnJoin.addEventListener('click',joinGame);
   UI.btnResume.addEventListener('click',resumeGame);
   UI.btnInv.addEventListener('click',()=>{if(state!=='paused'||P.dead)return;state='playing';openInventory();});
@@ -90,18 +101,18 @@ function bindMenu(){
 }
 
 /* ---------- Hauptschleife ---------- */
-function tick(dt){
+function tick(dt,skipNet){
   if(state==='loading'){
-    const pending=meshSome(14,P.x,P.z);
+    const pending=meshSome(NET.headless?64:14,P.x,P.z);
     if(loadCb){
       setLoadProgress(1-pending/chunks.length);
       if(!pending){const cb=loadCb;loadCb=null;cb();}
     }
-  }else meshSome(state==='menu'?(isTouchActive()?6:9):(isTouchActive()?3:5),P.x,P.z);
+  }else if(!NET.headless)meshSome(state==='menu'?(isTouchActive()?6:9):(isTouchActive()?3:5),P.x,P.z);
   const mp=NET.mode!=='solo';
   if(state!=='paused'||mp)time+=dt;
   if(state==='menu')yaw+=dt*.04;
-  if(state==='playing'||(state==='paused'&&mp))simUpdate(dt);
+  if(state==='playing'||(state==='paused'&&mp))simUpdate(dt,skipNet);
   else if(state==='over'){updateFx(dt);updateCamera(dt,0);}
 }
 function frame(now){
@@ -109,14 +120,22 @@ function frame(now){
   const rawDt=clamp((now-lastT)/1000,0,.066);
   lastT=now;
   if(!worldReady)return;
-  /* Feste 60-Hz-Taktrate für Simulation & Netz (auch auf 90/120-Hz-Displays oder bei 30-FPS-Akku-Limit) */
+  NET.avgFrameMs+=(rawDt*1000-NET.avgFrameMs)*.08;
+  /* Feste 60-Hz-Simulation · Netz-Takt dynamisch 30–120 Hz */
+  const hiNet=NET.mode!=='solo'&&NET.hzNow>60;
   simAcc=Math.min(simAcc+rawDt,SIM_DT*4);
   if(Math.abs(simAcc-SIM_DT)<.002)simAcc=SIM_DT;
   let steps=0;
   while(simAcc>=SIM_DT&&steps<4){
     simAcc-=SIM_DT;lastDt=SIM_DT;
-    tick(SIM_DT);
+    tick(SIM_DT,hiNet);
     steps++;
+  }
+  if(hiNet&&state==='playing')netTick(rawDt);
+  /* Dedizierter Headless-Host: 3D-Rendering komplett aus (0 % GPU, kühles Tablet, volle Netz-Power) */
+  if(NET.headless&&state==='playing'){
+    if(typeof lanUpdateHeadlessDash==='function')lanUpdateHeadlessDash(rawDt);
+    return;
   }
   fire('frame',rawDt);                  /* läuft auch im Menü und in der Pause (z. B. Musik) */
   if(SET.fpsCap>0&&now-renderT<(1000/SET.fpsCap-1.5))return;
@@ -124,19 +143,26 @@ function frame(now){
   render();
   updateHUD(rawDt);
 }
-/* Im Mehrspieler läuft die Simulation mit 60 Hz weiter, auch wenn der Tab im Hintergrund liegt */
+/* Hintergrund- & Hochfrequenz-Worker (8 ms = bis 120 Hz für Headless-Host & Hintergrund-Tabs) */
 function startBackgroundTicker(){
   try{
-    const url=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{type:'text/javascript'}));
+    const url=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),8)'],{type:'text/javascript'}));
     bgWorker=new Worker(url);
     let bgT=0,bgAcc=0;
     bgWorker.onmessage=()=>{
-      if(!document.hidden||NET.mode==='solo'||!worldReady||(state!=='playing'&&state!=='paused')){bgT=0;bgAcc=0;return;}
+      if(NET.mode==='solo'||!worldReady||(state!=='playing'&&state!=='paused')){bgT=0;bgAcc=0;return;}
       const now=performance.now();
       if(!bgT){bgT=now;return;}
-      bgAcc=Math.min(bgAcc+(now-bgT)/1000,SIM_DT*4);bgT=now;
-      let n=0;
-      while(bgAcc>=SIM_DT&&n<4){bgAcc-=SIM_DT;time+=SIM_DT;simUpdate(SIM_DT);n++;}
+      const dt=clamp((now-bgT)/1000,0,.066);bgT=now;
+      if(document.hidden){
+        bgAcc=Math.min(bgAcc+dt,SIM_DT*4);
+        let n=0;
+        while(bgAcc>=SIM_DT&&n<4){bgAcc-=SIM_DT;time+=SIM_DT;simUpdate(SIM_DT,true);n++;}
+        netTick(dt);
+      }else if(NET.headless&&NET.hzNow>60&&state==='playing'){
+        /* Auf 60-Hz-Tablets erreicht der Headless-Server dank 8-ms-Worker trotzdem echte 90–120 Hz */
+        netTick(dt);
+      }
     };
   }catch(e){console.warn('Hintergrund-Takt nicht verfügbar:',e.message);}
 }

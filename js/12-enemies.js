@@ -3,12 +3,12 @@
    Die KI läuft nur bei der Authority (Einzelspieler oder Host). Mitspieler erhalten Schnappschüsse. */
 let frameTargets=[];
 function refreshTargets(){
-  frameTargets=[{id:NET.id,x:P.x,y:P.y,z:P.z,hh:P.hh,dead:P.dead}];
+  frameTargets=NET.headless?[]:[{id:NET.id,x:P.x,y:P.y,z:P.z,hh:P.hh,dead:P.dead}];
   for(const o of NET.players.values())frameTargets.push({id:o.id,x:o.x,y:o.y,z:o.z,hh:1.8,dead:!!(o.fl&2)});
   mod('targets',frameTargets);
 }
 function allTargets(){return frameTargets;}
-const playerCount=()=>1+NET.players.size;
+const playerCount=()=>Math.max(1,(NET.headless?0:1)+NET.players.size);
 
 /* Grössenstreuung aus der ID – Host und Mitspieler kommen so ohne Abstimmung auf dieselbe Figur */
 const sizeOf=(type,id)=>ENEMY[type].boss?1:.92+hash2(id,7,3)*.16;
