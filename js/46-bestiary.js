@@ -36,9 +36,17 @@ function initBook(){
     button.addEventListener('click',()=>pick(BOOK_TYPES[(BOOK_TYPES.indexOf(BOOK.type)+step+BOOK_TYPES.length)%BOOK_TYPES.length]));
   VARIANTS.forEach((v,i)=>{
     const b=el('button','',i?v.name:'Basis');b.type='button';
-    b.style.setProperty('--vc',v?'rgb('+v.tint.map(k=>Math.round(k*255)).join(',')+')':'#cad3e2');
+    const icon=el('span','book-emblem');
+    icon.append(pixelIcon(VARIANT_ICONS[i]));b.prepend(icon);
     b.addEventListener('click',()=>{BOOK.variant=i;BOOK.wounded=false;sfx('ui');bookRender();});
     UI.bookVariants.append(b);
+  });
+  UI.bookVariants.addEventListener('keydown',e=>{
+    const n=VARIANTS.length;
+    const i={ArrowLeft:(BOOK.variant+n-1)%n,ArrowRight:(BOOK.variant+1)%n,Home:0,End:n-1}[e.key];
+    if(i===undefined)return;
+    e.preventDefault();
+    const b=UI.bookVariants.children[i];b.click();b.focus();
   });
   UI.bookPhase.addEventListener('click',()=>{BOOK.wounded=!BOOK.wounded;sfx('ui');bookRender();});
 }
@@ -48,6 +56,8 @@ function bookRender(){
   const wave=D.boss?5*(1+BOSS_ORDER.indexOf(type)):D.from;
   const count=COS.book[type]||0;
   UI.bookType.value=type;
+  UI.bookPage.textContent=String(BOOK_TYPES.indexOf(type)+1).padStart(2,'0')+' / '+BOOK_TYPES.length;
+  UI.skinShop.style.setProperty('--stage',v?'rgb('+VARIANTS[v].tint.map(k=>Math.round(k*255)).join(',')+')':'#4bcad4');
   UI.bookLabel.textContent=(D.boss?'Boss · Welle ':'Ab Welle ')+wave+'  /  '+fmt(count)+' besiegt';
   UI.bookInfo.textContent=BOOK_INFO[type];
   UI.bookRule.textContent=BOOK_RULES[v];
@@ -56,8 +66,11 @@ function bookRender(){
   UI.bookPhase.classList.toggle('hidden',v!==5&&v!==6);
   UI.bookPhase.setAttribute('aria-pressed',String(BOOK.wounded));
   UI.bookPhase.textContent=BOOK.wounded?'Volles Leben':'50 % Leben';
-  UI.skinStats.textContent=Object.keys(COS.book).length+' / '+BOOK_TYPES.length+' Arten  ·  '+found+' / '+(VARIANTS.length-1)+
-    ' Varianten besiegt  ·  '+(found===VARIANTS.length-1?'Waldkrone freigeschaltet':'Alle Varianten schalten die Waldkrone frei');
+  UI.skinStats.replaceChildren(
+    el('span','',Object.keys(COS.book).length+' / '+BOOK_TYPES.length+' Arten'),
+    el('span','',found+' / '+(VARIANTS.length-1)+' Varianten besiegt'),
+    pixelIcon('crown'),el('span','',found===VARIANTS.length-1?'Waldkrone freigeschaltet':'Besiege alle Varianten für die Waldkrone')
+  );
   [...UI.bookVariants.children].forEach((b,i)=>{
     const done=i>0&&bookFound(i);
     b.setAttribute('aria-pressed',String(i===v));b.classList.toggle('recorded',done);

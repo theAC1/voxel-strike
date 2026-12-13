@@ -218,8 +218,8 @@
       <header class="set-head">
         <h2 class="card-title">Einstellungen</h2>
         <div class="row set-tabs" id="setTabs">
-        <button type="button" class="btn btn-sm btn-primary" data-settab="general">Allgemein</button>
-        <button type="button" class="btn btn-sm" data-settab="controls">Steuerung</button>
+        <button type="button" class="menu-tab" data-settab="general">Allgemein</button>
+        <button type="button" class="menu-tab" data-settab="controls">Steuerung</button>
         </div>
         <button class="btn btn-sm" data-back>Zurück</button>
       </header>
@@ -275,8 +275,8 @@
     <div class="pane guide-pane">
       <header class="guide-head">
         <h2 class="card-title">Steuerung</h2>
-        <button class="btn btn-sm" id="guideTouch" aria-controls="touchGuide">Touch</button>
-        <button class="btn btn-sm" id="guideKeys" aria-controls="keyGuide">Tastatur</button>
+        <button class="menu-tab" id="guideTouch" aria-controls="touchGuide">Touch</button>
+        <button class="menu-tab" id="guideKeys" aria-controls="keyGuide">Tastatur</button>
         <button class="btn btn-sm" data-back>Zurück</button>
       </header>
       <div id="touchGuide" class="hidden">
@@ -426,19 +426,19 @@
     <div class="card pane">
       <header>
         <h2 class="card-title">Sammlung</h2>
-        <div class="row">
+        <div class="row" role="group" aria-label="Sammlungen">
           <button type="button" id="skinGuns" aria-pressed="true">Waffen</button>
           <button type="button" id="skinHelms" aria-pressed="false">Helme</button>
           <button type="button" id="skinCreatures" aria-pressed="false">Gegner</button>
         </div>
-        <button class="btn" data-back>Zurück</button>
+        <button type="button" class="studio-back" data-back>Zurück</button>
       </header>
       <div id="skinShop">
         <div class="skinStage">
           <div class="skinModel">
             <canvas id="skinPreview" tabindex="0" aria-label="3D-Vorschau. Mit Ziehen oder den Pfeiltasten drehen."></canvas>
-            <button type="button" id="skinRotateLeft" aria-label="Nach links drehen">‹</button>
-            <button type="button" id="skinRotateRight" aria-label="Nach rechts drehen">›</button>
+            <button type="button" id="skinRotateLeft" aria-label="Nach links drehen"></button>
+            <button type="button" id="skinRotateRight" aria-label="Nach rechts drehen"></button>
             <select id="skinModel" aria-label="Modell für die Vorschau"></select>
           </div>
           <div class="skinChoice">
@@ -450,16 +450,17 @@
         <div class="skinCollection">
           <div id="bookPanel" class="hidden">
             <div class="book-pick">
-              <button type="button" id="bookPrev" aria-label="Vorheriger Gegner">‹</button>
-              <select id="bookType" aria-label="Gegner auswählen"></select>
-              <button type="button" id="bookNext" aria-label="Nächster Gegner">›</button>
+              <label class="book-name"><select id="bookType" aria-label="Gegner auswählen"></select></label>
+              <button type="button" id="bookPrev" aria-label="Vorheriger Gegner"></button>
+              <span id="bookPage"></span>
+              <button type="button" id="bookNext" aria-label="Nächster Gegner"></button>
             </div>
             <div class="book-copy" aria-live="polite">
               <small id="bookLabel"></small>
               <p id="bookInfo"></p>
             </div>
             <div id="bookVariants" role="group" aria-label="Biom-Varianten"></div>
-            <p id="bookRule"></p>
+            <p id="bookRule" aria-live="polite"></p>
           </div>
           <div id="skinGunGrid" class="skin-grid"></div>
           <div id="skinHelmGrid" class="skin-grid hidden"></div>

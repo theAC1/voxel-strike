@@ -381,11 +381,13 @@ addMod('overRows',rows=>{
 });
 
 /* ---------- Oberfläche: Karte im Hauptmenü, Bildschirm «Herausforderung», Pausenmenü, HUD, Abrechnung ---------- */
+const MUT_SYMBOLS={heads:'mark',lowgrav:'move',bosses:'curse',noshop:'lock',boom:'fire',
+  night:'timer',fragile:'pulse',pacifist:'wall',variant:'creature',rush:'bolt'};
 function dailyChips(muts,S,cls){
   const w=el('div','daily-muts'+(cls?' '+cls:''));
   for(const k of muts){
     const c=el('div','daily-mut');
-    c.append(el('b','',MUTATORS[k].name),el('span','',mutDesc(k,S)));
+    c.append(pixelIcon(MUT_SYMBOLS[k]),el('b','',MUTATORS[k].name),el('span','',mutDesc(k,S)));
     w.append(c);
   }
   return w;
@@ -413,10 +415,10 @@ function dailyRenderCard(){
   dailySweep();
   const today=dailyToday(),S=dailySetup(today),e=dailyEntry(today),st=dailyStreak(today);
   const head=el('div','daily-card-head');
-  head.append(el('small','','Tägliche Herausforderung'),el('b','',MODES[S.mode].name),el('span','',weekday(today)+', '+fmtDay(today)));
+  head.append(pixelIcon('trophy'),el('small','','Tägliche Herausforderung'),el('b','',MODES[S.mode].name),el('span','',weekday(today)+', '+fmtDay(today)));
   const foot=el('div','daily-card-foot');
   foot.append(el('span',e?(e.done?'done':'open'):'new',e?(e.done?'Heute gewertet: '+fmt(e.s)+' Punkte · Welle '+e.w:(dailySuspended(today)?'Gewerteter Versuch unterbrochen':'Gewerteter Versuch läuft')):'Dein gewerteter Versuch ist offen'),
-    el('span','',st?'Serie '+st+(st===1?' Tag':' Tage'):'noch keine Serie'));
+    el('span','',st?'Serie '+st+(st===1?' Tag':' Tage'):''));
   U.card.replaceChildren(head,dailyChips(S.muts,S,'small'),foot,el('span','daily-link','Zur Herausforderung  →'));
 }
 function dailyTable(head,rows){
@@ -454,6 +456,7 @@ function dailyRender(){
     const c=el('div');c.append(el('b','',v),el('small','',l));stat.append(c);
   }
   left.append(facts,el('h3','daily-sub','Sonderregeln des Tages'),dailyChips(S.muts,S),el('h3','daily-sub','Deine Serie'),stat);
+  state2.prepend(pixelIcon(e?.done?'check':e?'timer':'star'));
   U.actions.replaceChildren(state2,go);
   /* rechts: Tagesliste, Code, Serie */
   const right=el('div','daily-col'),rows=dailyRows(today);
@@ -494,7 +497,9 @@ function dailyHudFill(){
   if(!G.daily)return;
   const kind=DAILY.rated?'gewertet':'Training';
   U.pause.replaceChildren(el('h3','daily-sub','Herausforderung vom '+fmtDay(G.daily)+' · '+kind),dailyChips(G.muts,DAILY.cur,'small'));
-  U.hud.replaceChildren(el('b','','Tageslauf · '+kind),...G.muts.map(k=>el('span','',MUTATORS[k].name)));
+  U.hud.replaceChildren(el('b','','Tageslauf · '+kind),...G.muts.map(k=>{
+    const item=el('span','',MUTATORS[k].name);item.prepend(pixelIcon(MUT_SYMBOLS[k]));return item;
+  }));
 }
 function dailyInitUi(){
   const menu=$('menu'),hud=$('hud'),main=document.querySelector('[data-screen=main]'),nav=document.querySelector('.mainnav');

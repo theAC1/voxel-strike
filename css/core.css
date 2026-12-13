@@ -29,7 +29,7 @@ body.dv-mode #inv .inv-mats .inv-mat:nth-child(7),body.dv-mode #inv .inv-mats .i
 #inv .core-pip{width:22px;height:6px;border-radius:2px;background:rgba(255,255,255,.14)}
 #inv .core-pip.inv-on{background:var(--cyan)}
 #inv .core-next{margin:0;font-size:13px;line-height:1.45;opacity:.9}
-#inv .core-dev{display:grid;grid-template-columns:minmax(0,1fr) 54px 84px 84px;align-items:center;gap:10px;border-left:3px solid var(--tc,#4fe3ff)}
+#inv .core-dev{display:grid;grid-template-columns:minmax(0,1fr) 54px 84px 84px;align-items:center;gap:10px}
 #inv .core-e{font-weight:800;color:#ffcf4a}
 #inv .core-cost{font-weight:800;color:var(--cyan)}
 #inv .core-cnt{font-size:12px;opacity:.7;text-align:right}

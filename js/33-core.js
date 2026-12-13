@@ -533,7 +533,7 @@ INV_EXTRA.core={
       let cnt=k==='turret'?turrets.size:0;
       if(k!=='turret')for(const q of devs.values())if(q.k===k)cnt++;
       row.style.setProperty('--tc',D.css);
-      info.append(el('b','',D.name),el('span','',D.desc));
+      info.append(iconLabel('b','',D.name,{spikes:'atk',mine:'curse',flamer:'fire',frost:'frost',turret:'turret',tesla:'bolt'}[k]),el('span','',D.desc));
       row.append(info,el('span','core-e',D.e?'⚡ '+D.e:'–'),el('span','core-cost',k==='turret'?'Automat':devCostText(k)),el('span','core-cnt',cnt+' gebaut'));
       list.append(row);
     }

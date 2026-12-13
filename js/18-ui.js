@@ -10,34 +10,57 @@ function setTxt(e,s){if(e._v!==s){e._v=s;e.textContent=s;}}
 function setW(e,pct){const v=Math.round(clamp(pct,0,100));if(e._w!==v){e._w=v;e.style.width=v+'%';}}
 const fmt=n=>Math.round(n).toLocaleString('de-CH');
 
+/* Die Symbole teilen sich einen kleinen Atlas. Bezeichnungen bleiben als Text erhalten. */
+const VARIANT_ICONS=['base','frost','dunes','fire','poison','crystal','autumn'];
+const PIXEL_SYMBOLS=[
+  ...VARIANT_ICONS,'trophy',
+  'arsenal','helm','creature','bag','star','bolt','lock','check',
+  'atk','def','move','loot','curse','medkit','cell','potion',
+  'wall','mark','heal','pulse','map','tool','timer','crown',
+  'save','home','play','gamepad','gear','turret','wifi','drone'
+];
+function pixelIcon(name){
+  const pos=PIXEL_SYMBOLS.indexOf(name),icon=el('i','pixel-icon');
+  icon.setAttribute('aria-hidden','true');
+  icon.style.backgroundPosition=(pos%8*100/7)+'% '+Math.floor(pos/8)*100/(Math.ceil(PIXEL_SYMBOLS.length/8)-1)+'%';
+  return icon;
+}
+function iconLabel(tag,cls,text,symbol){
+  const label=el(tag,cls,text);
+  label.prepend(pixelIcon(symbol));return label;
+}
+
 /* Konturen in einem gemeinsamen Raster, ohne Icon-Font oder externes Laden. */
 function uiIcon(path){
   const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
   icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
   p.setAttribute('d',path);icon.append(p);return icon;
 }
+function equipmentIcon(id){
+  const icon=el('i','equipment-icon'),pos=WEAPON_ORDER.indexOf(id);
+  icon.setAttribute('aria-hidden','true');
+  icon.style.backgroundPosition=pos%4*100/3+'% '+Math.floor(pos/4)*100/3+'%';
+  return icon;
+}
 function menuIcons(){
-  const paths={
-    btnNew:'M5 3L20 12 5 21Z',
-    btnContinue:'M4 10a8 8 0 1 1 1 7M4 4v6h6M12 8v5l3 2',
-    btnVsSolo:'M5 7h14l3 11-3 1-4-4H9l-4 4-3-1ZM7 11h4M9 9v4M15 12h.1M18 10h.1',
-    multi:'M3 20v-3l3-3h6l3 3v3M6 6l3-2 3 2v4l-3 2-3-2ZM16 5l3 2v3l-3 2M17 14l4 3v3',
-    btnSkins:'M3 15V9l4-5h10l4 5v6l-4 5H7ZM3 10h18M7 14h10M12 14v6',
-    saves:'M4 3h13l4 4v14H4ZM8 3v7h8V3M8 21v-7h9v7',
-    btnProfile:'M4 4l8-2 8 2v9l-8 9-8-9ZM8 9l4 3 4-3',
-    scores:'M7 3h10v7l-5 5-5-5ZM7 5H3v4l5 3M17 5h4v4l-5 3M12 15v5M7 21h10',
-    controls:'M2 5h20v14H2ZM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8',
-    settings:'M3 6h4m5 0h9M3 12h11m5 0h2M3 18h2m5 0h11M7 4h5v4H7ZM14 10h5v4h-5ZM5 16h5v4H5Z'
-  };
-  for(const b of document.querySelectorAll('.mainnav button')){
-    b.prepend(uiIcon(paths[b.id||b.dataset.go]));
+  const symbols={btnVsSolo:'atk',multi:'wifi',btnProfile:'helm',btnSkins:'loot',
+    saves:'save',scores:'trophy',controls:'gamepad',settings:'gear',
+    btnResume:'play',btnInv:'bag',btnAtlas:'map',btnQuit:'home',btnAgain:'home',
+    btnHostNew:'helm',btnHostVs:'atk',btnHostLoad:'save',btnJoin:'wifi'};
+  for(const b of document.querySelectorAll('.mainnav button,[data-screen=pause] button,[data-screen=multi] button,#btnAgain')){
+    const key=b.id||b.dataset.go;
+    if(symbols[key])b.prepend(pixelIcon(symbols[key]));
   }
+  UI.btnNew.prepend(uiIcon('M5 3L20 12 5 21Z'));
+  UI.btnContinue.prepend(uiIcon('M4 10a8 8 0 1 1 1 7M4 4v6h6M12 8v5l3 2'));
+  for(const b of UI.setTabs.children)b.prepend(pixelIcon(b.dataset.settab==='general'?'tool':'mark'));
+  UI.guideTouch.prepend(pixelIcon('mark'));UI.guideKeys.prepend(pixelIcon('move'));
 }
 function initUI(){
   document.querySelectorAll('[id]').forEach(e=>{UI[e.id]=e;});
   WEAPON_ORDER.forEach((id,i)=>{
     const s=el('div','slot');
-    s.append(el('b','',String(i+1)),el('span','',WEAPONS[id].short));
+    s.append(el('b','',String(i+1)),equipmentIcon(id),el('span','',WEAPONS[id].short));
     UI.slots.append(s);
   });
   document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{sfx('ui');showScreen(b.dataset.go);}));
@@ -160,14 +183,18 @@ function refreshMain(){
   UI.btnContinue.disabled=!last;
   UI.btnContinue.title=last?saveSummary(last):'Noch kein Spielstand';
   if(UI.continueInfo)UI.continueInfo.textContent=last?saveSummary(last):'Noch kein Spielstand';
-  UI.buildLabel.textContent='v'+VERSION;
+  const release='Beta '+VERSION;
+  document.title='Voxel Strike · '+release;
+  UI.buildLabel.textContent=release;
   UI.profileCount.textContent=MARK_SIGN+' '+fmt(PROF.marks);
-  UI.mainFoot.textContent=lanHasNative()?'Android  /  Offline & LAN':location.protocol==='file:'?'Offline  /  v'+VERSION:'LAN  /  '+location.host;
+  const platform=lanHasNative()?'Android  /  Offline & LAN':location.protocol==='file:'?'Offline':'LAN  /  '+location.host;
+  UI.mainFoot.replaceChildren(el('span','compact-version',release+' · '),platform);
 }
 function refreshPause(){
   const mp=NET.mode!=='solo';
   UI.btnSaveMenu.classList.toggle('hidden',NET.mode==='client'||rule('saves')==='none');
-  UI.btnSaveMenu.textContent=rule('saves')==='suspend'?'Runde unterbrechen':'Speichern';
+  const suspend=rule('saves')==='suspend';
+  UI.btnSaveMenu.replaceChildren(pixelIcon(suspend?'timer':'save'),suspend?'Runde unterbrechen':'Speichern');
   UI.btnInv.disabled=P.dead;
   UI.btnAtlas.classList.toggle('hidden',!!isVs());
   UI.pauseTitle.textContent=mp?'Menü – das Spiel läuft weiter':'Pause';
@@ -223,7 +250,9 @@ function bindSettings(){
   /* Reiter in den Einstellungen (Allgemein / Steuerung) */
   if(UI.setTabs){
     const switchSetTab=tab=>{
-      UI.setTabs.querySelectorAll('[data-settab]').forEach(b=>b.classList.toggle('btn-primary',b.dataset.settab===tab));
+      UI.setTabs.querySelectorAll('[data-settab]').forEach(b=>{
+        b.setAttribute('aria-pressed',String(b.dataset.settab===tab));
+      });
       if(UI.setTabGeneral)UI.setTabGeneral.classList.toggle('hidden',tab!=='general');
       if(UI.setTabControls)UI.setTabControls.classList.toggle('hidden',tab!=='controls');
     };
@@ -248,7 +277,8 @@ function renderSaves(){
   for(const id of SAVE_IDS){
     const d=readSave(id),row=el('div','saveRow'),info=el('div'),btns=el('div','row');
     if(id==='run'&&!d&&!susp)continue;                              /* unterbrochene Runde nur zeigen, wenn es eine gibt */
-    info.append(el('b','',id==='auto'?'Automatischer Spielstand':(id==='run'?'Unterbrochene Runde':'Speicherplatz '+id)),
+    info.append(iconLabel('b','',id==='auto'?'Automatischer Spielstand':(id==='run'?'Unterbrochene Runde':'Speicherplatz '+id),
+      id==='run'?'timer':d?'save':'base'),
       el('span','',d?saveSummary(d)+' · '+fmt(d.score)+' Punkte · '+new Date(d.ts).toLocaleString('de-CH'):'leer'));
     const add=(label,cls,fn)=>{const b=el('button','btn btn-sm '+cls,label);b.addEventListener('click',()=>{sfx('ui');fn();});btns.append(b);};
     const replace=fn=>d?confirmAction('Stand ersetzen?',saveSummary(d)+' · '+fmt(d.score)+' Punkte. Der bisherige Stand geht verloren.','Ersetzen',fn):fn();
@@ -501,7 +531,7 @@ function hudSlots(){
   WEAPON_ORDER.forEach((id,i)=>{
     const s=UI.slots.children[i],w=inv.weapons[id];
     s.classList.toggle('own',!!w);s.classList.toggle('cur',id===inv.cur&&!build.on);
-    s.style.borderColor=w?RARITY[w.rar].css:'';
+    s.style.setProperty('--rarity',w?RARITY[w.rar].css:'');
   });
   UI.buildBar.classList.toggle('hidden',!build.on);
   UI.slots.classList.toggle('hidden',build.on);

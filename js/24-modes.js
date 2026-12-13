@@ -138,7 +138,9 @@ function renderScoreTabs(){
   UI.scoreTabs.replaceChildren();
   for(const id of MODE_ORDER){
     if(MODES[id].soon)continue;
-    const b=el('button','btn btn-sm'+(id===scoreMode?' btn-primary':''),MODES[id].name);
+    const b=el('button','menu-tab',MODES[id].name);
+    b.setAttribute('aria-pressed',String(id===scoreMode));
+    b.prepend(pixelIcon({waves:'creature',core:'crystal',expedition:'map',hardcore:'curse'}[id]||'trophy'));
     b.addEventListener('click',()=>{scoreMode=id;sfx('ui');renderScores();UI.scoreList.scrollTop=0;});
     UI.scoreTabs.append(b);
   }

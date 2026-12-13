@@ -3,12 +3,10 @@
 
 /* ---------- Karte (Auswahl und Inventar) ---------- */
 .rel-card{--rc:#c3ccd6;position:relative;display:flex;flex-direction:column;gap:8px;text-align:left;padding:14px 14px 12px;color:#eef2f7;
-  font:inherit;border:1px solid rgba(255,255,255,.12);border-top:3px solid var(--rc);border-radius:6px;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--rc) 13%,rgba(12,17,26,.96)),rgba(9,13,20,.96) 62%)}
+  font:inherit;border:1px solid transparent;border-radius:3px;
+  background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--rc) 13%,transparent),transparent 72%)}
 .rel-head{display:flex;align-items:center;gap:10px}
-.rel-tag{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:5px;
-  border:2px solid var(--rc);color:var(--rc);background:color-mix(in srgb,var(--rc) 16%,rgba(8,12,20,.9));
-  font-size:15px;font-weight:900;letter-spacing:.04em}
+.rel-tag,#inv .pixel-icon.rel-tag{--icon-size:38px;filter:drop-shadow(0 4px 0 #030912)}
 .rel-ttl{display:flex;flex-direction:column;gap:2px;min-width:0}
 .rel-name{font-size:16px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;line-height:1.1}
 .rel-meta{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--rc)}
@@ -20,24 +18,25 @@
 .rel-pips{display:inline-flex;gap:4px}
 .rel-pips i{width:14px;height:6px;border-radius:2px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06)}
 .rel-pips i.on{background:var(--rc);border-color:var(--rc)}
-.rel-card.rel-curse{border-color:rgba(255,77,106,.34);border-top-color:var(--rc)}
+.rel-card.rel-curse .rel-name{color:#ffadbe}
 
 /* ---------- Auswahl-Bildschirm ---------- */
 #relPick{width:min(1080px,100%);display:flex;flex-direction:column;gap:16px;padding:20px 20px 16px;border-radius:6px;
-  border:1px solid rgba(255,255,255,.12);border-top:2px solid var(--accent);
-  background:linear-gradient(180deg,rgba(14,19,29,.95),rgba(9,13,20,.96));
+  border:1px solid var(--line);
+  background:linear-gradient(125deg,#13243bf7,#07121ffc 75%);
   box-shadow:0 24px 70px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(8px)}
 .rel-pickhead h2{margin:0;font-size:26px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .rel-pickhead p{margin:4px 0 0;font-size:13px;opacity:.8}
 .rel-pickhead .rel-timer{color:var(--warn);opacity:1;font-weight:700;min-height:18px}
 .rel-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-button.rel-card{min-height:236px;cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s}
-button.rel-card:hover,button.rel-card:focus-visible{transform:translateY(-4px);border-color:var(--rc);outline:none;
-  box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 22px color-mix(in srgb,var(--rc) 34%,transparent)}
+button.rel-card{min-height:230px;cursor:pointer;transition:transform .12s,border-color .12s;
+  background-color:#040d1880;text-align:center}
+button.rel-card .rel-tag{--icon-size:50px}
+button.rel-card .rel-head{flex-direction:column;align-items:center;gap:12px}
+button.rel-card:hover,button.rel-card:focus-visible{transform:translateY(-4px);border-color:var(--rc);background-color:#17233b}
 .rel-key{position:absolute;right:10px;top:10px;display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;
   padding:0 5px;border-radius:3px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);
   font:800 11px/1 inherit;color:#eef2f7}
-button.rel-card .rel-head{flex-direction:column;align-items:flex-start;gap:9px}      /* Kürzel oben, Name darunter: passt auch bei fünf Karten */
 button.rel-card .rel-name{overflow-wrap:anywhere}
 .rel-many .rel-name{font-size:14px;letter-spacing:.03em}
 .rel-pickfoot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:12px;border-top:1px solid rgba(255,255,255,.09);
@@ -59,11 +58,42 @@ button.rel-card .rel-name{overflow-wrap:anywhere}
 #inv .rel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:10px}
 #inv .rel-sub{margin:4px 0 -4px;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.6}
 #inv .rel-rest .rel-card{opacity:.5;padding:10px 12px}
-#inv .rel-rest .rel-tag{width:32px;height:32px;font-size:12px}
+#inv .rel-rest .rel-tag{--icon-size:30px}
 #inv .rel-rest .rel-name{font-size:13.5px}
 #inv .rel-rest .rel-desc,#inv .rel-rest .rel-bad{font-size:12px}
 
 @media (max-width:860px){
   #relPick{padding:14px}
   button.rel-card{min-height:0}
+}
+/* Auf dem Handy sind auch die zwei zusätzlichen Optionen des Blutpakts nebeneinander sichtbar. */
+@media(orientation:landscape) and (max-height:580px),(min-width:520px) and (max-width:1080px){
+  #relPick{gap:10px;padding:12px}
+  .rel-pickhead{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}
+  .rel-pickhead h2{font-size:19px;letter-spacing:.04em}
+  .rel-pickhead p{font-size:12px;line-height:1.2;margin:0}
+  .rel-pickhead .rel-timer{min-height:0}
+  .rel-cards{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
+  button.rel-card{padding:10px 8px;gap:6px;min-height:0}
+  button.rel-card .rel-head{gap:6px}
+  button.rel-card .rel-tag{--icon-size:36px}
+  button.rel-card .rel-name{font-size:14px;letter-spacing:0}
+  button.rel-card .rel-meta{font-size:10px;letter-spacing:.02em}
+  button.rel-card :is(.rel-desc,.rel-bad){font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+  button.rel-card .rel-foot{font-size:10px;gap:4px;letter-spacing:.02em;padding-top:3px;flex-wrap:wrap}
+  .rel-pickfoot{padding-top:7px}
+  .rel-pickfoot:not(:has(.rel-chip)){display:none}
+  .rel-cards:has(:nth-child(4)) .rel-pips i{width:9px}
+}
+@media(orientation:landscape) and (max-width:760px){
+  #relPick{gap:6px;padding:8px}
+  .rel-pickhead h2{font-size:16px}
+  .rel-pickhead p{font-size:11px}
+  .rel-cards{gap:4px}
+  button.rel-card{padding:7px 4px;gap:5px}
+  button.rel-card .rel-tag{--icon-size:28px}
+  button.rel-card .rel-name{font-size:12px;hyphens:auto}
+  button.rel-card :is(.rel-desc,.rel-bad){font-size:11px}
+  button.rel-card .rel-foot{font-size:9px}
+  .rel-many button.rel-card .rel-name{font-size:11px}
 }

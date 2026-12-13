@@ -27,7 +27,7 @@ def inline(match):
 
 def build_lan(source):
     # Die Ressourcen aus index.html übernehmen, keine Entwicklerdateien oder Schlüssel.
-    paths = {"index.html", "server.js", "start-multiplayer.bat", "README.md", "icon.svg", "manifest.webmanifest"}
+    paths = {"index.html", "server.js", "start-multiplayer.bat", "SPIELANLEITUNG.md", "icon.svg", "manifest.webmanifest"}
     paths.update(re.findall(r'(?:href|src)="([\w./-]+\.(?:js|css))"', source))
     paths.update(path.relative_to(ROOT).as_posix() for path in (ROOT / "assets").iterdir()
                  if path.is_file() and path.suffix in MIME)

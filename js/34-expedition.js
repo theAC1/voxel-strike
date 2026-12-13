@@ -992,7 +992,7 @@ function expCard(o,act){
   c.style.setProperty('--tc',EXP_COL[o.k]);
   for(let i=1;i<=3;i++)pips.append(el('i',i<=o.lv?'on':''));
   pips.title='Gefahrenstufe '+o.lv;
-  head.append(el('b','',M.name),pips);
+  head.append(iconLabel('b','',M.name,{nest:'creature',bounty:'mark',geode:'crystal',drop:'loot',mast:'bolt',boss:'curse'}[o.k]),pips);
   c.append(head,el('div','exp-meta',expBioText(o)+' · Gefahrenstufe '+o.lv),el('p','',act?expProgText(act):M.desc),el('div','exp-rew',expRewardText(o)));
   return c;
 }
@@ -1049,8 +1049,7 @@ INV_EXTRA.exb={
     const s1=el('section','inv-sec'),h1=el('div','inv-sechead'),tiles=el('div','exp-res');
     h1.append(el('h3','inv-sectitle','Rohstoffe'),el('div','inv-hint','gehören dir allein · beim Tod bleiben sie 5 Minuten als Beutel liegen'));
     for(const k of RES_ORDER){
-      const R=RESOURCES[k],n=inv.res[k]|0,t=el('div','exp-tile'+(n?'':' zero')),sw=el('i');
-      sw.style.background=R.css;
+      const R=RESOURCES[k],n=inv.res[k]|0,t=el('div','exp-tile'+(n?'':' zero')),sw=pixelIcon(VARIANT_ICONS[RES_VARIANT.indexOf(k)]);
       t.append(sw,el('b','',String(n)),el('span','',R.name),el('small','',R.src));
       tiles.append(t);
     }
@@ -1060,7 +1059,7 @@ INV_EXTRA.exb={
       h.append(el('h3','inv-sectitle',title),el('div','inv-hint',hint));
       for(const R of list){
         const lock=!R.bp&&X.rank<R.rank,why=lock?'':expCraftWhy(R),c=el('div','exp-card'+(lock?' lock':'')),head=el('div','exp-chead'),row=el('div','exp-btns');
-        head.append(el('b','',R.bp?expBpName(R.bp):R.name));
+        head.append(iconLabel('b','',R.bp?expBpName(R.bp):R.name,lock?'lock':R.bp?'tool':'potion'));
         if(lock)head.append(el('span','exp-lock','ab Rang '+R.rank));
         c.append(head,el('p','',R.bp?'Bauplan – einmal bauen, bleibt dir erhalten':R.desc),expNeed(R));
         if(!lock){

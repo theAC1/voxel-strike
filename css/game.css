@@ -11,6 +11,28 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05070b;color:#eef2f7;
   font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;user-select:none;-webkit-user-select:none}
 #game{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 .hidden{display:none!important}
+/* WebViews ohne verschachtelte CSS-Layer überspringen die Komponenten aus daisyUI.
+   Die Tasten müssen auch dort eine erkennbare Fläche und ein Touch-Ziel haben. */
+:where(.btn){
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-width:0;height:40px;padding:0 15px;line-height:1.15;font-size:14px;font-weight:700;
+  border:1px solid #a9d4ff36;border-radius:5px;cursor:pointer;touch-action:manipulation;
+  background:#192b40;color:#eff7ff;text-shadow:none;box-shadow:none
+}
+:where(.btn-sm){height:32px;padding-inline:11px;font-size:13px}
+:where(.btn-xs){height:27px;padding-inline:9px;font-size:12px}
+:where(.btn-primary){background:var(--accent);color:#111e0a;border-color:transparent;font-weight:850}
+:where(.btn-secondary){background:#8ddfff;color:#101c31;border-color:transparent}
+:where(.btn-ghost,.btn-outline){background:transparent}
+:where(.btn-ghost){border-color:transparent}
+:where(.btn:disabled){opacity:.55;cursor:default}
+:where(.btn:focus-visible){outline:2px solid var(--cyan);outline-offset:2px}
+@media(hover:hover){:where(.btn:not(:disabled):hover){filter:brightness(1.12)}}
+.pixel-icon{
+  display:inline-block;flex:none;width:var(--icon-size,20px);height:var(--icon-size,20px);
+  background:url('../assets/symbols.svg') no-repeat;background-size:800% 500%;
+  image-rendering:pixelated;vertical-align:middle;pointer-events:none
+}
 small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
 
 /* ---------- Menü ---------- */
@@ -40,6 +62,7 @@ small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
 .saveRow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:8px;
   background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.07);margin-bottom:8px}
 .saveRow b{display:block;font-size:14px}
+.saveRow b .pixel-icon{--icon-size:17px;margin-right:6px;vertical-align:-3px}
 .saveRow span{font-size:12px;opacity:.7}
 #scoreList table,#scoreboard table,#overStats table{width:100%}
 #overStats td:last-child,#scoreList td.num,#scoreboard td.num{text-align:right;font-variant-numeric:tabular-nums}
@@ -131,8 +154,8 @@ small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
 #bossBar .bar{height:12px;margin-top:4px;border:1px solid rgba(255,255,255,.25)}
 #bossBar .bar i{background:linear-gradient(90deg,#ff3d8b,#ff9a3d);width:100%}
 #killfeed{right:14px;top:206px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px}
-#killfeed div{background:rgba(8,12,20,.68);border-right:2px solid rgba(255,255,255,.22);padding:3px 9px;border-radius:5px;animation:feed 4.5s forwards;backdrop-filter:blur(2px)}
-#killfeed div.kf-me{background:rgba(20,34,14,.76);border-right-color:var(--accent)}
+#killfeed div{background:rgba(8,12,20,.68);padding:3px 9px;border-radius:5px;animation:feed 4.5s forwards;backdrop-filter:blur(2px)}
+#killfeed div.kf-me{background:rgba(20,34,14,.76);color:var(--accent)}
 #killfeed b{color:var(--accent)}
 #killfeed .kf-w{opacity:.68;font-size:11px;font-weight:600}
 #killfeed em{font-style:normal;color:#ffd23f;font-weight:800}

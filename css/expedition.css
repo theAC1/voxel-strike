@@ -18,8 +18,7 @@
 /* Karten: Aufträge, Rezepte, Baupläne */
 #inv .exp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 #inv .exp-card{display:flex;flex-direction:column;gap:6px;padding:9px 11px;border-radius:3px;min-width:0;
-  background:linear-gradient(135deg,color-mix(in srgb,var(--tc,#c3ccd6) 9%,rgba(17,23,35,.9)),rgba(13,18,28,.92) 60%);
-  border:1px solid color-mix(in srgb,var(--tc,#c3ccd6) 35%,rgba(255,255,255,.08));border-left:3px solid var(--tc,rgba(255,255,255,.25))}
+  background:#15233580;border:1px solid var(--line)}
 #inv .exp-card.lock{opacity:.45}
 #inv .exp-card p{margin:0;font-size:12px;line-height:1.4;opacity:.82;flex:1}
 #inv .exp-chead{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -35,13 +34,12 @@
 
 /* Rohstoffe */
 #inv .exp-res{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
-#inv .exp-tile{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 8px;align-items:center;padding:7px 9px;border-radius:3px;
-  background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06)}
-#inv .exp-tile.zero{opacity:.5}
-#inv .exp-tile i{width:12px;height:12px;transform:rotate(45deg);border-radius:1px}
+#inv .exp-tile{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:7px 4px}
+#inv .exp-tile.zero b{color:#869ab0}
+#inv .exp-tile .pixel-icon{--icon-size:22px}
 #inv .exp-tile b{font-size:18px;font-weight:900;font-variant-numeric:tabular-nums}
-#inv .exp-tile span{grid-column:1/-1;font-size:12px;font-weight:800}
-#inv .exp-tile small{grid-column:1/-1;font-size:10.5px;line-height:1.25;opacity:.62}
+#inv .exp-tile span{grid-area:1/2;font-size:13px;font-weight:800;overflow-wrap:anywhere}
+#inv .exp-tile small{grid-column:1/-1;font-size:12px;letter-spacing:0;text-transform:none;line-height:1.3;color:#bccddd;opacity:1}
 #inv .exp-need{display:flex;flex-wrap:wrap;gap:5px}
 #inv .exp-chip{font-size:11px;font-weight:700;padding:2px 7px;border-radius:3px;white-space:pre;
   border:1px solid color-mix(in srgb,var(--tc,#c3ccd6) 55%,transparent);color:var(--tc,#eef2f7);background:rgba(0,0,0,.25)}
@@ -54,6 +52,7 @@
 .exp-endtitle{margin:0 0 4px;letter-spacing:.06em;text-transform:uppercase;color:#ffd23f}
 .exp-endrank{min-height:18px;margin-bottom:8px;font-weight:800;color:#b8f23a}
 
+@media(max-width:1060px){#inv .exp-res{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:900px){
   #inv .exp-grid{grid-template-columns:1fr}
   #inv .exp-ladder{grid-template-columns:1fr}

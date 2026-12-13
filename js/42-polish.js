@@ -350,8 +350,8 @@ EV.qcomm=d=>{
   if(UI.killfeed){
     while(UI.killfeed.childElementCount>5)UI.killfeed.firstElementChild.remove();
     const row=el('div','kf-comm');
-    row.style.borderRightColor=it.col;
-    row.append(el('b','',it.icon+' '+who+': '),el('span','',it.lbl));
+    const sender=el('b','',it.icon+' '+who+': ');sender.style.color=it.col;
+    row.append(sender,el('span','',it.lbl));
     UI.killfeed.append(row);
     setTimeout(()=>row.remove(),4500);
   }

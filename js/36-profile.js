@@ -664,22 +664,47 @@ function profPips(n,max){
   for(let i=0;i<max;i++)w.append(el('i',i<n?'on':''));
   return w;
 }
-function clsLine(label,text){
+/* Eigene Porträts aus dem Voxel-Renderer. Die Web-Version bettet die Pfade direkt ein. */
+const CLASS_ART={
+  rekrut:{portrait:'assets/class-rekrut.webp',kit:'pick',perk:'tool',skill:'map'},
+  pionier:{portrait:'assets/class-pionier.webp',kit:'turret',perk:'tool',skill:'wall'},
+  sniper:{portrait:'assets/class-sniper.webp',kit:'sniper',perk:'atk',skill:'mark'},
+  medic:{portrait:'assets/class-medic.webp',kit:'medkit',perk:'potion',skill:'heal'},
+  storm:{portrait:'assets/class-storm.webp',kit:'shotgun',perk:'move',skill:'pulse'}
+};
+function clsLine(icon,label,text){
   const d=el('div','cls-line');
-  d.append(el('small','',label),el('span','',text));
+  d.append(WEAPON_ORDER.includes(icon)?equipmentIcon(icon):pixelIcon(icon),el('small','',label),el('span','',text));
   return d;
+}
+function classLoadout(c){
+  const C=CLASSES[c],rk=classRankOf(c),a=C.abil,art=CLASS_ART[c];
+  const kit=clsLine(art.kit,'Start',C.start);
+  if(!a)return [
+    kit,
+    clsLine(art.perk,'Erste Deckung','Baue mit der Hacke Blöcke ab und setze sie als Mauer.'),
+    clsLine(art.skill,'Einstieg','Ohne Sonderfähigkeit. Sammle Marken für weitere Klassen.')
+  ];
+  return [
+    kit,
+    clsLine(art.perk,'Vorteil',C.perk),
+    clsLine(art.skill,a.name,a.desc+' · alle '+Math.round(a.cd*(rk>=2?CLS.rankCd:1))+' s'+(rk>=3?' · '+a.r3:''))
+  ];
 }
 /* Karte einer Klasse. pick = Auswahl vor dem Lauf (anklickbar), sonst Profil (mit Kaufknöpfen) */
 function clsCard(c,pick,after){
   const C=CLASSES[c],open=classOpen(c),rk=classRankOf(c),a=C.abil;
   const card=el('div','cls-card'+(open?'':' cls-locked')+(pick&&PF.sel===c?' cls-sel':'')+(!pick&&PROF.cls===c?' cls-last':''));
   card.style.setProperty('--cc',C.css);
-  const head=el('div','cls-head'),ttl=el('div','cls-ttl');
-  ttl.append(el('b','',C.name),el('span','',!open?'gesperrt':(a?'Rang '+rk+' von 3':'ohne Klasse')));
+  const head=el('div','cls-head'),ttl=el('div','cls-ttl'),portrait=el('div','cls-portrait'),photo=el('img');
+  photo.src=CLASS_ART[c].portrait;photo.alt='';photo.width=480;photo.height=432;photo.draggable=false;
+  portrait.append(photo);
+  if(!open||card.classList.contains('cls-sel'))portrait.append(pixelIcon(open?'check':'lock'));
+  ttl.append(el('b','',C.name),el('span','',!open?'gesperrt':(a?'Rang '+rk+' von 3':'Grundausrüstung')));
   if(a&&open)ttl.lastChild.append(profPips(rk,3));
-  head.append(el('span','cls-tag',C.tag),ttl);
-  card.append(head,clsLine('Start',C.start),clsLine('Vorteil',C.perk));
-  card.append(clsLine(a?a.name:'Fähigkeit',a?a.desc+' · alle '+Math.round(a.cd*(rk>=2?CLS.rankCd:1))+' s'+(rk>=3?' · '+a.r3:''):'keine Sonderfähigkeit'));
+  head.append(portrait,ttl);
+  card.append(head);
+  if(!pick)card.append(...classLoadout(c));
   const foot=el('div','cls-foot');
   if(!open){
     const buy=buyBtn('cls_'+c,'Freischalten',()=>{
@@ -689,7 +714,10 @@ function clsCard(c,pick,after){
     buy.setAttribute('aria-label',C.name+' freischalten für '+UNLOCK_BY['cls_'+c].cost+' Marken');
     foot.append(buy);
   }
-  else if(pick)foot.append(el('span','cls-state',PF.sel===c?'gewählt':'wählen'));
+  else if(pick){
+    const role=el('span','cls-state',a?a.short:'Allrounder');
+    role.prepend(pixelIcon(CLASS_ART[c].skill));foot.append(role);
+  }
   else if(a&&rk<3)foot.append(buyBtn('rank'+(rk+1)+'_'+c,'Rang '+(rk+1),after),el('span','cls-next',rk===1?'Abklingzeit −20 %':a.r3));
   else foot.append(el('span','cls-state',a?'höchster Rang':'immer verfügbar'));
   card.append(foot);
@@ -734,7 +762,7 @@ function colorRow(after){
 function profTabClasses(body){
   const grid=el('div','cls-grid');
   for(const c of CLASS_ORDER)grid.append(clsCard(c,false,profRender));
-  body.append(el('p','muted','Jede Klasse bringt eigene Ausrüstung, einen Vorteil und eine Sonderfähigkeit mit.'+(isTouchActive()?'':' Aktiviere sie mit '+PF.keyLabel+'.')),
+  body.append(el('p','muted','Der Rekrut startet mit der Grundausrüstung. Die anderen Klassen haben eine eigene Spezialfähigkeit.'+(isTouchActive()?'':' Aktiviere sie mit '+PF.keyLabel+'.')),
     grid,el('h3','prof-sub','Farbe der Figur im Mehrspieler'),colorRow(profRender));
 }
 function profTabUnlocks(body){
@@ -771,6 +799,8 @@ function profRender(){
   tabs.replaceChildren(...PROF_TABS.map(t=>{
     const b=el('button','prof-tab'+(PF.tab===t[0]?' on':''),t[1]);
     b.type='button';
+    b.prepend(pixelIcon({classes:'helm',unlocks:'loot',ach:'trophy'}[t[0]]));
+    b.setAttribute('aria-pressed',String(PF.tab===t[0]));
     if(t[0]==='ach')b.append(el('span','prof-badge',ACHIEVEMENTS.filter(a=>PROF.ach[a.id]).length+'/'+ACHIEVEMENTS.length));
     b.addEventListener('click',()=>{if(PF.tab!==t[0]){PF.tab=t[0];sfx('ui');profRender();body.scrollTop=0;}});
     return b;
@@ -794,13 +824,13 @@ function renderClassScreen(){
   $('clsSub').textContent=(k==='join'?'Beitritt zum Spiel des Hosts':(k==='host'?m+' · gehostetes Spiel':m+' · Einzelspieler'))+'  ·  '+MARK_SIGN+' '+fmt(PROF.marks)+' Marken';
   list.replaceChildren(...CLASS_ORDER.map(c=>clsCard(c,true,renderClassScreen)));
   const details=$('clsDetails'),preview=PF.inspect||PF.sel;
-  const source=list.children[CLASS_ORDER.indexOf(preview)];
   details.style.setProperty('--cc',CLASSES[preview].css);
-  details.replaceChildren(...Array.from(source.querySelectorAll('.cls-line'),n=>n.cloneNode(true)));
+  details.replaceChildren(...classLoadout(preview));
+  if(PF.inspect)details.firstChild.querySelector('small').textContent=CLASSES[preview].name+' · Vorschau';
   const cols=$('clsCols');
   cols.classList.toggle('hidden',k==='solo');
   if(k!=='solo')cols.replaceChildren(el('h3','prof-sub','Farbe deiner Figur'),colorRow(renderClassScreen));
-  $('clsGo').textContent=(k==='join'?'Beitreten':(k==='host'?'Hosten':'Starten'))+' als '+CLASSES[PF.sel].name;
+  $('clsGo').replaceChildren(pixelIcon('play'),(k==='join'?'Beitreten':(k==='host'?'Hosten':'Starten'))+' als '+CLASSES[PF.sel].name);
 }
 function openClassScreen(kind,mode){
   PF.pickKind=kind==='host'||kind==='join'?kind:'solo';PF.pickMode=has(MODES,mode)?mode:'waves';
@@ -855,7 +885,7 @@ function profInitUi(){
   go.addEventListener('click',classGo);
   cf.append(profBtn('Zurück','',()=>{sfx('ui');showScreen(PF.pickKind==='join'?'multi':'mode');}),go);
   cf.firstElementChild.className='btn';
-  const details=el('div');details.id='clsDetails';
+  const details=el('div');details.id='clsDetails';details.setAttribute('aria-atomic','true');
   details.setAttribute('aria-live','polite');
   cc.append(ct,sub,cl,details,co,cf);cp.append(cc);cs.append(cp);menu.append(cs);
   /* Gäste wählen vor dem Beitritt: dieser Hörer sitzt vor dem von bindMenu() */

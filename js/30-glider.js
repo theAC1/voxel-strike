@@ -34,7 +34,7 @@ INV_EXTRA.gear={
     for(const g of own){
       const row=el('div','inv-row gear-row'),info=el('div','inv-row-info'),keys=el('div','gear-keys'),st=g.state?g.state():null;
       if(g.col)row.style.setProperty('--tc',g.col);
-      info.append(el('b','',g.name),el('span','',g.desc||''));
+      info.append(iconLabel('b','',g.name,ITEM_SYMBOLS[g.id]||'tool'),el('span','',g.desc||''));
       for(const k of g.keys||[]){const d=el('div');d.append(el('kbd','inv-kbd',k[0]),' '+k[1]);keys.append(d);}
       const chip=el('span','gear-state',st?String(st[0]):'bereit');
       if(st&&st[1])chip.style.color=st[1];

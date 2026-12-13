@@ -304,7 +304,6 @@ body.touch-ui #toasts{bottom:100px}
 .guide-head{display:flex;align-items:center;gap:6px;padding:12px 16px;border-bottom:1px solid #b3d9fa32}
 .guide-head .card-title{margin-right:auto}
 .guide-head button[data-back]{margin-left:15px}
-#menu .guide-head button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan);background:#103242}
 #keyGuide{overflow:auto;padding:18px}
 #keyGuide p{margin-top:18px}
 #touchGuide{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(205px,1fr);min-height:0;height:clamp(225px,70dvh,412px)}
@@ -331,7 +330,7 @@ body.touch-ui #toasts{bottom:100px}
 .guide-action.sprint i{background:var(--accent)}
 .guide-action[data-key=fire]{height:clamp(50px,12vh,74px)}
 .guide-action[data-key=jump]{height:clamp(39px,9vh,55px)}
-.guide-action[data-key=slots]{width:30%;border-inline-width:5px}
+.guide-action[data-key=slots]{width:30%}
 .guide-detail{display:flex;flex-direction:column;gap:10px;overflow:auto;padding:22px}
 .guide-detail small{font:bold 12px monospace;opacity:1;color:var(--cyan)}
 .guide-detail h3{font-size:22px;font-weight:800;line-height:1.2;margin:10px 0}

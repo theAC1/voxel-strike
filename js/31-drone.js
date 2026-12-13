@@ -523,7 +523,7 @@ INV_EXTRA.drone={
     for(const k of DRONE_ORDER){
       const D=DRONE_LINES[k],lv=droneLv(k),row=el('div','dr-line'+(lv?' dr-has':'')),name=el('div','dr-name'),lvs=el('div','dr-lvs');
       row.style.setProperty('--lc',D.css);
-      name.append(el('b','',D.name),_invPips(lv,3,'inv-ppips','inv-ppip dr-pip'),el('span','',lv+' / 3'));
+      name.append(iconLabel('b','',D.name,{collect:'loot',guard:'def',scout:'mark',carry:'bag'}[k]),_invPips(lv,3,'inv-ppips','inv-ppip dr-pip'),el('span','',lv+' / 3'));
       D.lv.forEach((t,i)=>{
         const c=el('div','dr-lv'+(i<lv?' dr-on':(i===lv&&n<DRONE.cap?' dr-next':'')));
         c.append(el('i','',String(i+1)),el('span','',t));

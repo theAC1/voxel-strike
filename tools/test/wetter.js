@@ -363,7 +363,22 @@ window.addEventListener('load',()=>setTimeout(()=>{
 
   /* ---------- Mehrspieler: Host aufzeichnen, als Gast einspielen ---------- */
   let out=[];const fake={readyState:1,send:s=>out.push(JSON.parse(s)),close(){}};
-  let hostMsgs=[],hostXp=[];
+  let hostMsgs=[];
+  /* Der Blitz trifft nicht zwingend beide Spieler. Nur wer unversehrt bleibt,
+     erhält vor dem gemeinsamen Wetterfaktor zusätzlich 15 EP. */
+  function recordWaveXp(){
+    const original=gainXp,awards=[];
+    gainXp=n=>{awards.push({n,hit:G.waveHit});original(n);};
+    return player=>{
+      gainXp=original;
+      must(awards.length===2,player+' · Anzahl Wellenbelohnungen '+awards.length);
+      for(const [i,{n,hit}] of awards.entries()){
+        const wave=2+i,expected=(20+8*wave+(hit?0:15))*(wave===3?1.5:1);
+        must(near(n,expected),player+' · Welle '+wave+' · Erfahrung '+n+' statt '+expected+' · getroffen '+hit);
+      }
+      return awards.map(a=>a.n).join('/');
+    };
+  }
   T('host: Kennung im Schnappschuss, Blitze als Ereignisse',()=>{
     calm();G.event='';wx.id='';G.eventT=0;
     NET.mode='host';NET.id=1;NET.ws=fake;
@@ -371,18 +386,19 @@ window.addEventListener('load',()=>setTimeout(()=>{
     onNetMessage({t:'p',from:2,d:[P.x+3,P.y,P.z+2,.5,0,'rifle',0,80,120,3,4]});
     G.wave=2;G.waveState='combat';G.queue=[];enemies=[];G.dayT=.25;
     rollEvent=()=>'storm';
-    const g0=gainXp;gainXp=n=>{hostXp.push(n);g0(n);};
+    const checkXp=recordWaveXp();
     step(1);
     while(G.waveState==='inter')step(1);
     G.spawnT=1e9;step(600);                                         /* 20 s Gewitter */
     rollEvent=()=>'';enemies=[];G.queue=[];step(1);step(200);
-    gainXp=g0;rollEvent=roll0;
+    rollEvent=roll0;
+    const hostXp=checkXp('Host');
     const snaps=out.filter(m=>m.t==='s'),withEv=snaps.filter(m=>m.g[6].wx==='storm').length,fx=k=>out.filter(m=>m.t==='e'&&m.k==='fx'&&m.d.k===k).length;
     must(withEv>200&&snaps[snaps.length-1].g[6].wx===undefined,'Schnappschüsse mit Kennung: '+withEv);
     must(fx('wxw')>=2&&fx('wxw')===fx('wxb'),'Blitze: '+fx('wxw')+'/'+fx('wxb'));
     must(out.some(m=>m.t==='e'&&m.k==='banner'&&/^Gewitter · /.test(m.d.b)),'Wellen-Banner ohne Ereignis');
     must(JSON.stringify(snaps.find(m=>m.g[6].wx).g[6]).length<=14,'Schnappschuss zu lang');
-    return snaps.length+' Schnappschüsse, '+withEv+' mit wx=storm, '+fx('wxw')+' Vorwarnungen, '+fx('wxb')+' Einschläge, Erfahrung '+hostXp.join('/');
+    return snaps.length+' Schnappschüsse, '+withEv+' mit wx=storm, '+fx('wxw')+' Vorwarnungen, '+fx('wxb')+' Einschläge, Erfahrung '+hostXp;
   });
   T('gast: sieht dasselbe Ereignis',()=>{
     hostMsgs=out.filter(m=>!m.to||m.to===2);out=[];
@@ -392,7 +408,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     if(loadCb){const cb=loadCb;loadCb=null;cb();}
     must(NET.ready&&worldSeed===seed&&G.event===''&&wx.id==='','Beitritt: '+NET.ready+'/'+G.event);
     P.hp=1e6;
-    const xp=[],g0=gainXp;gainXp=n=>{xp.push(n);g0(n);};
+    const checkXp=recordWaveXp();
     let n=0,same=0,ann='',maxT=0,warn=0,bolt=0,flash=0,seenPre=false,seenOn=false,slow=0,banner='';
     for(const m of hostMsgs){
       if(m.t==='init')continue;
@@ -402,14 +418,13 @@ window.addEventListener('load',()=>setTimeout(()=>{
       if(wxPhase()===2&&!seenOn&&G.eventT>.9){seenOn=true;banner=UI.bannerSub.textContent;render();updateHUD(.03);hudSlow();}
       maxT=Math.max(maxT,G.eventT);warn=Math.max(warn,wx.warns.length);bolt=Math.max(bolt,wx.bolts.length);flash=Math.max(flash,wx.flash);
     }
-    gainXp=g0;
+    const xp=checkXp('Gast');
     must(same===n,'Kennung weicht ab: '+same+'/'+n);
     must(/GEWITTER – Ein Gewitter zieht auf/.test(ann),'Ansage beim Gast: '+ann);
     must(maxT>.99&&warn>0&&bolt>0&&flash>0,'Wetter beim Gast: '+maxT+'/'+warn+'/'+bolt+'/'+flash);
     must(G.event===''&&!evOn(),'Ende beim Gast');
-    must(xp.length===2&&near(xp[0],hostXp[0])&&near(xp[1],hostXp[1])&&near(xp[1]/1.5,xp[1]/1.5|0),'Erfahrung Gast '+xp+' Host '+hostXp);
     step(150);must(G.eventT===0,'blendet beim Gast nicht aus');
-    return n+' Schnappschüsse, Kennung immer gleich · Ansage «'+ann+'» · Wellen-Banner «'+banner+'» · Erfahrung '+xp.join('/');
+    return n+' Schnappschüsse, Kennung immer gleich · Ansage «'+ann+'» · Wellen-Banner «'+banner+'» · Erfahrung '+xp;
   });
   T('gast: Regeln aus der Kennung, kaputte Nutzdaten',()=>{
     const snap=wxv=>applyGameSnap([3,1,4,0,.25,0,wxv]);

@@ -471,13 +471,21 @@ function _relPips(n,max){
   for(let i=0;i<max;i++)w.append(el('i',i<n?'on':''));
   return w;
 }
+const RELIC_ICONS={
+  rico:'move',chain:'bolt',last:'arsenal',incend:'fire',headhunt:'mark',twin:'atk',frost:'frost',
+  breath:'pulse',thorns:'poison',shieldgen:'def',leech:'heal',kitchen:'medkit',
+  phase:'move',triple:'bolt',stomp:'base',hook:'tool',fever:'crystal',magpie:'loot',discount:'star',workshop:'wall',
+  overclock:'timer',steady:'mark',fuse:'fire',drum:'arsenal',bulwark:'def',pharmacy:'medkit',burner:'fire'
+};
 /* Karte eines Relikts auf Stufe n. tag = 'button' für die Auswahl, sonst 'div' */
 function relicCard(k,n,tag){
   const D=RELICS[k],own=PR.relics[k]|0,c=el(tag||'div','rel-card'+(D.curse?' rel-curse':'')+(n>0?'':' rel-none'));
   c.style.setProperty('--rc',relicCss(k));
   const head=el('div','rel-head'),ttl=el('div','rel-ttl');
   ttl.append(el('b','rel-name',D.name),el('span','rel-meta',D.curse?'Fluch':RELIC_CATS[D.cat]+' · '+RARITY[D.rar].name));
-  head.append(el('span','rel-tag',D.tag),ttl);
+  const emblem=pixelIcon(RELIC_ICONS[k]||D.cat);
+  emblem.classList.add('rel-tag');
+  head.append(emblem,ttl);
   c.append(head,el('p','rel-desc',D.desc(Math.max(1,n))));
   if(D.bad)c.append(el('p','rel-bad','Nachteil: '+D.bad(Math.max(1,n))));
   const foot=el('div','rel-foot');
@@ -503,11 +511,11 @@ function relicRenderPick(){
   const head=el('header','rel-pickhead'),cards=el('div','rel-cards'+(p.c.length>4?' rel-many':''));
   _relTimer=el('p','rel-timer',NET.mode==='solo'?'Das Spiel ist angehalten, bis du gewählt hast':'');
   head.append(el('h2','','Relikt wählen'),
-    el('p','','Welle '+p.w+' überstanden · eine Karte nehmen, sie gilt bis zum Ende der Runde'+(RL.pend.length>1?' · noch '+RL.pend.length+' Wahlen offen':'')),_relTimer);
+    el('p','','Welle '+p.w+' · Dein Relikt bleibt bis zum Rundenende'+(RL.pend.length>1?' · noch '+RL.pend.length+' Wahlen offen':'')),_relTimer);
   p.c.forEach((k,i)=>{
     const c=relicCard(k,(PR.relics[k]|0)+1,'button');
     c.type='button';
-    c.prepend(el('kbd','rel-key',String(i+1)));
+    if(!isTouchActive())c.prepend(el('kbd','rel-key',String(i+1)));
     c.addEventListener('click',()=>relicPick(i));
     cards.append(c);
   });

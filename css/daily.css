@@ -1,8 +1,6 @@
 /* Tägliche Herausforderung (js/37-daily.js): Karte im Hauptmenü, Bildschirm «Herausforderung», Pausenmenü, HUD, Abrechnung */
-.daily-card{display:flex;flex-direction:column;gap:10px;width:min(380px,100%);padding:14px 16px;text-align:left;color:inherit;cursor:pointer;
-  border:1px solid rgba(255,207,74,.45);border-left:4px solid var(--warn);border-radius:10px;
-  background:color-mix(in oklab,var(--color-base-300) 88%,transparent);transition:border-color .12s,background .12s,transform .12s}
-.daily-card:hover{border-color:var(--warn);background:color-mix(in oklab,var(--color-base-200) 94%,transparent);transform:translateY(-1px)}
+.daily-card{display:flex;flex-direction:column;text-align:left;color:inherit;cursor:pointer;border:none;background:none}
+.daily-card-foot span:empty{display:none}
 .daily-card:focus-visible,#dailyGo:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .daily-card-head{display:flex;flex-direction:column;gap:2px}
 .daily-card-head small{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--warn)}
@@ -11,12 +9,12 @@
 .daily-card-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;opacity:.9}
 .daily-card-foot .new{color:var(--accent);font-weight:700}
 .daily-card-foot .open{color:var(--warn);font-weight:700}
-/* Sonderregeln als Kärtchen */
-.daily-muts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.daily-mut{display:flex;flex-direction:column;gap:3px;padding:9px 11px;border:1px solid rgba(255,255,255,.12);border-top:2px solid var(--warn);border-radius:8px;background:rgba(255,255,255,.04)}
-.daily-mut b{font-size:13px;letter-spacing:.04em;text-transform:uppercase}
-.daily-mut span{font-size:12px;line-height:1.4;opacity:.8}
-.daily-muts.small .daily-mut{padding:7px 9px}
+/* Sonderregeln stehen mit ihrem jeweiligen Symbol direkt untereinander. */
+.daily-muts{display:grid;grid-template-columns:1fr;gap:8px}
+.daily-mut{display:grid;grid-template-columns:auto 1fr;align-content:start;align-items:center;gap:3px 8px;padding:3px 0}
+.daily-mut .pixel-icon{grid-row:1/3;align-self:start}
+.daily-mut b{font-size:13px;letter-spacing:.01em;line-height:1.2}
+.daily-mut span{grid-column:2;font-size:12px;line-height:1.3;color:#bdcfe1}
 .daily-muts.small .daily-mut b{font-size:12px}
 .daily-muts.small .daily-mut span{font-size:11px}
 
@@ -33,9 +31,8 @@
 .daily-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:0;font-size:13px}
 .daily-facts dt{opacity:.6}
 .daily-facts dd{margin:0;font-weight:600}
-.daily-state{margin:2px 0;font-size:13px;line-height:1.45;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.25);border-left:3px solid var(--accent)}
-.daily-state.open{border-left-color:var(--warn)}
-.daily-state.done{border-left-color:rgba(255,255,255,.35)}
+.daily-state{display:flex;align-items:center;gap:10px;margin:2px 0;font-size:13px;line-height:1.45;padding:8px 0;color:#c5daea}
+.daily-state.open{color:var(--warn)}
 #dailyGo{align-self:flex-start}
 .daily-table{width:100%}
 .daily-table td.num{text-align:right;font-variant-numeric:tabular-nums}
@@ -49,19 +46,20 @@
 .daily-msg.ok{color:var(--accent)}
 .daily-msg.err{color:var(--danger)}
 .daily-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.daily-stats>div{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.25)}
+.daily-stats>div{display:flex;flex-direction:column;gap:1px;padding:5px 0}
 .daily-stats b{font-size:19px;font-weight:900;font-variant-numeric:tabular-nums}
 .daily-stats small{font-size:11px;opacity:.65}
 
 /* Pausenmenü, Abrechnung */
-.daily-pause{display:flex;flex-direction:column;gap:7px;padding:10px;border-radius:8px;background:rgba(0,0,0,.25);border-left:3px solid var(--warn)}
+.daily-pause{display:flex;flex-direction:column;gap:7px;padding:8px 0}
 .daily-pause .daily-sub{margin:0}
 .daily-pause .daily-muts{grid-template-columns:1fr}
-#dailyOver{padding:10px 12px;border-radius:8px;background:rgba(0,0,0,.25);border-left:3px solid var(--warn)}
+#dailyOver{padding:10px 0}
 
 /* HUD: unter Minikarte und Uhr */
 #dailyHud{position:absolute;right:14px;top:236px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;pointer-events:none;
   font:600 11px/1.2 'Segoe UI',sans-serif;letter-spacing:.06em;text-shadow:0 1px 3px #000}
 #dailyHud b{font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--warn)}
-#dailyHud span{padding:2px 7px;border-radius:4px;background:rgba(8,12,20,.55);border-right:2px solid var(--warn)}
+#dailyHud span{padding:2px 7px;border-radius:4px;background:rgba(8,12,20,.55);--icon-size:14px}
+#dailyHud span i{margin-right:5px}
 @media (max-width:760px){.daily-cols{grid-template-columns:1fr}.daily-muts{grid-template-columns:1fr}}

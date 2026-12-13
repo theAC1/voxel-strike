@@ -42,7 +42,7 @@ WEB_FILE=dist/voxel-strike.html node tools/test/gesten.cjs
 
 Mit `WEB_FILE` bleiben Netzwerkzugriffe während des Tests gesperrt. Zusätzlich prüft der Lauf den Export eines Spielstands samt Kartenmarkierung. Der Paketvergleich prüft, ob die HTML-Datei aktuell ist und ob alle erwarteten Dateien im LAN-Archiv mit dem Checkout übereinstimmen.
 
-Nach `PREVIEW=1 bash android/build-apk.sh` prüft `python3 tools/test/pakete.py --android` zusätzlich die Spieldateien in der Vorschau-APK. Das Build-Skript selbst prüft die Signatur. Voraussetzungen stehen in der [Bauanleitung](../../README.md#pakete-erstellen).
+Nach `PREVIEW=1 bash android/build-apk.sh` prüft `python3 tools/test/pakete.py --android` zusätzlich die Spieldateien in der Vorschau-APK. Mit `--apk dist/voxel-strike.apk` vergleicht das Skript die Spieldateien einer signierten APK mit dem Checkout. Das Build-Skript selbst prüft die Signatur. Voraussetzungen stehen in der [Bauanleitung](../../SPIELANLEITUNG.md#pakete-erstellen).
 
 ## Gerätetest vor einer Veröffentlichung
 

@@ -67,6 +67,13 @@ window.addEventListener('load',()=>setTimeout(()=>{
       const old=[nextEnemyId,enemies.length,inv.cur,COS.helm,COS.wskin,PR.lvl].join();
       UI.btnSkins.click();UI.skinCreatures.click();
       ok(BOOK_TYPES.length===13&&STUDIO.book&&UI.bookType.length===13,'Auswahl');
+      const buttons=[...UI.bookVariants.children];
+      ok(buttons.length===VARIANTS.length&&new Set(buttons.map(b=>b.querySelector('.pixel-icon').style.backgroundPosition)).size===buttons.length,'Biom-Symbole');
+      const key=k=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));
+      buttons[0].focus();key('ArrowLeft');
+      ok(BOOK.variant===6&&document.activeElement===buttons[6]&&buttons[6].getAttribute('aria-pressed')==='true','zur letzten Form');
+      key('ArrowRight');ok(BOOK.variant===0&&document.activeElement===buttons[0],'zur ersten Form');
+      key('End');key('Home');ok(BOOK.variant===0&&document.activeElement===buttons[0],'Anfang und Ende');
       for(const type of BOOK_TYPES)for(let v=0;v<VARIANTS.length;v++){
         BOOK.type=type;BOOK.variant=v;bookRender();
         batOpaque.n=batGlow.n=0;bookModel(1.35);

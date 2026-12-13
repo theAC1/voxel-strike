@@ -36,8 +36,8 @@
 
 #inv .dr-lines{display:flex;flex-direction:column;gap:6px}
 #inv .dr-line{display:grid;grid-template-columns:118px minmax(0,1fr) 112px;align-items:stretch;gap:12px;padding:8px 10px;border-radius:4px;
-  background:rgba(12,17,26,.8);border:1px solid rgba(255,255,255,.08);border-left:3px solid rgba(255,255,255,.16)}
-#inv .dr-line.dr-has{border-left-color:var(--lc)}
+  background:#0b142250}
+#inv .dr-line.dr-has .dr-name span{opacity:1}
 #inv .dr-name{display:flex;flex-direction:column;justify-content:center;gap:5px}
 #inv .dr-name b{font-size:14px;font-weight:800;color:var(--lc)}
 #inv .dr-name span{font-size:11px;font-weight:800;opacity:.6}

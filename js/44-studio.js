@@ -27,6 +27,7 @@ function renderSkinsScreen(){
   UI.skinGuns.setAttribute('aria-pressed',String(!h&&!book));
   UI.skinHelms.setAttribute('aria-pressed',String(h));
   if(book){bookRender();return;}
+  UI.skinShop.style.removeProperty('--stage');
   UI.skinTitle.textContent=sel.name;
   UI.skinHint.textContent=open?(h?'Sichtbar im Mehrspieler':'Sichtbar in deiner Hand'):sel.desc;
   UI.skinApply.disabled=!open||sel.id===equipped;
@@ -34,14 +35,18 @@ function renderSkinsScreen(){
   UI.skinStats.textContent=fmt(COS.stats.kills)+' Kills · '+fmt(COS.stats.heads)+' Kopftreffer · '+fmt(COS.stats.wins)+' PvP-Siege · Welle '+COS.stats.waves+' · '+fmt(COS.stats.routes)+' Echo-Routen';
   for(const [items,grid,unlocked,active] of [[WEAPON_SKINS,UI.skinGunGrid,cosSkinOpen,COS.wskin],[HELM_STYLES,UI.skinHelmGrid,cosHelmOpen,COS.helm]]){
     grid.replaceChildren();
-    for(const item of items){
+    for(const [i,item] of items.entries()){
       const own=unlocked(item),cur=item.id===active;
       const btn=el('button','skin-card'+(cur?' cur':'')+(own?'':' locked'));
       btn.type='button';btn.setAttribute('aria-pressed',String(item===sel));
-      const sw=el('i','skin-swatch');sw.style.background=item.sw;
+      const thumb=el('i','skin-thumb');
+      thumb.style.backgroundPosition=(100*i/6)+'% '+(grid===UI.skinHelmGrid?'100%':'0%');
+      thumb.setAttribute('aria-hidden','true');
       const info=el('div','skin-info');
-      info.append(el('b','',item.name),el('span','',cur?'✓ Angelegt':own?'Freigeschaltet':item.desc));
-      btn.append(sw,info);
+      const sub=el('span','',cur?'Angelegt':own?'Freigeschaltet':item.desc);
+      if(cur||!own)sub.prepend(pixelIcon(cur?'check':'lock'));
+      info.append(el('b','',item.name),sub);
+      btn.append(thumb,info);
       btn.addEventListener('click',()=>{
         sfx('ui');STUDIO.choice=item;renderSkinsScreen();
         grid.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
@@ -53,6 +58,11 @@ function renderSkinsScreen(){
 }
 function initStudio(){
   initBook();
+  UI.skinGuns.prepend(pixelIcon('arsenal'));
+  UI.skinHelms.prepend(pixelIcon('helm'));
+  UI.skinCreatures.prepend(pixelIcon('creature'));
+  for(const btn of [UI.skinRotateLeft,UI.skinRotateRight])
+    btn.append(uiIcon('M4 9a8 8 0 1 1 1 9M4 4v6h6'));
   const c=UI.skinPreview;
   for(const id of WEAPON_ORDER)UI.skinModel.add(new Option(WEAPONS[id].name,id));
   UI.skinModel.value='rifle';
@@ -134,7 +144,7 @@ function renderStudio(){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   gl.viewport(0,0,w,h);
   gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
-  gl.clearColor(.042,.076,.124,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const view=m4_mul(m4_translate(0,0,-2.6),m4_mul(m4_rotX(STUDIO.tilt),m4_rotY(STUDIO.angle)));
   const mvp=m4_mul(m4_perspective(.42,asp,.05,8),view);
   const u=progEnt.u;

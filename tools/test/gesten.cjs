@@ -61,8 +61,33 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core');
       return failures;
     });
     assert.deepEqual(panels,[],'Menürand auf kompaktem Handy');
-    await page.setViewportSize({width:844,height:390});
     console.log('OK  Sieben Menüs im Querformat mit 568 × 320 Pixeln');
+    await tap('#btnSkins');await tap('#skinCreatures');await tap('#bookPrev');
+    await tap('#bookVariants button:last-child');await tap('#bookPhase');
+    assert.ok(await page.evaluate(()=>{
+      const box=UI.bookPanel.parentElement;
+      return BOOK.type==='warden'&&BOOK.variant===6&&BOOK.wounded&&
+        UI.bookVariants.querySelectorAll('.pixel-icon').length===7&&
+        box.scrollWidth<=box.clientWidth+1&&box.scrollHeight<=box.clientHeight+1&&
+        UI.bookRule.getBoundingClientRect().bottom<=box.getBoundingClientRect().bottom+1;
+    }),'Sturmvogt mit Goldlaub und zweiter Phase vollständig sichtbar');
+    await shot('finger-goldlaub');
+    await tap('#skinHelms');await tap('#skinHelmGrid button:last-child');
+    assert.ok(await page.evaluate(()=>UI.skinTitle.textContent==='Waldkrone'&&UI.skinApply.disabled));
+    await tap('[data-screen=skins] [data-back]');
+    console.log('OK  Sammlung mit 7 Symbolen, Phasenwechsel und gesperrter Helm-Vorschau');
+    await tap('#btnNew');await tap('[data-mode=waves]');
+    await page.evaluate(()=>Promise.all([...document.querySelectorAll('#clsList img')].map(img=>img.decode())));
+    await tap('#clsList .cls-card:nth-child(2)');
+    await tap('#clsList .cls-card:nth-child(4) .cls-head');
+    assert.ok(await page.evaluate(()=>PF.inspect==='medic'&&PF.sel==='pionier'&&
+      UI.clsDetails.textContent.includes('Heilfeld')&&UI.clsGo.textContent.includes('Pionier')&&
+      document.querySelectorAll('#clsList img').length===5&&
+      UI.clsGo.getBoundingClientRect().bottom<=innerHeight));
+    await shot('finger-klassen');
+    await page.evaluate(()=>{menuBack();menuBack();});
+    console.log('OK  Alle Porträts geladen, Vorschau wechselt die gewählte Klasse nicht');
+    await page.setViewportSize({width:844,height:390});
     await tap('.mainnav [data-go=controls]');
     await shot('finger-guide');
     const stick=await page.locator('#guidePad [data-key=joy]').boundingBox();

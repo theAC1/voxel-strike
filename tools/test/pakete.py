@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import re
 import runpy
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,7 +36,14 @@ def verify_archive(path, prefix, expected, android=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--android", action="store_true", help="auch die Vorschau-APK prüfen")
+    parser.add_argument("--apk", type=Path, help="zusätzlich eine signierte APK mit dem Checkout vergleichen")
     args = parser.parse_args()
+    manifest = ElementTree.parse(ROOT / "android/AndroidManifest.xml").getroot()
+    version = manifest.get("{http://schemas.android.com/apk/res/android}versionName")
+    config = (ROOT / "js/00-config.js").read_text(encoding="utf-8")
+    if not version or f"const VERSION='{version}';" not in config:
+        raise ValueError("Spielversion und Android-Version stimmen nicht überein")
+    print(f"OK  Spiel und Android-Manifest · Version {version}")
     source = (ROOT / "index.html").read_text(encoding="utf-8")
     game = {"index.html", "icon.svg", "manifest.webmanifest"}
     game.update(re.findall(r'(?:href|src)="([\w./-]+\.(?:js|css))"', source))
@@ -50,9 +58,11 @@ def main():
         raise ValueError("Fehlender oder mehrfach eingebundener Code in der Offline-Datei")
     print(f"OK  {offline.name} · aktuell und alle Skripte und Styles genau einmal eingebettet")
     verify_archive(DIST / "voxel-strike-lan.zip", "voxel-strike/",
-                   game | {"server.js", "start-multiplayer.bat", "README.md"})
+                   game | {"server.js", "start-multiplayer.bat", "SPIELANLEITUNG.md"})
     if args.android:
         verify_archive(DIST / "voxel-strike-preview.apk", "assets/www/", game, android=True)
+    if args.apk:
+        verify_archive(args.apk, "assets/www/", game, android=True)
 
 
 if __name__ == "__main__":
