@@ -27,6 +27,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.UUID;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -63,6 +65,13 @@ public class LanServer {
     private volatile boolean hostHeadless = false;
 
     private final ConcurrentHashMap<Integer, WsClient> clients = new ConcurrentHashMap<>();
+    /* Kurzzeitige Rückkehr bei WLAN-Abbruch, geschützt durch roomLock. */
+    private static class Seat {
+        final int id;
+        final long until = System.nanoTime() + 60_000_000_000L;
+        Seat(int id) { this.id = id; }
+    }
+    private final LinkedHashMap<String, Seat> returning = new LinkedHashMap<>();
     private final AtomicInteger nextId = new AtomicInteger(2);
     private final AtomicLong droppedFrames = new AtomicLong(0);
     private final AtomicLong bytesSent = new AtomicLong(0);
@@ -70,6 +79,7 @@ public class LanServer {
     private final Object roomLock = new Object();
 
     /* UDP Auto-Discovery (Scanner) */
+    private int scanEpoch;
     private volatile boolean scanning = false;
     private volatile DatagramSocket scanSocket;
     private WifiManager.MulticastLock mcastLock;
@@ -91,8 +101,10 @@ public class LanServer {
         final ArrayBlockingQueue<byte[]> sendQ = new ArrayBlockingQueue<>(96);
         int id = 0;
         String role = null;
+        String resume = "";
         String name = "Spieler";
         volatile boolean gone = false;
+        volatile boolean hostGone = false;
 
         WsClient(Socket s) throws IOException {
             this.socket = s;
@@ -130,12 +142,18 @@ public class LanServer {
         this.running = true;
         clearRoom();
 
-        pool.execute(this::acceptLoop);
-        pool.execute(this::beaconLoop);
+        final ServerSocket listener = ss;
+        pool.execute(() -> acceptLoop(listener));
+        pool.execute(() -> beaconLoop(listener));
         return buildStatusJson(true, null);
     }
 
     public synchronized void stop() {
+        // Erst den Gästen die reguläre Abmeldung schicken. Sonst versuchen alle,
+        // den absichtlich geschlossenen Raum erneut zu erreichen.
+        synchronized (roomLock) {
+            if (hostClient != null) dropClientLocked(hostClient);
+        }
         running = false;
         ServerSocket ss = serverSocket;
         serverSocket = null;
@@ -194,9 +212,11 @@ public class LanServer {
         synchronized (roomLock) {
             for (WsClient c : new ArrayList<>(clients.values())) {
                 c.gone = true;
+                c.sendQ.offer(new byte[0]);
                 try { c.socket.close(); } catch (IOException ignored) {}
             }
             clients.clear();
+            returning.clear();
             hostClient = null;
             nextId.set(2);
         }
@@ -248,10 +268,10 @@ public class LanServer {
     }
 
     /* ---------- UDP Auto-Discovery (Host-Beacon & Client-Scanner) ---------- */
-    private void beaconLoop() {
+    private void beaconLoop(ServerSocket listener) {
         try (DatagramSocket ds = new DatagramSocket()) {
             ds.setBroadcast(true);
-            while (running) {
+            while (running && serverSocket == listener) {
                 try {
                     if (hostClient != null) {
                         List<String> urls = getLanUrls();
@@ -285,6 +305,7 @@ public class LanServer {
     public synchronized void startScan() {
         if (scanning) return;
         scanning = true;
+        final int epoch = ++scanEpoch;
         discovered.clear();
         try {
             WifiManager wm = (WifiManager) ctx.getSystemService(Context.WIFI_SERVICE);
@@ -303,9 +324,12 @@ public class LanServer {
                 ds.setBroadcast(true);
                 ds.bind(new InetSocketAddress(DISC_PORT));
                 ds.setSoTimeout(1200);
-                scanSocket = ds;
+                synchronized (this) {
+                    if (!scanning || epoch != scanEpoch) return;
+                    scanSocket = ds;
+                }
                 byte[] buf = new byte[1024];
-                while (scanning) {
+                while (scanning && scanSocket == ds) {
                     try {
                         DatagramPacket pkt = new DatagramPacket(buf, buf.length);
                         ds.receive(pkt);
@@ -325,13 +349,17 @@ public class LanServer {
                         r.max = Math.max(2, j.optInt("max", 6));
                         r.headless = j.optBoolean("headless", false);
                         r.seenAt = System.currentTimeMillis();
-                        discovered.put(addr, r);
-                    } catch (IOException ignored) {}
+                        if (scanSocket == ds) discovered.put(addr, r);
+                    } catch (java.net.SocketTimeoutException | org.json.JSONException ignored) {
+                        // Ein fremdes Paket oder ein leeres Intervall beendet die Raumsuche nicht.
+                    }
                 }
             } catch (Exception ignored) {
             } finally {
                 if (ds != null) ds.close();
-                scanSocket = null;
+                synchronized (this) {
+                    if (epoch == scanEpoch) stopScan();
+                }
             }
         });
     }
@@ -371,13 +399,13 @@ public class LanServer {
     }
 
     /* ---------- HTTP & WebSocket Annahme-Schleife ---------- */
-    private void acceptLoop() {
-        while (running) {
+    private void acceptLoop(ServerSocket listener) {
+        while (running && serverSocket == listener) {
             try {
-                Socket s = serverSocket.accept();
+                Socket s = listener.accept();
                 pool.execute(() -> handleConnection(s));
             } catch (IOException e) {
-                if (!running) break;
+                if (!running || listener.isClosed()) break;
             }
         }
     }
@@ -443,7 +471,7 @@ public class LanServer {
     private boolean isAllowedPath(String url) {
         if (url.contains("..") || url.contains("\\")) return false;
         if ("/index.html".equals(url) || "/manifest.webmanifest".equals(url) || "/icon.svg".equals(url)) return true;
-        return url.matches("^/(js/[\\w.-]+\\.js|css/[\\w.-]+\\.css|vendor/[\\w.-]+\\.css|assets/[\\w.-]+\\.(webp|png|jpg))$");
+        return url.matches("^/(js/[\\w.-]+\\.js|css/[\\w.-]+\\.css|vendor/[\\w.-]+\\.css|assets/[\\w.-]+\\.(webp|png|jpg|svg))$");
     }
 
     private String mimeOf(String url) {
@@ -548,11 +576,21 @@ public class LanServer {
                 c.out.flush();
             }
         } catch (Exception ignored) {
-            c.gone = true;
+            dropClient(c);
+        } finally {
+            // Nur dieser Thread schreibt. Die letzte Nachricht muss vor dem Schliessen raus.
+            if (c.hostGone) {
+                try {
+                    c.out.write(buildFrame("{\"t\":\"hostgone\"}".getBytes(StandardCharsets.UTF_8), 1));
+                    c.out.flush();
+                } catch (IOException ignored) {}
+                try { c.socket.close(); } catch (IOException ignored) {}
+            }
         }
     }
 
     private void onWsMessage(WsClient c, String text) {
+        if (c.gone) return;
         /* 60-Hz-Schnellpfad: Host-Broadcasts (u / s) ohne JSON-Parsen und einmalig als Frame kodiert weiterleiten */
         if ("host".equals(c.role)) {
             boolean isFast = text.startsWith("{\"t\":\"u\",");
@@ -600,11 +638,12 @@ public class LanServer {
 
     private void registerClient(WsClient c, JSONObject m, String t) {
         synchronized (roomLock) {
+            if (c.gone || !running) return;
             try {
                 if ("host".equals(t)) {
-                    /* Auf dem eigenen Handy übernimmt ein neuer Host sauber den lokalen Raum */
                     if (hostClient != null && hostClient != c) {
-                        dropClientLocked(hostClient);
+                        sendText(c, "{\"t\":\"error\",\"msg\":\"Auf diesem Gerät läuft bereits ein Spiel. Wähle Beitreten.\"}");
+                        return;
                     }
                     c.role = "host";
                     c.id = 1;
@@ -628,19 +667,37 @@ public class LanServer {
                         sendText(c, "{\"t\":\"error\",\"msg\":\"Auf diesem Gerät läuft noch kein gehostetes Spiel.\"}");
                         return;
                     }
+                    String key = m.optString("resume", "");
+                    if (!key.isEmpty()) {
+                        for (WsClient old : clients.values()) {
+                            if (key.equals(old.resume)) {
+                                dropClientLocked(old);
+                                break;
+                            }
+                        }
+                    }
+                    Seat seat = returning.get(key);
+                    if (!key.isEmpty() && (seat == null || System.nanoTime() - seat.until >= 0)) {
+                        returning.remove(key);
+                        sendText(c, "{\"t\":\"error\",\"expired\":true,\"msg\":\"Deine Partie ist nicht mehr verfügbar.\"}");
+                        return;
+                    }
                     int active = Math.max(0, clients.size() - (hostHeadless ? 1 : 0));
                     if (active >= maxPlayers) {
                         sendText(c, "{\"t\":\"error\",\"msg\":\"Das Spiel ist voll (" + maxPlayers + " Spieler).\"}");
                         return;
                     }
                     c.role = "client";
-                    c.id = nextId.getAndIncrement();
+                    c.id = seat != null ? seat.id : nextId.getAndIncrement();
+                    c.resume = key.isEmpty() ? UUID.randomUUID().toString() : key;
+                    returning.remove(key);
                     c.name = cleanName(m.optString("name", "Spieler"));
                     clients.put(c.id, c);
 
                     JSONObject joined = new JSONObject();
                     joined.put("t", "joined");
                     joined.put("id", c.id);
+                    joined.put("resume", c.resume);
                     sendText(c, joined.toString());
 
                     JSONObject notice = new JSONObject();
@@ -668,14 +725,17 @@ public class LanServer {
             hostClient = null;
             for (WsClient o : new ArrayList<>(clients.values())) {
                 if (o == c || o.gone) continue;
-                sendText(o, "{\"t\":\"hostgone\"}");
+                o.hostGone = true;
                 o.gone = true;
-                try { o.socket.close(); } catch (IOException ignored) {}
+                o.sendQ.offer(new byte[0]);
             }
             clients.clear();
+            returning.clear();
             nextId.set(2);
         } else if ("client".equals(c.role)) {
             clients.remove(c.id);
+            returning.put(c.resume, new Seat(c.id));
+            if (returning.size() > 64) returning.remove(returning.keySet().iterator().next());
             if (hostClient != null && !hostClient.gone) {
                 sendText(hostClient, "{\"t\":\"leave\",\"from\":" + c.id + "}");
             }

@@ -16,7 +16,7 @@ const sizeOf=(type,id)=>ENEMY[type].boss?1:.92+hash2(id,7,3)*.16;
 function rollVariant(x,z){
   const v=(BIOMES[biomeAt(Math.floor(x),Math.floor(z))]||BIOMES[0]).variant;
   if(v)return runRnd('variant',G.wave,G.queue.length)<.7?v:0;
-  const wv=waveVariant(G.wave);                                       /* neutrales Biom (Wiese, Fels, Herbst): Variante der Welle mischt sich ein */
+  const wv=waveVariant(G.wave);                                       /* neutrales Biom (Wiese): Variante der Welle mischt sich ein */
   return wv&&runRnd('variant',G.wave,G.queue.length)<Math.min(.5,.14+.04*(G.wave-rule('variantFrom')))?wv:0;
 }
 /* Ab Welle 4 bringt jede Welle eine eigene Variante mit – je Welt in anderer Reihenfolge */
@@ -33,8 +33,18 @@ function makeEnemy(type,x,y,z,elite,v){
     groanT:2+Math.random()*5,t2:2+Math.random()*2,t3:9,t4:7,burst:0,orbit:1,gr:false,dead:false,
     burnT:0,burnBy:0,burnTick:0,slowT:0};
 }
-/* Tempo inkl. Frost-Verlangsamung */
-const espeed=e=>mod('enemySpeed',e.speed*(e.slowT>0?(ENEMY[e.type].boss?.7:.4):1),e);
+/* Die Phasen hängen nur vom Leben ab. Auch Gäste können sie am Modell erkennen. */
+const enemyWounded=e=>e.hp<=e.maxHp*.5;
+const crystalShield=e=>variantOf(e)?.armour&&!enemyWounded(e);
+const espeed=e=>mod('enemySpeed',e.speed*(enemyWounded(e)?variantOf(e)?.rush||1:1)*(e.slowT>0?(ENEMY[e.type].boss?.7:.4):1),e);
+addMod('enemyDmg',(d,e)=>crystalShield(e)?d*(1-variantOf(e).armour):d);
+FX.phase=d=>{
+  if(!Number.isFinite(d.x+d.y+d.z)||!(d.v===5||d.v===6))return;
+  const crystal=d.v===5,c=crystal?[.78,.56,1]:[1,.65,.12];
+  burst(d.x,d.y,d.z,c,14,crystal?5:3,[0,1,0],{em:.85,grav:crystal?11:2});
+  addLight(d.x,d.y,d.z,c,4,.28);
+  sfxAt(crystal?'glass':'dash',d.x,d.y,d.z,.6);
+};
 /* Freie Stelle 22–38 m von einem der Ziele entfernt, aber nicht direkt neben einem Spieler */
 function findSpawnSpot(type,ts){
   const D=ENEMY[type],m=mod('spawnSpot',null,type,ts);
@@ -371,7 +381,9 @@ const ENEMY_AI={
 function damageEnemy(e,dmg,head,dx,dz,by,km){
   if(e.dead||!(dmg>0))return;
   dmg=mod('enemyDmg',dmg,e,by);
+  const changes=(e.v===5||e.v===6)&&!enemyWounded(e);
   e.hp-=dmg;e.flash=.18;
+  if(changes&&enemyWounded(e)&&e.hp>0)emitEv('fx',{k:'phase',v:e.v,x:r2(e.x),y:r2(e.y+e.hh*.66),z:r2(e.z)});
   fire('enemyDmg',e,dmg,by);
   const l=Math.hypot(dx,dz)||1,k=clamp(dmg*.09*(km||1)/(e.hw*e.hw*11),0,9);
   e.kx=clamp(e.kx+dx/l*k,-10,10);e.kz=clamp(e.kz+dz/l*k,-10,10);

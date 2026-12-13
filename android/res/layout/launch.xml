@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:background="#08131F"
+    android:clickable="true"
+    android:focusable="true">
+    <ImageView
+        android:layout_width="222dp"
+        android:layout_height="88dp"
+        android:contentDescription="Voxel Strike"
+        android:src="@drawable/launch_logo"/>
+    <ProgressBar
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="218dp"
+        android:layout_height="6dp"
+        android:layout_marginTop="21dp"
+        android:indeterminate="true"
+        android:indeterminateTint="#B9F23A"/>
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="Insel wird vorbereitet …"
+        android:textColor="#C8D9EB"
+        android:textSize="14sp"/>
+</LinearLayout>

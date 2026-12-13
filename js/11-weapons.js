@@ -156,10 +156,12 @@ const BLOOD={walker:[.5,.12,.14],runner:[.6,.1,.1],spitter:[.5,.8,.2],bomber:[1,
 function hitEnemy(e,dmg,head,dir,x,y,z,inst,blocked){
   dmg=Math.max(1,Math.round(mod('hitDmg',dmg,e,{head,inst,blocked})));
   e.flash=.18;
+  const shield=crystalShield(e),shown=mod('enemyDmg',dmg,e,NET.id);
   request('hit',{id:e.id,d:dmg,h:head?1:0,x:r2(dir[0]),z:r2(dir[2])});
-  if(blocked)burst(x,y,z,[1,.85,.4],5,4,null,{em:1});
+  if(shield&&!blocked)burst(x,y,z,[.75,.55,1],6,3,null,{em:.9});
+  else if(blocked)burst(x,y,z,[1,.85,.4],5,4,null,{em:1});
   else burst(x,y,z,BLOOD[e.type]||BLOOD.walker,head?9:5,2.6);
-  dmgNumber(x,y,z,dmg,head);
+  dmgNumber(x,y,z,Math.round(shown),head);
   sfx(blocked?'ping':(head?'head':'hit'));
   if(head)G.stats.heads++;
   if(inst&&inst.affix==='boom')request('boom',{x:r2(x),y:r2(y),z:r2(z),r:1.9,dmg:22,bp:0,k:'plasma'});

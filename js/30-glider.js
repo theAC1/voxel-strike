@@ -47,17 +47,17 @@ INV_EXTRA.gear={
 };
 GEAR_UI.push({id:'glider',name:'Gleiter',col:'#4fe3ff',
   desc:'Macht aus Höhe Strecke: rund 4 m weit je 1 m Höhe. Über Lava und Feuer trägt der Aufwind nach oben.',
-  keys:[['Leertaste','in der Luft halten (nach dem Doppelsprung)'],['Maus','Blick tief = Sturzflug · Blick hoch = Tempo in Höhe']],
+  get keys(){return [[isTouchActive()?'▲':'Leertaste','nach dem Doppelsprung halten'],[isTouchActive()?'Wischen':'Maus','Blick tief = Sturzflug · Blick hoch = Tempo in Höhe']];},
   state:()=>P.gliding?['im Flug','#b9f23a']:(GL.lock>0?['gesperrt','#ffcf4a']:['bereit','#4fe3ff'])});
 
 /* ---------- Automat und Spielstand ---------- */
 const GLIDER_SHOP={k:'glider',name:'Gleiter',cost:GLIDE.cost,
-  get desc(){return inv.gear.glider?'bereits im Besitz – siehe Reiter «Geräte»':'Gerät: nach dem Doppelsprung Leertaste halten und segeln';}};
+  get desc(){return inv.gear.glider?'bereits im Besitz – siehe Reiter «Geräte»':'Nach dem Doppelsprung '+(isTouchActive()?'▲':'die Leertaste')+' halten und segeln';}};
 SHOP.push(GLIDER_SHOP);
 function giveGlider(){
   if(inv.gear.glider)return false;
   inv.gear.glider=1;
-  toast('Gleiter erhalten – nach dem Doppelsprung die Leertaste halten');
+  toast('Gleiter erhalten – nach dem Doppelsprung '+(isTouchActive()?'▲':'die Leertaste')+' halten');
   return true;
 }
 BUY.glider=()=>{
@@ -181,7 +181,7 @@ on('update',dt=>{
   if(GL.lock>0)GL.lock-=dt;
   if(P.dashT>0)glideClose(GLIDE.lockDash);
   else if(P.gliding&&(P.grounded||P.inWater||P.dead))glideClose(0);
-  if(P.gliding){camRoll+=GL.bank*GLIDE.roll*Math.min(1,dt*9);if(fovPunch<4)fovPunch=4;}   /* Schräglage, weiteres Sichtfeld */
+  if(P.gliding&&!SET.steady){camRoll+=GL.bank*GLIDE.roll*Math.min(1,dt*9);if(fovPunch<4)fovPunch=4;}   /* Schräglage, weiteres Sichtfeld */
   GL.vis+=((P.gliding?1:0)-GL.vis)*Math.min(1,dt*9);
   if(!(dt>0))return;
   for(const o of NET.players.values()){                              /* Schräglage der Mitspieler aus ihrer Drehung */
@@ -193,7 +193,8 @@ on('update',dt=>{
 });
 PROMPTS.push(()=>{
   if(!inv.gear.glider||P.gliding||P.grounded||P.inWater||P.dead||P.grapple.on||GL.lock>0||P.vy>-8)return '';
-  return P.airJumps>0?'Leertaste  Doppelsprung · danach halten: Gleiter':'Leertaste halten  Gleiter öffnen';
+  const jump=isTouchActive()?'▲':'Leertaste';
+  return jump+(P.airJumps>0?'  Doppelsprung · danach halten für Gleiter':' halten  Gleiter öffnen');
 });
 
 /* ---------- Modelle ---------- */

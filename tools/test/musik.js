@@ -11,7 +11,7 @@ window.addEventListener('load',()=>setTimeout(async()=>{
   const T=async(name,fn)=>{
     try{const r=await fn();log('OK  '+name+(r!==undefined?' -> '+r:''));}
     catch(e){log('ERR '+name+': '+e.message+' | '+String(e.stack).split('\n').slice(1,3).join(' < '));}
-    flush();
+    o.textContent=L.join('\n')+'\nMusiktest läuft …';
   };
   const need=(c,msg)=>{if(!c)throw new Error(msg);};
   const f2=v=>(+v).toFixed(2),f3=v=>(+v).toFixed(3),DT=1/30,D=musicDebug;

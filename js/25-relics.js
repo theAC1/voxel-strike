@@ -395,6 +395,7 @@ function relicRefreshPick(){
   if(state==='paused'&&!invOpen)resumeGame();
 }
 on('waveClear',n=>{
+  if(NET.headless)return;
   /* Hardcore-Koop: wer ausgeschieden ist, kehrt nach überstandener Welle mit halbem Leben zurück */
   if(rule('respawn')==='never'&&P.dead&&!G.over&&NET.mode!=='solo'){
     respawnPlayer();
@@ -428,10 +429,11 @@ on('reset',()=>{
 on('start',()=>{RL.peakY=P.y;RL.px=P.x;RL.pz=P.z;});
 on('respawn',()=>{RL.peakY=P.y;});
 on('playerLeave',id=>RL.pactBy.delete(id));
+on('rejoin',()=>{if(relic('pact'))request('rpact',{n:relic('pact')});});
 on('over',()=>{
   RL.pend=[];RL.open=false;
   /* ein Leben: mit dem Ende der Runde verfällt auch die unterbrochene Runde (bei Gästen liegt dort ihr eigener Stand) */
-  if(rule('saves')==='suspend'&&NET.mode!=='client')deleteSave('run');
+  if(rule('saves')==='suspend'&&NET.mode!=='client'&&ownSuspend(readSave('run')))deleteSave('run');
 });
 on('save',o=>{
   if(rule('relics'))o.relics={own:Object.assign({},PR.relics),pend:RL.pend.map(p=>({w:p.w,c:p.c.slice()}))};

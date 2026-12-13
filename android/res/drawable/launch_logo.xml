@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vektorversion von assets/wordmark.svg für den Start vor dem ersten WebView-Bild. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="222dp" android:height="88dp"
+    android:viewportWidth="370" android:viewportHeight="146">
+    <group android:translateX="2" android:translateY="8">
+        <path android:fillColor="#67798D" android:fillType="evenOdd"
+            android:pathData="M0 0h21v30l10 14 10-14V0h21v36L42 62H20L0 36Z M79 0h45l10 10v42l-10 10H79L69 52V10Zm12 17v28h21V17Z M141 0h24l10 18 11-18h24l-21 31 21 31h-25l-10-17-10 17h-24l20-31Z M216 0h60v16h-39v7h32v16h-32v7h39v16h-60Z M284 0h22v45h34v17h-56Z"/>
+    </group>
+    <group android:translateX="2" android:translateY="2">
+        <path android:fillColor="#F8FBFF" android:fillType="evenOdd"
+            android:pathData="M0 0h21v30l10 14 10-14V0h21v36L42 62H20L0 36Z M79 0h45l10 10v42l-10 10H79L69 52V10Zm12 17v28h21V17Z M141 0h24l10 18 11-18h24l-21 31 21 31h-25l-10-17-10 17h-24l20-31Z M216 0h60v16h-39v7h32v16h-32v7h39v16h-60Z M284 0h22v45h34v17h-56Z"/>
+    </group>
+    <group android:translateX="2" android:translateY="80">
+        <path android:fillColor="#568115" android:fillType="evenOdd"
+            android:pathData="M0 10 10 0h48v16H21v7h29l9 9v20L49 62H0V46h38v-7H9l-9-9Z M65 0h61v17h-20v45H85V17H65Z M132 0h51l10 10v21l-9 8 13 23h-23l-11-20h-10v20h-21Zm21 16v11h19V16Z M203 0h21v62h-21Z M232 0h21v23h6l15-23h24l-22 30 22 32h-25l-14-22h-6v22h-21Z"/>
+        <group android:translateX="88">
+            <path android:fillColor="#568115" android:pathData="M216 0h60v16h-39v7h32v16h-32v7h39v16h-60Z"/>
+        </group>
+    </group>
+    <group android:translateX="2" android:translateY="74">
+        <path android:fillColor="#B9F23A" android:fillType="evenOdd"
+            android:pathData="M0 10 10 0h48v16H21v7h29l9 9v20L49 62H0V46h38v-7H9l-9-9Z M65 0h61v17h-20v45H85V17H65Z M132 0h51l10 10v21l-9 8 13 23h-23l-11-20h-10v20h-21Zm21 16v11h19V16Z M203 0h21v62h-21Z M232 0h21v23h6l15-23h24l-22 30 22 32h-25l-14-22h-6v22h-21Z"/>
+        <group android:translateX="88">
+            <path android:fillColor="#B9F23A" android:pathData="M216 0h60v16h-39v7h32v16h-32v7h39v16h-60Z"/>
+        </group>
+    </group>
+</vector>

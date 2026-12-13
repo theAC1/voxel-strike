@@ -172,17 +172,18 @@ window.addEventListener('load',()=>setTimeout(()=>{
 
     /* Slot direkt antippen */
     const s1=UI.slots.children[0];
-    fireTouch(s1,'touchstart',33,300,340);
+    s1.click();
     assert(inv.cur==='pick'||inv.cur==='saw','Slot 1 antippen waehlt Werkzeug: '+inv.cur);
 
     /* Baumodus umschalten & Material antippen */
     fireTouch(MOB.bld,'touchstart',34,120,180);
     fireTouch(MOB.bld,'touchend',34,120,180);
     assert(build.on,'Bau-Button schaltet Baumodus ein');
-    step(2);updateHUD(.033);hudSlow();
+    slowT=.2;updateHUD(.017);
+    assert(!UI.buildBar.classList.contains('hidden')&&UI.slots.classList.contains('hidden'),'Materialleiste im ersten Bild');
     assert(MOB.fire.firstElementChild.textContent==='BAUEN','Feuer-Button heisst im Baumodus BAUEN');
     const m1=UI.buildBar.querySelectorAll('.mat')[1];
-    if(m1){fireTouch(m1,'touchstart',35,340,340);assert(build.mat===1,'Bau-Material 2 angetippt');}
+    if(m1){m1.click();assert(build.mat===1,'Bau-Material 2 angetippt');}
     fireTouch(MOB.bld,'touchstart',36,120,180);
     fireTouch(MOB.bld,'touchend',36,120,180);
     assert(!build.on,'Bau-Button schaltet Baumodus wieder aus');
@@ -200,6 +201,18 @@ window.addEventListener('load',()=>setTimeout(()=>{
     return 'alle Touch-Aktionen ok';
   });
 
+  T('Touch-Anzeigen für Dash, Haken und Nachladen',()=>{
+    const mode=SET.touchMode,dash=P.dashCd,grap=P.grapple.cd,prev={reloading:W.reloading,reloadT:W.reloadT,reloadMax:W.reloadMax};
+    try{
+      SET.touchMode='on';syncTouchUI();
+      P.dashCd=dashCdMax()/2;P.grapple.cd=1.25;W.reloading=true;W.reloadT=1;W.reloadMax=2;
+      updateMobileHUD();
+      const buttons=[MOB.dash,MOB.grap,MOB.reload];
+      for(const b of buttons)assert(b.classList.contains('timed')&&b.style.getPropertyValue('--ready')==='50%',b.dataset.mob);
+      P.dashCd=P.grapple.cd=0;W.reloading=false;updateMobileHUD();
+      assert(buttons.every(b=>!b.classList.contains('timed')),'Anzeige nach Ablauf');
+    }finally{P.dashCd=dash;P.grapple.cd=grap;Object.assign(W,prev);SET.touchMode=mode;syncTouchUI();}
+  });
   T('einstellungen reiter steuerung + linker feuer-button + layout-editor',()=>{
     /* Reiter Steuerung in Einstellungen pruefen */
     const tabCtrl=UI.setTabs.querySelector('[data-settab="controls"]');
@@ -236,11 +249,49 @@ window.addEventListener('load',()=>setTimeout(()=>{
     /* Aus localStorage neu laden und Standard wiederherstellen pruefen */
     MOB.layout={};loadTouchLayout();
     assert(Math.abs(MOB.layout.fire.s-1.45)<.01&&MOB.layout.fire.x<fx0-.02,'Gespeichertes Layout ging verloren');
+    const saved=localStorage.getItem(LS_TOUCH);
+    openTouchEditor();resetTouchLayout(true);closeTouchEditor(false);loadTouchLayout();
+    assert(localStorage.getItem(LS_TOUCH)===saved&&MOB.layout.fire.s===1.45,'Standard und Abbrechen hat die Belegung entfernt');
+    openTouchEditor();MOB.layout.fire.s=1.6;
+    const set=Storage.prototype.setItem;
+    try{
+      Storage.prototype.setItem=()=>{throw new Error('Testfehler');};
+      closeTouchEditor(true);
+      assert(MOB.editing&&MOB.layout.fire.s===1.6,'Fehler beim Speichern schliesst den Editor');
+    }finally{Storage.prototype.setItem=set;}
+    closeTouchEditor(false);
     resetTouchLayout(true);
     assert(Math.abs(MOB.layout.fire.x-MOB_DEF.fire.x)<.001&&Math.abs(MOB.layout.fire.s-MOB_DEF.fire.s)<.001,'Standard wiederherstellen fehlgeschlagen');
 
     SET.touchMode='off';syncTouchUI();
     return 'editor + save + reset ok';
+  });
+
+  T('Bedienhilfe mit eigenem Rückweg für den Editor',()=>{
+    SET.touchMode='on';syncTouchUI();showScreen('controls');
+    assert(!UI.touchGuide.classList.contains('hidden')&&UI.keyGuide.classList.contains('hidden'),'Touch-Ansicht fehlt');
+    UI.guidePad.querySelector('[data-key=map]').click();
+    assert(UI.guideTitle.textContent.includes('Ziele'),'Karte im Tastenbild');
+    UI.guideEdit.click();assert(MOB.editing,'Layout öffnen');
+    menuBack();assert(!MOB.editing&&currentScreen==='controls','Layout-Rückweg');
+    UI.guideKeys.click();assert(!UI.keyGuide.classList.contains('hidden'),'Tastatur');
+    SET.touchMode='off';syncTouchUI();
+  });
+
+  T('Systemabbruch verbraucht nichts, Loslassen genau einmal',()=>{
+    SET.touchMode='on';syncTouchUI();state='playing';showScreen(null);build.on=false;
+    P.dead=false;W.grenCd=0;inv.thr='frost';inv.throw.frost=2;
+    fireTouch(MOB.thr,'touchstart',88,690,180);
+    assert(W.aimThrow,'Vorschau fehlt');
+    fireTouch(MOB.thr,'touchcancel',88,690,180);
+    assert(!W.aimThrow&&inv.throw.frost===2&&MOB.thrId===null,'ungewollter Wurf');
+    fireTouch(MOB.thr,'touchstart',89,690,180);
+    fireTouch(MOB.thr,'touchend',89,690,180);
+    assert(!W.aimThrow&&inv.throw.frost===1,'Loslassen nicht genau einmal');
+    aiming=true;SET.adsFire=true;inv.cur='rifle';
+    fireTouch(MOB.fire,'touchstart',90,690,180);fireTouch(MOB.fire,'touchend',90,690,180);
+    assert(aiming,'Manuelle Visierauswahl verloren');
+    SET.adsFire=false;clearKeys();
   });
 
   T('steuerung v4.6: 120hz-interpolation, spike-filter, look-through & stuck-watchdog',()=>{
@@ -271,5 +322,55 @@ window.addEventListener('load',()=>setTimeout(()=>{
     return 'interp + spike + lookThrough + watchdog ok';
   });
 
+  const use=type=>fireTouch(MOB.use,type,43,510,165);
+  const showAction=()=>{hudPrompt();updateMobileHUD();};
+  T('Kurzer Tipp öffnet auch am beschädigten Kern das Terminal, nur Halten repariert',()=>{
+    SET.touchMode='on';syncTouchUI();
+    beginRun(471384,null,'core');loadCb=null;enterPlay();
+    P.x=CR.x+2.5;P.z=CR.z+.5;P.y=surfaceFeet(P.x|0,P.z|0)+.05;
+    P.vx=P.vy=P.vz=0;yaw=Math.PI/2;pitch=0;
+    inv.mats[B.METAL]=3;CR.hp=CR.max-100;step(3);showAction();
+    assert(coreLook()&&MOB.hint.kind==='core'&&!MOB.use.classList.contains('hidden'),'Terminal fehlt');
+    use('touchstart');use('touchcancel');step(2);
+    assert(!keys.KeyE&&!invOpen&&CR.eT<0&&inv.mats[B.METAL]===3,'Systemabbruch führte eine Aktion aus');
+    use('touchstart');step(2);use('touchend');
+    assert(invOpen&&invTab==='core'&&inv.mats[B.METAL]===3&&!keys.KeyE,'Tipp auf Terminal');
+    closeInventory();showAction();use('touchstart');step(24);use('touchend');
+    assert(!invOpen&&CR.hp>CR.max-100&&inv.mats[B.METAL]<3&&!keys.KeyE&&!MOB.useLatch,'Reparatur');
+  });
+  T('Aufheben bleibt nach dem Loslassen aktiv und endet mit Erfolg oder zweitem Tipp',()=>{
+    NET.mode='host';
+    const guest={id:2,name:'Lio',fl:FLAG.DEAD|FLAG.DOWN,x:P.x+1,y:P.y,z:P.z};
+    NET.players.set(2,{...guest,tx:guest.x,ty:guest.y,tz:guest.z});
+    const original=request,events=[];
+    try{
+      window.request=(k,d)=>{if(k==='revive')events.push(d.p);};
+      for(const cancel of [true,false]){
+        showAction();assert(MOB.hint.kind==='revive','Aufheben fehlt');
+        use('touchstart');use('touchend');showAction();
+        assert(CO.rev&&keys.KeyE&&MOB.useLatch==='revive','Abbruch beim Wechsel des Hinweises');
+        if(cancel){use('touchstart');use('touchend');}
+        else for(let i=0;i<300&&CO.rev;i++){updateRevive(1/60);showAction();}
+        assert(!CO.rev&&!keys.KeyE&&!MOB.useLatch,'Eingabe blieb aktiv');
+      }
+      assert(events.join(',')==='0,2,0,1','Nachrichten '+events);
+    }finally{window.request=original;NET.players.delete(2);NET.mode='solo';clearKeys();}
+  });
+  T('Reine Hinweise zeigen keinen Benutzen-Knopf',()=>{
+    look=null;inv.gear.glider=true;P.gliding=false;P.grounded=false;P.inWater=false;P.vy=-10;GL.lock=0;
+    showAction();
+    assert(UI.prompt.textContent.includes('Gleiter')&&!UI.prompt.textContent.includes('Leertaste')&&MOB.use.classList.contains('hidden'),'Gleiter-Hinweis');
+  });
+  T('Haptik respektiert Schalter, Mindestabstand und Touch-Modus',()=>{
+    const calls=[],vibrate=SET.vibrate;
+    try{
+      window.AndroidLan={touchFeedback:strong=>calls.push(strong)};
+      MOB.lastVibe=-100;SET.vibrate=false;mobVibe(12);
+      SET.vibrate=true;mobVibe(8);mobVibe(12);
+      MOB.lastVibe=-100;mobVibe(14);
+      SET.touchMode='off';MOB.lastVibe=-100;mobVibe(12);
+      assert(calls.join(',')==='false,true','Unerwartete Rückmeldung '+calls);
+    }finally{delete window.AndroidLan;SET.touchMode='on';SET.vibrate=vibrate;}
+  });
   o.textContent=L.join('\n')+'\nJS-FEHLER:\n'+__err.join('\n');
 },800));

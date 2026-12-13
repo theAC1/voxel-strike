@@ -129,6 +129,11 @@ const SFX={
   buff:v=>{tone('sawtooth',180,900,.4,.14*v);tone('sine',360,1800,.4,.1*v);},
   turret:v=>{tone('square',500,100,.04,.07*v);noise(.05,.12*v,2200,500);},
   ping:v=>{tone('sine',3200,1800,.15,.1*v);tone('triangle',5000,3000,.05,.04*v);},
+  /* Der Scan steigt von D über A zum nächsten D. Jeder Ton hat ein leises Echo. */
+  echoFirst:v=>echoBell(587,.095*v),
+  echoSecond:v=>echoBell(880,.115*v),
+  echoFound:v=>echoBell(1175,.16*v),
+  echoRoute:v=>{echoBell(1175,.15*v);echoBell(1480,.12*v,.16);echoBell(1760,.13*v,.32);echoBell(2349,.09*v,.48);},
   blink:v=>{tone('sine',1800,200,.12,.16*v);noise(.1,.1*v,4000,800);},
   heal:v=>{tone('sine',200,330,.6,.12*v);tone('sine',203,336,.6,.1*v);tone('triangle',100,165,.6,.08*v);},
   ads:v=>{tone('square',1500,1100,.02,.03*v);},
@@ -151,10 +156,15 @@ function playStep(blockId,sprint,gain){
   if(blockId===B.STONE||blockId===B.BRICK||blockId===B.BASALT||blockId===B.MOSS||blockId===B.SANDSTONE||blockId===B.ICE||blockId===B.ORE||blockId===B.BEDROCK){sfx('stepStone',v);return;}
   sfx('stepSoft',v);
 }
-function sfx(name,v){if(AC&&SFX[name])SFX[name](v===undefined?1:v);}
+function echoBell(hz,gain,delay=0){
+  tone('sine',hz,hz,.52,gain,delay);
+  tone('triangle',hz*2,hz*2,.17,gain*.24,delay);
+  tone('sine',hz,hz,.35,gain*.28,delay+.19);
+}
+function sfx(name,v){if(!NET.headless&&AC&&SFX[name])SFX[name](v===undefined?1:v);}
 /* 3D-Positions-Sound: Stereo-Panning links/rechts aus Kamerarichtung + Entfernungsabfall */
 function sfxAt(name,x,y,z,gain){
-  if(!AC||!SFX[name]||!Number.isFinite(x+y+z))return;
+  if(NET.headless||!AC||!SFX[name]||!Number.isFinite(x+y+z))return;
   const dx=x-eyeX,dy=y-eyeY,dz=z-eyeZ,d=Math.hypot(dx,dy,dz);
   if(!Number.isFinite(d))return;
   const v=clamp(1-d/70,0,1);

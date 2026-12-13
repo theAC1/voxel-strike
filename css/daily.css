@@ -11,13 +11,6 @@
 .daily-card-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;opacity:.9}
 .daily-card-foot .new{color:var(--accent);font-weight:700}
 .daily-card-foot .open{color:var(--warn);font-weight:700}
-@media (min-width:900px){
-  .screen[data-screen=main]:not(.hidden):has(#dailyCard){display:grid;grid-template-columns:min(320px,100%) minmax(0,1fr);align-content:start;justify-items:start;column-gap:40px}
-  .screen[data-screen=main]:has(#dailyCard)>.brand,.screen[data-screen=main]:has(#dailyCard)>.foot{grid-column:1/-1}
-  .screen[data-screen=main]:has(#dailyCard)>.mainnav{grid-column:1;grid-row:2}
-  #dailyCard{grid-column:2;grid-row:2;justify-self:end}
-}
-
 /* Sonderregeln als Kärtchen */
 .daily-muts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .daily-mut{display:flex;flex-direction:column;gap:3px;padding:9px 11px;border:1px solid rgba(255,255,255,.12);border-top:2px solid var(--warn);border-radius:8px;background:rgba(255,255,255,.04)}

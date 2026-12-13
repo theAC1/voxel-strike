@@ -6,6 +6,7 @@
    Ereignisse  on(name,fn) – ausgelöst mit fire(name,…)
      reset                 Lauf wird zurückgesetzt (resetRunState)
      start(ausStand)       Lauf beginnt (Host/Solo nach newRun bzw. restoreGame, Gast nach init)
+     enter                 Laden beendet, HUD aktiv, vor dem Einfangen der Maus (ausser Headless)
      update(dt)            jeder Simulationsschritt, bei allen
      updateAuth(dt)        jeder Simulationsschritt, nur Host/Solo
      frame(dt)             jedes Bild, auch im Menü und in der Pause
@@ -26,6 +27,8 @@
      downed / revived(von) eigener Spieler geht im Koop zu Boden / wird aufgehoben (27-coop.js; 'died' folgt erst nach der Frist)
      medUsed(n)            Medikit benutzt
      over                  Runde zu Ende (vor der Abrechnung)
+     beforeJoin(id)         Host registriert Spieler vor dem ersten Schnappschuss
+     beforeInit(m)          Gast erzeugt die Arena vor dem Einspielen der Bauänderungen
      playerJoin(id) / playerLeave(id)   nur Host
      save(o) / restore(o,alt)   Spielstand: eigenen Teil unter eigenem Schlüssel in o ablegen bzw. auslesen
      snap(o) / snapApply(o)     Netz-Schnappschuss 12×/s: Host füllt o (kurze Schlüssel!), Gäste lesen
@@ -96,17 +99,33 @@ function bestScore(mode){
   for(const e of getHighscores())if(e.gm===mode&&e.score>b)b=e.score;
   return b;
 }
+const MODE_COVERS={
+  waves:{src:'assets/mode-waves.webp',tag:'Endlose Wellen',accent:'#bcf675'},
+  core:{src:'assets/mode-core.webp',tag:'20 Wellen',accent:'#77dcff'},
+  expedition:{src:'assets/mode-expedition.webp',tag:'Freie Erkundung',accent:'#ffcc76'},
+  hardcore:{src:'assets/mode-hardcore.webp',tag:'Ein Leben',accent:'#ff8dba'},
+  vs:{src:'assets/arena-skybridge.webp',tag:'PvP',accent:'#78eee8'}
+};
 function renderModes(){
-  UI.modeTitle.textContent=modeKind==='host'?'Spielmodus für das gehostete Spiel':'Spielmodus wählen';
+  UI.modeTitle.textContent=modeKind==='host'?'LAN-Spiel erstellen':'Spielmodus wählen';
   UI.modeList.replaceChildren();
   const list=modeKind==='host'?MODE_ORDER.concat(['vs']):MODE_ORDER;
   for(const id of list){
     const m=MODES[id],b=el('button','modeCard'+(m.soon?' soon':''));
     b.type='button';b.disabled=!!m.soon;
-    const best=bestScore(id);
-    b.append(el('h3','',m.name),el('p','',m.desc),el('small','',m.soon?'folgt':(best?'Bestwert '+fmt(best)+' Punkte':'noch kein Bestwert')));
+    const best=bestScore(id),cover=MODE_COVERS[id];
+    b.dataset.mode=id;
+    b.style.setProperty('--tone',cover.accent);
+    const img=el('img'),info=el('div','modeInfo');
+    img.src=cover.src;img.alt='';img.draggable=false;
+    const top=el('div','modeMeta');
+    top.append(el('small','',cover.tag));
+    if(best)top.append(el('span','','Rekord '+fmt(best)));
+    info.append(top,el('h3','',m.name),el('p','',m.desc));
+    b.append(img,info);
     b.addEventListener('click',()=>{
       sfx('ui');
+      if(id==='vs'){openVsLobby('host');return;}
       const opts=modeKind==='host'&&typeof lanHostOpts==='function'?lanHostOpts(id):null;
       if(!(opts&&opts.headless)&&mod('modePick',false,id,modeKind))return;
       if(modeKind==='host'){showScreen('multi');hostGame(false,id,opts);}
@@ -120,7 +139,7 @@ function renderScoreTabs(){
   for(const id of MODE_ORDER){
     if(MODES[id].soon)continue;
     const b=el('button','btn btn-sm'+(id===scoreMode?' btn-primary':''),MODES[id].name);
-    b.addEventListener('click',()=>{scoreMode=id;sfx('ui');renderScores();});
+    b.addEventListener('click',()=>{scoreMode=id;sfx('ui');renderScores();UI.scoreList.scrollTop=0;});
     UI.scoreTabs.append(b);
   }
 }
@@ -149,6 +168,19 @@ function hudMarkers(){
     if(m.until!==undefined&&time>m.until){delMarker(id);continue;}
     if(!m.el){m.el=el('div','mk');m.el.append(el('i'),el('span'),el('small'));UI.markers.append(m.el);}
     let p=worldToScreen(m.x,m.y,m.z),off=false;
+    // Auf kleinen Bildschirmen bleibt der persönliche Wegweiser zwischen den Daumen.
+    const nav=id==='atlas'&&isTouchActive();
+    m.el.classList.toggle('nav',nav);
+    if(nav){
+      const dx=m.x-P.x,dz=m.z-P.z,a=Math.atan2(dx*cy-dz*sy,-dx*sy-dz*cy);
+      const w=innerWidth,h=innerHeight;
+      const x=w*.5+Math.sin(a)*Math.min(w*.13,182),y=h*.5-Math.cos(a)*Math.min(h*.16,95);
+      const centred=p&&Math.abs(p[0]-w*.5)<w*.14&&Math.abs(p[1]-h*.5)<h*.19;
+      off=!centred;
+      p=centred?[p[0],clamp(p[1]-32,h*.34,h*.66)]:[x,y];
+      if(Math.abs(p[0]-w*.5)<55&&Math.abs(p[1]-h*.5)<28)p[1]=h*.5-31;
+      m.el.firstElementChild.style.transform='rotate('+a.toFixed(3)+'rad)';
+    }else if(id==='atlas')m.el.firstElementChild.style.transform='';
     if(p&&(p[0]<24||p[0]>innerWidth-24||p[1]<24||p[1]>innerHeight-24))p=null;
     if(!p&&m.edge){
       const dx=m.x-P.x,dz=m.z-P.z,a=Math.atan2(dx*cy-dz*sy,-dx*sy-dz*cy);

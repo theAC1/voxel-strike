@@ -1,6 +1,7 @@
 'use strict';
 /* ---------------- Quader-Batches und Modelle (Gegner, Spieler, Waffen, Beute, Geschütz) ----------------
-   Vertex = 10 Floats: Position, Normale, Farbe, Leuchtstärke */
+   Ein statischer Würfel, pro Instanz nur Mittelpunkt, drei Halbachsen und Farbe mit Leuchtstärke. */
+const BOX_STRIDE=16;
 const CUBE_FACES=[
   [[1,-1,1],[1,-1,-1],[1,1,-1],[1,1,1]],[[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,1,-1]],
   [[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1]],[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]],
@@ -8,49 +9,57 @@ const CUBE_FACES=[
 ];
 let batOpaque=null,batGlow=null,batShadow=null,batVM=null,batVMGlow=null;
 
-function makeBatch(){
-  const a=new Float32Array(240*512),vbo=gl.createBuffer(),vao=gl.createVertexArray();
+function makeBatch(cube){
+  const a=new Float32Array(BOX_STRIDE*512),vbo=gl.createBuffer(),vao=gl.createVertexArray();
   gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER,cube);
+  for(let i=0;i<2;i++){
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i,3,gl.BYTE,false,6,i*3);
+  }
   gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
   gl.bufferData(gl.ARRAY_BUFFER,a.byteLength,gl.DYNAMIC_DRAW);
-  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0);
-  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,40,12);
-  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,4,gl.FLOAT,false,40,24);
+  for(let i=0;i<5;i++){
+    gl.enableVertexAttribArray(i+2);
+    gl.vertexAttribPointer(i+2,i===4?4:3,gl.FLOAT,false,4*BOX_STRIDE,i*12);
+    gl.vertexAttribDivisor(i+2,1);
+  }
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,quadIBO);
   gl.bindVertexArray(null);
   return {a,n:0,vbo,vao,cap:a.length};
 }
-function initBatches(){batOpaque=makeBatch();batGlow=makeBatch();batShadow=makeBatch();batVM=makeBatch();batVMGlow=makeBatch();}
+function initBatches(){
+  const cube=gl.createBuffer(),verts=[];
+  for(let f=0;f<CUBE_FACES.length;f++){
+    const normal=[0,0,0];
+    normal[f>>1]=f%2?-1:1;
+    for(const corner of CUBE_FACES[f])verts.push(...corner,...normal);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER,cube);
+  gl.bufferData(gl.ARRAY_BUFFER,new Int8Array(verts),gl.STATIC_DRAW);
+  batOpaque=makeBatch(cube);batGlow=makeBatch(cube);batShadow=makeBatch(cube);
+  batVM=makeBatch(cube);batVMGlow=makeBatch(cube);
+}
 function drawBatch(b){
   if(!b.n)return;
-  const quads=b.n/40;
-  ensureQuadIBO(quads);
   gl.bindVertexArray(b.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER,b.vbo);
-  /* Kein Neu-Allokieren pro Frame: bufferSubData in vorallokierten GPU-Puffer */
   if(b.n>b.cap){
     b.cap=b.a.length;
     gl.bufferData(gl.ARRAY_BUFFER,b.a.byteLength,gl.DYNAMIC_DRAW);
   }
-  gl.bufferSubData(gl.ARRAY_BUFFER,0,b.a.subarray(0,b.n));
-  gl.drawElements(gl.TRIANGLES,quads*6,gl.UNSIGNED_INT,0);
+  gl.bufferSubData(gl.ARRAY_BUFFER,0,b.a,0,b.n);
+  gl.drawElementsInstanced(gl.TRIANGLES,36,gl.UNSIGNED_INT,0,b.n/BOX_STRIDE);
 }
-/* Quader aus Mittelpunkt und drei halben Achsenvektoren */
+/* 16 statt 240 Floats pro Quader, unabhängig von der Zahl sichtbarer Seiten. */
 function boxAxes(bt,cx,cy,cz,ax,ay,az,bx,by,bz,dx,dy,dz,r,g,b,em){
-  if(bt.n+240>bt.a.length){const na=new Float32Array(bt.a.length*2);na.set(bt.a);bt.a=na;}
+  if(bt.n+BOX_STRIDE>bt.a.length){const na=new Float32Array(bt.a.length*2);na.set(bt.a);bt.a=na;}
   const a=bt.a;let n=bt.n;
-  const la=1/(Math.hypot(ax,ay,az)||1),lb=1/(Math.hypot(bx,by,bz)||1),ld=1/(Math.hypot(dx,dy,dz)||1);
-  for(let f=0;f<6;f++){
-    const F=CUBE_FACES[f];let nx,ny,nz;
-    if(f<2){const s=f===0?la:-la;nx=ax*s;ny=ay*s;nz=az*s;}
-    else if(f<4){const s=f===2?lb:-lb;nx=bx*s;ny=by*s;nz=bz*s;}
-    else{const s=f===4?ld:-ld;nx=dx*s;ny=dy*s;nz=dz*s;}
-    for(let k=0;k<4;k++){
-      const s=F[k];
-      a[n++]=cx+ax*s[0]+bx*s[1]+dx*s[2];a[n++]=cy+ay*s[0]+by*s[1]+dy*s[2];a[n++]=cz+az*s[0]+bz*s[1]+dz*s[2];
-      a[n++]=nx;a[n++]=ny;a[n++]=nz;a[n++]=r;a[n++]=g;a[n++]=b;a[n++]=em;
-    }
-  }
+  a[n++]=cx;a[n++]=cy;a[n++]=cz;
+  a[n++]=ax;a[n++]=ay;a[n++]=az;
+  a[n++]=bx;a[n++]=by;a[n++]=bz;
+  a[n++]=dx;a[n++]=dy;a[n++]=dz;
+  a[n++]=r;a[n++]=g;a[n++]=b;a[n++]=em;
   bt.n=n;
 }
 /* Achsparalleler Quader */
@@ -80,6 +89,7 @@ function mBegin(bt,x,y,z,yawM,scale,flash,tint){
   M.bt=bt;M.x=x;M.y=y;M.z=z;M.yw=yawM;M.c=Math.cos(yawM);M.s=Math.sin(yawM);M.k=scale||1;M.fl=flash||0;M.tint=tint||null;
 }
 function mCol(col,em){
+  if(em||(!M.tint&&!M.fl))return col;
   let r=col[0],g=col[1],b=col[2];
   if(!em&&M.tint){const tk=M.tint[3]||.55;r=r*(1-tk)+M.tint[0]*tk;g=g*(1-tk)+M.tint[1]*tk;b=b*(1-tk)+M.tint[2]*tk;}
   const fl=em?0:M.fl;
@@ -116,7 +126,7 @@ const COL={eye:[.05,.05,.06],hot:[1,.35,.1],acid:[.6,1,.2],red:[1,.15,.2],elite:
 const TEAM_COLS=[[.2,.55,.95],[.95,.45,.2],[.3,.8,.4],[.85,.3,.8],[.9,.8,.25],[.3,.8,.8],[.9,.3,.4],[.6,.6,.9]];
 
 /* Gegner mit Variante, Elite-Hörnern und Zuständen (Eis, Feuer) zeichnen */
-function drawEnemy(e){
+function drawEnemy(e,distance){
   const fn=ENEMY_DRAW[e.type],D=ENEMY[e.type];
   if(!fn||!D)return;
   const sc=(e.elite?1.2:1)*(e.sz||1),fl=Math.min(1,(e.flash||0)*5);
@@ -127,7 +137,7 @@ function drawEnemy(e){
     else tint=[.68,.90,1,.52];
   }
   mBegin(batOpaque,e.x,e.y,e.z,e.yaw,sc,fl,tint);
-  fn(e,D);
+  fn(e,D,distance===undefined||distance<36);
   if(e.elite){
     const hy=D.hh*1.02,hx=Math.max(.16,Math.min(.42,D.hw*.75)),hs=Math.min(1,D.hh/1.2);
     mBox(-hx,hy,0,.12*hs,.22*hs,.12*hs,COL.elite,0,1);
@@ -153,6 +163,28 @@ function drawEnemy(e){
     mBox(-hw*.78,sh,.06,.15*p,.15*p,.15*p,ac,0,1);
     mBox(hw*.24,mid+.12,-hw*.72,.18*p,.16*p,.16*p,ac,0,1);
     mBox(hw*.74,mid-.05,.08,.13*p,.13*p,.13*p,ac,0,1);
+  }else if(e.v===5){                                       /* Kristall: facettierte Platten zerbrechen bei halbem Leben */
+    const purple=[.30,.15,.55],rim=[.81,.62,1],facet=[.54,.36,.86];
+    for(const s of [-1,1]){
+      mBox(s*hw*.93,sh,0,.16*ks,.13*ks,.24*ks,purple);
+      if(!enemyWounded(e)){
+        mSeg(s*hw*.78,sh-.05*ks,0,s*(hw+.16*ks),sh+.22*ks,-.08*ks,.17*ks,facet,.18);
+        mSeg(s*(hw+.13*ks),sh+.19*ks,-.07*ks,s*(hw+.23*ks),sh+.30*ks,-.12*ks,.09*ks,rim,.82);
+        mBoxY(s*hw*.74,mid,hw*.78,hw*.84,.46*ks,.13*ks,purple,s*.44,-.08);
+        mBoxY(s*hw*.74,mid,hw*.78+.065*ks,hw*.52,.32*ks,.06*ks,facet,s*.44,-.08,.38);
+      }
+    }
+    mBox(0,mid,hw*.87,.115*ks,.15*ks,.08*ks,rim,.18,.85);
+  }else if(e.v===6){                                       /* Goldlaub: aufgerichtete Blattfächer beim Ansturm */
+    const fast=enemyWounded(e),pulse=Math.sin(e.phase*1.6)*.04;
+    for(const s of [-1,1]){
+      const x=s*hw,tilt=fast?.55+pulse:.16,ext=fast?.14:.02;
+      mSeg(x*.7,sh,0,x*1.33,sh+ks*.21,-ks*.13,.065*ks,[.34,.13,.06]);
+      mBoxY(x*1.25,sh+ks*.14,-ks*.04,.18*ks,.34*ks,.08*ks,[1,.48,.06],s*1.1,-tilt*s,.46);
+      mBoxY(x*1.48,sh+ks*(.15+ext),-ks*.15,.12*ks,.32*ks,.06*ks,[1,.75,.10],s*.8,-s*(tilt+.32),fast?1:.45);
+      mBoxY(x*.75,mid,-hw,.26*ks,.39*ks,.06*ks,[.86,.17,.04],s*.5,-.4,.18);
+      if(fast)mBoxY(x*.74,mid,hw*.65,.11*ks,.26*ks,.10*ks,[1,.84,.3],s*1.2,-s*.5,1);
+    }
   }
   /* Zustände: vereist (halbtransparente Eisquader) und brennend (flackernde Flammen) */
   if(e.slowT>0){
@@ -172,73 +204,189 @@ function drawEnemy(e){
 }
 
 const ENEMY_DRAW={
-  walker(e){
-    const skin=[.36,.60,.30],shirt=[.20,.36,.44],pants=[.22,.22,.36],sw=Math.sin(e.phase)*.6,lu=(e.atk||0)*.5;
-    mLimb(-.14,.75,0,.24,.75,.24,pants,sw);mLimb(.14,.75,0,.24,.75,.24,pants,-sw);
-    mBox(0,1.1,0,.56,.7,.30,shirt,-lu*.4);
-    const ap=-Math.PI/2+.12*Math.sin(e.phase*.7)-lu;
-    mLimb(-.39,1.38,0,.2,.7,.2,skin,ap);mLimb(.39,1.38,0,.2,.7,.2,skin,ap+.15);
-    mBox(0,1.70,.02,.5,.5,.5,skin);
-    mBox(-.12,1.74,.26,.09,.09,.04,COL.eye);mBox(.12,1.74,.26,.09,.09,.04,COL.eye);
+  walker(e,D,near){
+    const moss=[.34,.65,.43],bark=[.16,.30,.26],rock=[.20,.27,.36],jade=[.48,1,.68];
+    const sw=Math.sin(e.phase)*.57,lu=(e.atk||0),rise=.038*Math.abs(Math.sin(e.phase)),tilt=.1+lu*.21;
+    // Mooswächter. Steinmaske, Wurzeln und ein asymmetrischer Wuchs.
+    for(let i=-1;i<=1;i+=2){
+      const a=sw*i,r=-1.18+.15*Math.sin(e.phase*.7+i)-lu*.62;
+      mLimb(i*.145,.72,0,.24,.69,.25,rock,a);
+      mLimb(i*.395,1.34+rise,.02,.21,.69,.22,moss,r);
+      if(near){
+        mBox(i*.145,.72-.61*Math.cos(a),-.61*Math.sin(a)+.045,.265,.19,.33,bark,a);
+        mBox(i*.39,1.35+rise,.04,.265,.27,.32,bark,r);
+        mBox(i*.395,1.34+rise-.56*Math.cos(r),.02-.56*Math.sin(r),.24,.16,.25,bark,r);
+      }
+    }
+    mBox(0,1.065+rise,.02,.57,.73,.38,bark,tilt);
+    mBox(0,1.65+rise,.085,.52,.49,.49,moss,.06);
+    mBox(0,1.68+rise,.32,.535,.166,.067,rock);
+    mBox(-.115,1.68+rise,.361,.115,.058,.03,jade,0,1);
+    mBox(.115,1.68+rise,.361,.076,.058,.03,jade,0,1);
+    if(near){
+      mBox(0,1.877+rise,.035,.565,.12,.5,bark);
+      mBox(-.12,1.97+rise,-.04,.12,.18,.23,moss,-.24);
+      mBox(.11,1.936+rise,.1,.10,.10,.15,moss);
+      mBox(.065,1.50+rise,.325,.23,.052,.045,bark);
+      mBox(0,1.18+rise,.211,.38,.26,.08,rock,tilt);
+      mBox(0,1.18+rise,.255,.095,.11,.022,jade,tilt,.72);
+      mBox(-.17,.86+rise,.21,.145,.22,.07,moss,.11);
+    }
   },
-  runner(e){
+  runner(e,D,near){
     const skin=[.72,.66,.52],rag=[.45,.20,.18],sw=Math.sin(e.phase)*.95;
     mLimb(-.11,.62,0,.18,.62,.18,rag,sw);mLimb(.11,.62,0,.18,.62,.18,rag,-sw);
     mBox(0,.92,.10,.42,.56,.26,skin,.45);
     mLimb(-.29,1.12,.16,.13,.66,.13,skin,.9-sw*.5);mLimb(.29,1.12,.16,.13,.66,.13,skin,.9+sw*.5);
     mBox(0,1.30,.30,.36,.36,.36,skin,.2);
-    mBox(-.09,1.33,.49,.08,.06,.03,COL.red,0,1);mBox(.09,1.33,.49,.08,.06,.03,COL.red,0,1);
-  },
-  spitter(e){
-    const skin=[.50,.56,.26],sack=[.66,.80,.30],sw=Math.sin(e.phase)*.5,pulse=.9+.1*Math.sin(time*5+e.id);
-    mLimb(-.15,.68,0,.22,.68,.22,[.3,.32,.2],sw);mLimb(.15,.68,0,.22,.68,.22,[.3,.32,.2],-sw);
-    mBox(0,1.0,0,.5,.62,.34,skin);
-    mBox(0,1.05,-.26,.44*pulse,.5*pulse,.3,sack);
-    mLimb(-.34,1.22,0,.14,.55,.14,skin,.2);mLimb(.34,1.22,0,.14,.55,.14,skin,-.2);
-    mBox(0,1.50,.06,.56,.46,.50,skin);
-    mBox(0,1.42,.32,.30,.16,.06,COL.acid,0,(e.atk||0)>.05?1:.6);
-    mBox(-.14,1.60,.31,.08,.08,.03,COL.eye);mBox(.14,1.60,.31,.08,.08,.03,COL.eye);
-  },
-  bomber(e){
-    const shell=[.30,.20,.20],sw=Math.sin(e.phase)*.9;
-    const hot=e.fuse>0?(Math.sin(time*40)>0?1:.2):(.6+.4*Math.sin(time*6+e.id));
-    mLimb(-.18,.4,0,.16,.4,.16,shell,sw);mLimb(.18,.4,0,.16,.4,.16,shell,-sw);
-    const s=1+(e.fuse||0)*.35;
-    mBox(0,.78,0,.72*s,.72*s,.72*s,shell);
-    mBox(0,.78,0,.5*s,.78*s,.5*s,[1*hot,.35*hot,.1*hot],0,1);
-    mBox(0,.78,0,.78*s,.3*s,.5*s,[1*hot,.35*hot,.1*hot],0,1);
-    mBox(0,1.2*s,0,.1,.16,.1,COL.red,0,1);
-  },
-  drone(e){
-    const hull=[.26,.28,.34],spin=time*18+e.id,bobY=.3+Math.sin(time*3+e.id)*.08;
-    mBox(0,bobY,0,.5,.3,.5,hull);
-    mBox(0,bobY,.26,.16,.14,.06,COL.red,0,1);
-    for(let i=0;i<4;i++){
-      const a=i*Math.PI/2+Math.PI/4,ax=Math.cos(a)*.42,az=Math.sin(a)*.42;
-      mBox(ax,bobY+.02,az,.1,.08,.1,hull);
-      mBox(ax+Math.cos(spin+i)*.14,bobY+.12,az+Math.sin(spin+i)*.14,.3,.02,.06,[.6,.62,.7]);
+    if(near){
+      mBox(0,1.46,.27,.40,.105,.44,rag,.24);
+      mBox(0,1.32,.481,.37,.12,.065,COL.gunD,.2);
+      mBox(0,1.17,.364,.43,.12,.29,rag,.25);
+      mSeg(-.15,1.18,.28,-.21,1.02,-.32+.06*Math.sin(e.phase),.09,rag);
+      mBox(0,.93,.24,.28,.095,.06,rag,.45);
+      for(let s=-1;s<=1;s+=2){
+        const a=-s*sw,b=.9+s*sw*.5;
+        mBox(.11*s,.62-.56*Math.cos(a),-.56*Math.sin(a)+.035,.19,.13,.26,COL.gunD,a);
+        mBox(.29*s,1.12-.58*Math.cos(b),.16-.58*Math.sin(b),.15,.17,.15,rag,b);
+      }
     }
-    mBox(0,bobY-.2,0,.12,.1,.12,COL.red,0,.8);
+    mBox(-.09,1.33,.515,.08,.06,.03,COL.red,0,1);mBox(.09,1.33,.515,.08,.06,.03,COL.red,0,1);
   },
-  brute(e){
-    const skin=[.44,.36,.40],arm=[.52,.40,.42],plate=[.30,.30,.34],sw=Math.sin(e.phase)*.45,lu=(e.atk||0);
-    mLimb(-.26,1.05,0,.40,1.05,.42,[.26,.24,.30],sw);mLimb(.26,1.05,0,.40,1.05,.42,[.26,.24,.30],-sw);
-    mBox(0,1.65,0,1.05,1.15,.62,skin,-lu*.3);
-    mBox(0,2.0,-.2,.9,.5,.4,plate);
-    mLimb(-.74,2.1,0,.42,1.25,.42,arm,-.3-lu*1.4+sw*.4);mLimb(.74,2.1,0,.42,1.25,.42,arm,-.3-lu*1.4-sw*.4);
-    mBox(0,2.42,.12,.5,.46,.5,skin);
-    mBox(-.12,2.46,.38,.1,.07,.03,COL.hot,0,1);mBox(.12,2.46,.38,.1,.07,.03,COL.hot,0,1);
+  spitter(e,D,near){
+    // Riffkröte mit pulsierenden Backen und einem Kranz aus Rückenflossen.
+    const hide=[.32,.50,.26],belly=[.72,.82,.38],fin=[.12,.32,.24],sw=Math.sin(e.phase)*.55;
+    const pulse=.86+.1*Math.sin(time*4+e.id)+.28*(e.atk||0),rise=.04*Math.abs(sw);
+    for(let s=-1;s<=1;s+=2){
+      const a=-s*sw;
+      mLimb(.145*s,.65,0,.216,.64,.24,fin,a);
+      mLimb(.35*s,1.20+rise,.02,.16,.52,.21,hide,-.5-a*.4);
+      mBox(.31*s,1.39+rise,.08,.19*pulse,.30*pulse,.31*pulse,belly,0,.26);
+      mBox(.19*s,1.67+rise,.21,.19,.19,.22,fin,-.18);
+      mBox(.19*s,1.66+rise,.327,.119,.107,.038,COL.acid,0,.9);
+      if(near){
+        mBox(.19*s,1.66+rise,.35,.033,.092,.016,COL.eye);
+        mBox(.145*s,.65-.57*Math.cos(a),-.57*Math.sin(a)+.06,.255,.15,.36,hide,a);
+        mBox(.35*s,.72+rise,.26+.17*a,.19,.1,.22,belly,-.50-a*.4);
+        mBox(.36*s,1.46+rise,-.07,.07,.21,.32,fin,.33);
+      }
+    }
+    mBox(0,.94+rise,0,.57,.67,.40,hide,.17);
+    mBox(0,.93+rise,.22,.42,.44,.11,belly,.17);
+    mBox(0,1.06+rise,-.24,.52*pulse,.6*pulse,.32,belly,.15);
+    mBox(0,1.47+rise,.07,.63,.36,.51,hide);
+    mBox(0,1.41+rise,.335,.49,.19,.12,fin);
+    mBox(0,1.425+rise,.404,.35,.088*pulse,.03,COL.acid,0,.9);
+    mBox(0,1.31+rise,.28,.56,.11,.26,belly,.12+(e.atk||0)*.32);
+    if(near){
+      for(let j=0;j<3;j++)mBox(0,1.66+rise-.19*j,-.19-.12*j,.102,.28,.125,fin,-.58);
+      mBox(-.12,1.37+rise,.416,.036,.15,.04,COL.acid,0,.68);
+    }
   },
-  boss(e){
+  bomber(e,D,near){
+    // Ein wandelndes Stück Magma. Die ganze Schale hebt und weitet sich mit dem Puls.
+    const rock=[.21,.15,.20],plate=[.39,.25,.23],sw=Math.sin(e.phase)*.9;
+    const f=e.fuse||0,s=1+f*.32,y=.765+.055*Math.abs(sw);
+    const hot=f>0?.68+.32*Math.sin(time*28):.7+.25*Math.sin(time*6+e.id);
+    const core=[hot,.42*hot,.045];
+    for(let d=-1;d<=1;d+=2){
+      const a=-d*sw;
+      mLimb(.18*d,.44,0,.19,.41,.2,plate,a);
+      mBox(.18*d,.44-.34*Math.cos(a),-.34*Math.sin(a)+.04,.23,.18,.29,rock,a);
+      mBox(.32*d*s,y,0,.14*s,.52*s,.61*s,plate);
+      mBox(.24*d*s,y+.23*s,.27*s,.21*s,.17*s,.20*s,rock);
+      if(near){
+        mBox(.39*d*s,y,.04,.045*s,.12*s,.38*s,core,0,1);
+        mBox(.22*d*s,y-.25*s,.31*s,.15*s,.11*s,.1*s,plate);
+        mBox(.13*d*s,y+.14*s,.353*s,.13*s,.065*s,.04*s,COL.fire,0,1);
+      }
+    }
+    mBox(0,y,0,.63*s,.68*s,.68*s,rock);
+    mBox(0,y-.05*s,.35*s,.47*s,.18*s,.052*s,core,0,1);
+    mBox(0,y-.075*s,.38*s,.18*s,.41*s,.035*s,core,0,1);
+    mBox(0,y-.06*s,.40*s,.103*s,.116*s,.015*s,COL.fire,0,1);
+    mBox(0,y+.35*s,-.02,.39*s,.12*s,.36*s,plate);
+    mBox(0,y+.435*s,-.03,.17*s,.13*s,.14*s,COL.red,0,1);
+  },
+  drone(e,D,near){
+    const hull=[.19,.23,.33],spin=time*18+e.id,y=.30+Math.sin(time*3+e.id)*.08;
+    mBox(0,y,0,.50,.31,.46,hull);
+    mBox(0,y+.15,-.03,.40,.065,.33,COL.steel);
+    mBox(0,y,.24,.27,.22,.086,COL.eye);
+    mBox(0,y,.296,.16,.14,.053,COL.red,0,1);
+    if(near){
+      mBox(.034,y+.026,.327,.052,.046,.018,COL.fire,0,1);
+      mBox(0,y-.172,0,.32,.064,.33,COL.gunD);
+      mBox(0,y-.211,.02,.17,.045,.16,COL.hot,0,.88);
+    }
+    for(let i=0;i<4;i++){
+      const ax=i&1?.343:-.343,az=i&2?.255:-.255,a=i&1?spin:-spin;
+      mSeg(ax*.51,y,az*.56,ax,y+.035,az,.073,hull);
+      mBox(ax,y+.06,az,.112,.112,.112,COL.steel);
+      mBoxY(ax,y+.138,az,.32,.023,.054,[.63,.76,.87],a,0);
+      if(near)mBoxY(ax,y+.138,az,.054,.023,.32,[.63,.76,.87],a,0);
+    }
+  },
+  brute(e,D,near){
+    // Schwere, versetzte Felsplatten. Hände und Füsse folgen dem jeweiligen Gelenk.
+    const stone=[.34,.31,.39],arm=[.47,.38,.42],plate=[.22,.22,.30],rim=[.58,.49,.49],sw=Math.sin(e.phase)*.45,lu=e.atk||0;
+    const rise=.08*Math.abs(sw);
+    for(let s=-1;s<=1;s+=2){
+      const a=-s*sw,b=-.3-lu*1.4-s*sw*.4;
+      mLimb(s*.26,1.05,0,.41,1.05,.42,plate,a);
+      mBox(s*.26,1.05-.87*Math.cos(a),-.87*Math.sin(a)+.07,.46,.35,.57,stone,a);
+      mLimb(s*.75,2.10+rise,0,.45,1.26,.48,arm,b);
+      mBox(s*.75,2.12+rise,0,.61,.48,.71,plate,b*.26);
+      mBox(s*.75,2.10+rise-1.03*Math.cos(b),-1.03*Math.sin(b),.52,.52,.55,plate,b);
+      if(near){
+        mBox(s*.75,2.36+rise,-.06,.51,.14,.61,rim,b*.26);
+        mBox(s*.75,2.10+rise-.84*Math.cos(b),-.84*Math.sin(b),.54,.10,.57,COL.hot,b,.68);
+        mBox(s*.285,1.9+rise,.31,.43,.39,.13,arm,-.05);
+        mSeg(s*.48,2.04+rise,.39,s*.15,1.84+rise,.39,.061,COL.hot,.74);
+        mBox(s*.18,2.26+rise,.40,.092,.20,.106,rim,.18);
+      }
+    }
+    mBox(0,1.63+rise,0,1.05,1.13,.65,stone,-lu*.24);
+    mBox(0,2.0+rise,-.2,.9,.5,.4,plate);
+    mBox(0,2.42+rise,.12,.53,.46,.50,arm);
+    mBox(0,2.58+rise,.18,.62,.17,.55,plate,-.1);
+    mBox(0,2.45+rise,.37,.56,.13,.09,COL.eye);
+    mBox(0,2.23+rise,.34,.48,.141,.26,plate);
+    mBox(-.12,2.46+rise,.43,.1,.07,.03,COL.hot,0,1);mBox(.12,2.46+rise,.43,.1,.07,.03,COL.hot,0,1);
+    if(near)mBox(0,1.24+rise,.02,1.09,.17,.72,plate);
+  },
+  boss(e,D,near){
     const skin=[.24,.22,.30],plate=[.36,.34,.44],sw=Math.sin(e.phase)*.4,lu=(e.atk||0),core=.7+.3*Math.sin(time*4);
     mLimb(-.45,1.7,0,.62,1.7,.66,[.18,.17,.24],sw);mLimb(.45,1.7,0,.62,1.7,.66,[.18,.17,.24],-sw);
     mBox(0,2.6,0,1.7,1.8,1.0,skin,-lu*.25);
-    mBox(0,2.7,.5,.55,.55,.08,[1*core,.3*core,.6*core],0,1);
+    const rune=[1,.22,.53],trim=[.65,.51,.76];
+    if(near){
+      mBox(0,2.7,.51,.97,.96,.22,plate);
+      mBox(0,2.7,.628,.71,.71,.09,COL.gunD);
+      mBox(0,1.91,.48,1.72,.19,.16,plate);
+      mBox(0,1.92,.58,.3,.24,.09,trim);
+      for(let i=-1;i<=1;i+=2){
+        const a=-.25-lu*1.5-sw*.3*i;
+        mBox(i*1.2,3.2-1.51*Math.cos(a),-1.51*Math.sin(a),.74,.76,.76,plate,a);
+        mBox(i*1.2,3.2-1.32*Math.cos(a),-1.32*Math.sin(a),.765,.085,.78,rune,a,1);
+        mBox(i*.91,3.53,.07,.82,.245,1.03,trim);
+        mBox(i*1.10,3.43,.49,.34,.08,.10,rune,0,1);
+        mBox(i*.64,2.74,.51,.16,.83,.21,plate);
+        mBox(i*.45,1.7-1.28*Math.cos(sw),1.28*i*Math.sin(sw)+.05,.72,.74,.84,plate,-i*sw);
+        mSeg(i*.53,3.21,.59,i*.13,3.32,.60,.075,rune,.86);
+        mSeg(i*.33,4.06,.11,i*.56,4.45,.14,.185,plate);
+        mBox(i*.56,4.47,.14,.19,.15,.21,rune,0,1);
+      }
+      mBox(0,3.91,.5,.89,.23,.06,COL.gunD);
+      mBox(0,4.08,.5,.94,.095,.14,trim);
+      mBox(0,3.69,.525,.46,.14,.105,plate);
+    }
+    mBox(0,2.7,near?.69:.5,.55,.55,.08,[core,.3*core,.6*core],0,1);
     mBox(-1.0,3.35,0,.7,.5,.9,plate);mBox(1.0,3.35,0,.7,.5,.9,plate);
     mLimb(-1.2,3.2,0,.6,1.9,.6,skin,-.25-lu*1.5+sw*.3);mLimb(1.2,3.2,0,.6,1.9,.6,skin,-.25-lu*1.5-sw*.3);
     mBox(0,3.85,.1,.8,.72,.8,skin);
-    mBox(-.34,4.35,0,.14,.5,.14,plate,.3);mBox(.34,4.35,0,.14,.5,.14,plate,.3);
-    mBox(-.2,3.92,.51,.16,.1,.03,[1,.2,.5],0,1);mBox(.2,3.92,.51,.16,.1,.03,[1,.2,.5],0,1);
+    if(!near){mBox(-.34,4.35,0,.14,.5,.14,plate,.3);mBox(.34,4.35,0,.14,.5,.14,plate,.3);}
+    mBox(-.2,3.92,.54,.16,.1,.03,[1,.2,.5],0,1);mBox(.2,3.92,.54,.16,.1,.03,[1,.2,.5],0,1);
   },
   crawler(e){
     const body=[.22,.16,.24],ab=[.30,.19,.26],leg=[.17,.13,.19],lu=(e.atk||0),hop=lu*.10;
@@ -257,7 +405,7 @@ const ENEMY_DRAW={
       mSeg(kx,ky,kz,s*.42,.02+lift*.6,sz0+(1-i)*.20+sw*1.3,.048,body);
     }
   },
-  shield(e){
+  shield(e,D,near){
     const arm=[.26,.30,.36],dark=[.16,.18,.22],steel=COL.steel,sw=Math.sin(e.phase)*.5,lu=(e.atk||0);
     mLimb(-.15,.76,0,.25,.76,.26,dark,sw);mLimb(.15,.76,0,.25,.76,.26,dark,-sw);
     mBox(0,1.12,0,.62,.74,.36,arm);
@@ -278,6 +426,15 @@ const ENEMY_DRAW={
     mBox(-.04,.92,.40,.76,1.08,.08,steel);
     mBox(-.04,1.42,.42,.80,.08,.09,dark);mBox(-.04,.42,.42,.80,.08,.09,dark);
     mBox(-.04,.94,.45,.20,.46,.05,dark);
+    if(near){
+      mBox(-.04,.94,.49,.08,.25,.035,COL.hot,0,1);
+      mBox(0,1.75,.237,.48,.135,.04,dark);
+      for(let i=-1;i<=1;i+=2){
+        mBox(-.04+i*.342,.92,.459,.06,1,.045,dark);
+        mBox(-.04+i*.229,.94,.465,.075,.22,.04,arm);
+        mBox(-.04+i*.24,1.316,.456,.09,.064,.046,COL.hot,0,.9);
+      }
+    }
   },
   phantom(e){
     const robe=[.10,.12,.18],trim=[.18,.20,.30],lu=(e.atk||0);
@@ -305,7 +462,7 @@ const ENEMY_DRAW={
     }
     mGlow(0,.34+hov,-.04,.14,.28,.14,[.04,.16,.20],0,0,.15);
   },
-  shaman(e){
+  shaman(e,D,near){
     const robe=[.24,.28,.22],dark=[.16,.18,.15],trim=[.46,.38,.22],mask=[.82,.76,.62];
     const sw=Math.sin(e.phase)*.5,lu=(e.atk||0);
     mLimb(-.12,.68,0,.18,.68,.18,dark,sw);mLimb(.12,.68,0,.18,.68,.18,dark,-sw);
@@ -318,6 +475,14 @@ const ENEMY_DRAW={
     mBox(0,1.92,-.05,.32,.16,.36,robe);
     mBox(0,1.67,.24,.34,.36,.06,mask);
     mBox(-.08,1.71,.28,.08,.05,.03,COL.acid,0,1);mBox(.08,1.71,.28,.08,.05,.03,COL.acid,0,1);
+    if(near){
+      mBox(0,1.56,.278,.18,.09,.055,trim);
+      mBox(0,1.27,.20,.10,.14,.05,COL.acid,0,.72);
+      for(let s=-1;s<=1;s+=2){
+        mSeg(0,1.27,.20,.26*s,1.43,.18,.044,trim);
+        mBox(.205*s,.64,.165,.078,.33,.045,trim);
+      }
+    }
     /* Arme und Stab mit grün leuchtender Kugel */
     mLimb(-.36,1.38,0,.16,.62,.16,robe,-.35-lu*1.0+sw*.3);
     const armR=-.72-lu*1.05+sw*.2;
@@ -325,6 +490,10 @@ const ENEMY_DRAW={
     const hx=.36,hz=-.62*Math.sin(armR),lift=lu*.52;
     mSeg(hx,.08+lift,hz+.04,hx,1.98+lift,hz+.22,.07,COL.gunW);
     mBox(hx,1.84+lift,hz+.20,.22,.06,.06,trim);
+    if(near)for(let s=-1;s<=1;s+=2){
+      mSeg(hx,1.90+lift,hz+.22,hx+s*.14,2.01+lift,hz+.22,.045,trim);
+      mSeg(hx+s*.14,2.01+lift,hz+.22,hx+s*.16,2.15+lift,hz+.22,.05,trim);
+    }
     const p=.85+.15*Math.sin(time*6+e.id),os=.18+lu*.07;
     const oc=[(.32+lu*.22)*p,1*p,(.14+lu*.18)*p];
     mBox(hx,2.08+lift,hz+.22,os,os,os,oc,0,1);
@@ -398,6 +567,21 @@ const ENEMY_DRAW={
   }
 };
 
+/* Derselbe Helm und dasselbe Gesicht in der Sammlung und in der Welt. */
+function playerHead(h,dark,skin){
+  const y=.75*h;
+  mBox(0,y+.95,0,.48,.48,.48,skin);
+  mBox(0,y+1.12,0,.53,.16,.53,dark);
+  mBox(0,y+1.202,0,.43,.055,.47,dark);
+  mBox(0,y+1.041,.231,.54,.047,.128,dark);
+  mBox(0,y+.846,.213,.49,.17,.10,COL.gunD);
+  mBox(0,y+.85,.27,.25,.085,.026,dark);
+  for(let i=-1;i<=1;i+=2){
+    mBox(i*.232,y+.962,0,.08,.21,.41,dark);
+    mBox(i*.267,y+.942,0,.064,.15,.15,COL.gunD);
+    mBox(i*.101,y+.987,.241,.052,.065,.02,COL.eye);
+  }
+}
 /* Mitspieler */
 function drawRemotePlayer(p){
   const col=mod('playerCol',TEAM_COLS[p.id%TEAM_COLS.length],p),dark=[col[0]*.5,col[1]*.5,col[2]*.5],skin=[.86,.68,.52];
@@ -408,8 +592,7 @@ function drawRemotePlayer(p){
   mLimb(-.14,.75*h,0,.24,.75*h,.24,dark,sw);mLimb(.14,.75*h,0,.24,.75*h,.24,dark,-sw);
   mBox(0,.75*h+.35,0,.56,.7,.30,col);
   mLimb(-.39,.75*h+.63,0,.2,.66,.2,col,-1.2+p.pitch*.8);mLimb(.39,.75*h+.63,0,.2,.66,.2,col,-1.2+p.pitch*.8);
-  mBox(0,.75*h+.95,0,.48,.48,.48,skin);
-  mBox(0,.75*h+1.12,0,.52,.16,.52,dark);
+  playerHead(h,dark,skin);
   const w=WEAPONS[p.w];
   if(w)drawGunWorld(batOpaque,w,0,p.x,p.y+.75*h+.58,p.z,ym,p.pitch,1,.35);
   fire('drawRemoteExtra',p,col,h);
@@ -423,9 +606,9 @@ function gunColor(key,rar,wid){
   else c=key==='w'?COL.gunW:(key==='d'?COL.gunD:COL.gunM);
   return mod('gunColor',c,key,wid);
 }
-function drawGunParts(bt,model,ox,oy,oz,F,R,U,k,rar,wid,magDrop){
+function drawGunParts(bt,model,ox,oy,oz,F,R,U,k,rar,wid,magDrop,palette){
   for(const p of model){
-    const c=gunColor(p[6],rar,wid),em=p[6]==='g'?1:0;
+    const c=palette?palette[p[6]]||gunColor(p[6],rar,null):gunColor(p[6],rar,wid),em=p[6]==='g'?1:0;
     const dy=(magDrop&&p[2]<-.025)?-magDrop:0;
     boxAxes(bt,ox+(F[0]*p[0]+R[0]*p[1]+U[0]*(p[2]+dy))*k,oy+(F[1]*p[0]+R[1]*p[1]+U[1]*(p[2]+dy))*k,oz+(F[2]*p[0]+R[2]*p[1]+U[2]*(p[2]+dy))*k,
       R[0]*p[3]/2*k,R[1]*p[3]/2*k,R[2]*p[3]/2*k,U[0]*p[4]/2*k,U[1]*p[4]/2*k,U[2]*p[4]/2*k,F[0]*p[5]/2*k,F[1]*p[5]/2*k,F[2]*p[5]/2*k,
@@ -479,7 +662,7 @@ function drawThrowable(bt,btGlow,kind,x,y,z,yw,pt,scale){
 let swayX=0,swayY=0;
 function drawViewModel(){
   if(P.dead||state==='menu'||build.on)return;
-  const hs=Math.hypot(P.vx,P.vz),amp=P.grounded?Math.min(1,hs/5):0,bobOn=SET.bob?1:0;
+  const hs=Math.hypot(P.vx,P.vz),amp=P.grounded?Math.min(1,hs/5):0,bobOn=SET.bob&&!SET.steady?1:0;
   /* Wurfgegenstand in der erhobenen rechten Hand, solange G gehalten wird */
   if(W.aimThrow){
     const fo=.48,rg=.25+Math.cos(walkPhase)*.014*amp*bobOn-swayX,
@@ -614,6 +797,10 @@ function drawProjectile(p){
 function blobShadow(x,y,z,r){
   const bx=Math.floor(x),bz=Math.floor(z);
   for(let yy=Math.floor(y+.2);yy>y-9&&yy>=0;yy--){
-    if(solid(bx,yy,bz)){boxAA(batShadow,x,yy+1.02,z,r*2,.01,r*2,COL.shadow,0);return;}
+    if(solid(bx,yy,bz)){
+      // Auch ein fliegender Gegner ausserhalb des Bildes kann einen sichtbaren Schatten werfen.
+      if(sphereVisible(x,yy+1.02,z,r*1.42))boxAA(batShadow,x,yy+1.02,z,r*2,.01,r*2,COL.shadow,0);
+      return;
+    }
   }
 }

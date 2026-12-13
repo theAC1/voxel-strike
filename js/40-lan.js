@@ -2,11 +2,16 @@
 /* ---------------- Android-Hotspot-LAN, Hardware/Netz-Check, Headless-Host, Auto-Suche & QR-Code ----------------
    - Eingebetteter HTTP- + WebSocket- + UDP-Server auf Android-APK (ohne PC/Node.js)
    - Hardware- & WLAN-Airtime-Checker mit 3-Stufen-Empfehlung (8–16 PvP in 2er-Stufen, Koop max. 6)
-   - Dedizierter Headless-Host-Modus für Tablet / Zweithandy (0 % GPU, Live-Dashboard + grosser QR-Code)
+   - Dedizierter Headless-Host-Modus für Tablet / Zweithandy (ohne 3D-Ansicht, mit Live-Dashboard und QR-Code)
    - Standardkonformer QR-Code (ISO/IEC 18004 V2-L/V3-L) für Beitritt von jedem Gerät (Android, iOS, PC) */
-const LAN={scanTimer:null,lastPort:8080,dash:null,dashT:0,dimmed:false,lastBytes:0,bps:0,diag:null};
+const LAN={scanTimer:null,serving:false,lastPort:8080,dash:null,dashT:0,dimmed:false,lastBytes:0,lastSample:0,bps:0,diag:null};
 
 function lanHasNative(){return typeof AndroidLan!=='undefined'&&AndroidLan&&typeof AndroidLan.available==='function'&&AndroidLan.available();}
+function lanStopServing(){
+  if(!LAN.serving)return;
+  LAN.serving=false;
+  try{AndroidLan.stopServer();}catch(e){console.warn('LAN-Server konnte nicht beendet werden',e);}
+}
 
 /* Gewählte Host-Optionen aus dem Mehrspieler-Menü auslesen */
 function lanHostOpts(mode){
@@ -23,13 +28,14 @@ function lanPrepareHost(mode,maxPlayers,headless){
   try{
     const res=JSON.parse(AndroidLan.startServer(8080));
     if(!res||!res.ok)return {err:(res&&res.error)||'Lokaler Hotspot-Server konnte nicht gestartet werden.'};
-    LAN.lastPort=res.port||8080;
+    LAN.serving=true;LAN.lastPort=res.port||8080;
     const mp=clamp(maxPlayers||(mode==='vs'?12:NET_COOP_MAX),2,NET_PVP_MAX);
     if(typeof AndroidLan.setRoomConfig==='function'){
       AndroidLan.setRoomConfig(cleanName(SET.name),mode||'waves',mp,!!headless);
     }else AndroidLan.setRoomInfo(cleanName(SET.name),mode||'waves');
     return {addr:'127.0.0.1:'+LAN.lastPort,urls:res.urls||[]};
   }catch(e){
+    lanStopServing();
     return {err:'Lokaler Serverfehler: '+(e&&e.message?e.message:e)};
   }
 }
@@ -80,7 +86,8 @@ function lanRenderCheck(applyRec){
   const hl=!!(UI.mpHeadless&&UI.mpHeadless.checked);
   const d=lanDiagnose(hl);
   LAN.diag=d;
-  if(applyRec&&UI.mpPvpMax)UI.mpPvpMax.value=String(d.recPvp);
+  if(applyRec&&UI.mpPvpMax&&!LAN.manualLimit)UI.mpPvpMax.value=String(d.recPvp);
+  lanSummary();
   box.replaceChildren();
   const top=el('div','lan-check-top');
   top.append(el('span','lan-badge t'+d.tier,d.tierName),el('span','muted',d.hwLabel));
@@ -169,7 +176,7 @@ function qrMakeMatrix(text){
 function qrCanvas(text,px){
   const m=qrMakeMatrix(text);
   if(!m)return null;
-  const N=m.length,q=2,scale=Math.max(2,Math.floor((px||148)/(N+q*2))),sz=(N+q*2)*scale;
+  const N=m.length,q=4,scale=Math.max(2,Math.floor((px||148)/(N+q*2))),sz=(N+q*2)*scale;
   const cv=document.createElement('canvas');
   cv.width=cv.height=sz;cv.className='lan-qr';
   const ctx=cv.getContext('2d');
@@ -194,9 +201,9 @@ function lanRenderInvite(box){
   box.replaceChildren();
   const wrap=el('div','lan-inv');
   const info=el('div','lan-inv-info');
-  info.append(el('b','','Mitspieler einladen (Hotspot / WLAN)'));
+  info.append(el('b','','Mitspieler einladen'));
   if(primary){
-    info.append(el('div','muted','QR-Code mit jedem Handy (Android/iPhone) scannen oder Adresse im Browser / in der App öffnen:'));
+    info.append(el('div','muted','QR-Code scannen oder Adresse im Browser oder in der App öffnen.'));
     for(const u of urls)info.append(el('code','',u));
   }else{
     info.append(el('div','muted','Aktiviere deinen WLAN-Hotspot oder verbinde dich mit einem WLAN – die Adresse erscheint dann hier.'));
@@ -213,9 +220,9 @@ function lanBuildHeadlessDash(){
   const d=el('div','hl-dash hidden');d.id='headlessDash';
   const top=el('header','hl-top');
   const title=el('div','hl-title');
-  title.append(el('h1','','VOXEL STRIKE'),el('span','hl-pill','DEDIZIERTER SERVER · 0 % GPU'));
+  title.append(el('h1','','VOXEL STRIKE'),el('span','hl-pill','Server aktiv'));
   const acts=el('div','row');
-  const bDim=el('button','btn btn-sm','Bildschirm dimmen');bDim.type='button';
+  const bDim=el('button','btn btn-sm','Abdunkeln');bDim.type='button';
   const bStop=el('button','btn btn-sm btn-outline btn-error','Server beenden');bStop.type='button';
   acts.append(bDim,bStop);
   top.append(title,acts);
@@ -224,8 +231,8 @@ function lanBuildHeadlessDash(){
   const left=el('div','hl-card hl-qr-card');
   const qrBox=el('div','hl-qr-box');qrBox.id='hlQrBox';
   const urlBox=el('div','hl-urls');urlBox.id='hlUrls';
-  left.append(el('h3','','Beitreten per QR-Code / WLAN'),qrBox,urlBox,
-    el('p','muted','Alle Geräte (Android-APK, iPhone, Browser, Laptop) im selben WLAN/Hotspot können direkt scannen und beitreten.'));
+  left.append(el('h3','','Beitreten'),qrBox,urlBox,
+    el('p','muted','Im selben WLAN den Code scannen oder die Adresse öffnen.'));
 
   const right=el('div','hl-card hl-main');
   const stats=el('div','hl-stats');stats.id='hlStats';
@@ -247,18 +254,15 @@ function lanBuildHeadlessDash(){
   });
   ctrl.append(hzSel,bAct);
   const plist=el('div','hl-plist');plist.id='hlPlayers';
-  right.append(el('h3','','Live-Status & Spieler'),stats,ctrl,plist);
+  const notice=el('div','hl-notice');notice.id='hlNotice';notice.setAttribute('role','status');
+  right.append(el('h3','','Spieler & Verbindung'),stats,ctrl,plist,notice);
 
   body.append(left,right);
   const dimCurtain=el('div','hl-dim hidden');
-  dimCurtain.append(el('div','','Akku-Sparmodus aktiv · Server läuft weiter · Tippen zum Aufhellen'));
+  dimCurtain.append(el('div','','Server läuft weiter · Tippen zum Aufhellen'));
   dimCurtain.addEventListener('click',()=>{LAN.dimmed=false;dimCurtain.classList.add('hidden');});
   bDim.addEventListener('click',()=>{LAN.dimmed=true;dimCurtain.classList.remove('hidden');});
-  bStop.addEventListener('click',()=>{
-    if(lanHasNative()){try{AndroidLan.stopServer();}catch(e){}}
-    location.reload();
-  });
-
+  bStop.addEventListener('click',quitRun);
   d.append(top,body,dimCurtain);
   document.body.append(d);
   LAN.dash=d;
@@ -267,12 +271,27 @@ function lanBuildHeadlessDash(){
 function lanShowHeadlessDash(show){
   const d=lanBuildHeadlessDash();
   d.classList.toggle('hidden',!show);
+  LAN.dimmed=false;d.querySelector('.hl-dim').classList.add('hidden');
+  $('hlNotice').textContent='';
   if(show){
     const sel=$('hlHzSel');if(sel)sel.value=String(NET.hzPref||0);
-    LAN.dashT=0;LAN.lastBytes=0;LAN.bps=0;
+    LAN.dashT=0;LAN.lastSample=0;LAN.lastBytes=0;LAN.bps=0;
     lanRefreshHeadlessDash();
   }
 }
+function lanHeadlessBack(){
+  if(LAN.dimmed)LAN.dash.querySelector('.hl-dim').click();
+  else quitRun();
+}
+function lanHeadlessNotice(text){
+  const note=$('hlNotice');
+  if(!note||LAN.dash.classList.contains('hidden'))return false;
+  note.textContent=text;
+  clearTimeout(LAN.noticeT);
+  LAN.noticeT=setTimeout(()=>note.textContent='',4200);
+  return true;
+}
+on('over',()=>{if(NET.headless)lanShowHeadlessDash(false);});
 function lanUpdateHeadlessDash(dt){
   LAN.dashT-=dt;
   if(LAN.dashT>0)return;
@@ -296,14 +315,14 @@ function lanRefreshHeadlessDash(){
       if(!urls.length)urlBox.append(el('span','muted','Keine Netzwerk-IP gefunden'));
     }
   }
-  let dropped=0;
+  let dropped=null;
   if(lanHasNative()&&typeof AndroidLan.getStats==='function'){
     try{
       const st=JSON.parse(AndroidLan.getStats());
       dropped=st.dropped|0;
-      const b=st.bytes||0;
-      if(LAN.lastBytes&&b>=LAN.lastBytes)LAN.bps=Math.round((b-LAN.lastBytes)/.6);
-      LAN.lastBytes=b;
+      const b=st.bytes||0,now=performance.now(),dt=now-LAN.lastSample;
+      if(LAN.lastSample&&dt>=120&&b>=LAN.lastBytes)LAN.bps=Math.round((b-LAN.lastBytes)*1000/dt);
+      if(!LAN.lastSample||dt>=120){LAN.lastBytes=b;LAN.lastSample=now;}
     }catch(e){}
   }
   const stBox=$('hlStats');
@@ -314,18 +333,19 @@ function lanRefreshHeadlessDash(){
       mkStat('Spieler',NET.players.size+' / '+NET.maxPlayers),
       mkStat('Modus',modeName+(rule('waves')?' · W'+G.wave:'')),
       mkStat('Taktrate',(NET.hz||NET.hzNow)+' Hz'+(NET.hzPref===0?' (Auto)':'')),
-      mkStat('Netz',Math.round(LAN.bps/1024)+' KB/s · '+dropped+' Drop')
+      dropped===null?mkStat('Sendepuffer',Math.ceil((NET.ws?.bufferedAmount||0)/1024)+' KiB'):
+        mkStat('Gesendet',Math.round(LAN.bps/1024)+' KiB/s'+(dropped?' · '+dropped+' verworfen':''))
     );
   }
   const bAct=$('hlActBtn');
   if(bAct){
     bAct.classList.toggle('hidden',!isVs()&&!(rule('waves')&&G.waveState==='inter'));
-    bAct.textContent=isVs()?'Neue VS-Runde':'Nächste Welle sofort';
+    bAct.textContent=isVs()?'Neue Runde':'Welle starten';
   }
   const pl=$('hlPlayers');
   if(pl){
     if(!NET.players.size){
-      pl.replaceChildren(el('p','muted','Warte auf Mitspieler … (QR-Code scannen oder in der App auf Mehrspieler tippen)'));
+      pl.replaceChildren(el('p','muted','Warte auf Mitspieler …'));
     }else{
       const rows=[...NET.players.values()].map(o=>isVs()
         ?[o.name,VS.kills[o.id]|0,VS.deaths[o.id]|0,(o.fl&2)?'Respawn':Math.ceil(o.hp)+' %']
@@ -342,8 +362,8 @@ function lanRenderRooms(list){
   if(!box)return;
   if(!list||!list.length){
     box.replaceChildren(el('div','muted',lanHasNative()
-      ?'Suche nach Spielen im WLAN / Hotspot … (oder Adresse direkt eingeben)'
-      :'Tipp: Öffnest du das Spiel über die Adresse eines Hotspot-Hosts im Browser, ist die Adresse unten schon ausgefüllt.'));
+      ?'Suche nach Partien im WLAN und Hotspot …'
+      :location.protocol.startsWith('http')?'Die aktuelle Serveradresse ist eingetragen.':'Die Adresse steht beim Host im Pausenmenü.'));
     return;
   }
   box.replaceChildren();
@@ -357,14 +377,16 @@ function lanRenderRooms(list){
     btn.type='button';
     btn.addEventListener('click',()=>{
       sfx('ui');
-      if(UI.mpAddr)UI.mpAddr.value=r.addr;
-      joinGame();
+      UI.mpAddr.value=r.addr;
+      if(r.mode==='vs')joinGame();else openClassScreen('join',r.mode);
     });
     row.append(meta,btn);
     box.append(row);
   }
 }
 function lanStartScan(){
+  UI.btnHostLoad.disabled=!latestSave(true);
+  UI.btnHostLoad.title=UI.btnHostLoad.disabled?'Noch kein LAN-Spielstand verfügbar':'Letzte gespeicherte Welt hosten';
   lanRenderRooms([]);
   lanRenderCheck(true);
   if(!lanHasNative())return;
@@ -379,15 +401,27 @@ function lanStopScan(){
   if(lanHasNative()){try{AndroidLan.stopScan();}catch(e){}}
 }
 
+function lanSummary(){
+  if(UI.lanSummary)UI.lanSummary.textContent='Koop '+NET_COOP_MAX+'  ·  Arena '+UI.mpPvpMax.value+
+    (UI.mpHeadless.checked?'  ·  Nur Server':'');
+}
 function lanEnhanceUI(){
-  if(lanHasNative()&&UI.mpHostHint){
-    UI.mpHostHint.innerHTML='<b>Ohne PC &amp; ohne Server:</b> WLAN-Hotspot einschalten (oder gleiches WLAN) und hosten. Andere Android-Handys finden das Spiel automatisch – iPhones, Laptops &amp; Browser scannen den QR-Code!';
+  if(lanHasNative()){
+    UI.mpHostHint.textContent='Aktiviere deinen Hotspot oder nutze ein gemeinsames WLAN. Den QR-Code findest du im Pausenmenü.';
+  }else if(location.protocol.startsWith('http')){
+    UI.mpHostHint.textContent='Im selben WLAN können andere über die Adresse oder den QR-Code im Pausenmenü beitreten.';
   }
-  if(!lanHasNative()&&location.protocol==='http:'&&location.hostname!=='localhost'&&location.hostname!=='127.0.0.1'&&UI.mpHostHint){
-    UI.mpHostHint.innerHTML='Du bist direkt mit einem lokalen Host (<b>'+location.host+'</b>) verbunden. Tippe rechts auf <b>Beitreten</b>, um sofort mitzuspielen!';
-  }
-  if(UI.mpHeadless)UI.mpHeadless.addEventListener('change',()=>lanRenderCheck(true));
-  if(UI.mpHzPref)UI.mpHzPref.addEventListener('change',()=>{NET.hzPref=+UI.mpHzPref.value||0;});
+  UI.mpHeadless.addEventListener('change',()=>lanRenderCheck(true));
+  UI.mpPvpMax.addEventListener('change',()=>{LAN.manualLimit=true;lanSummary();});
+  UI.mpHzPref.addEventListener('change',()=>{NET.hzPref=+UI.mpHzPref.value||0;});
+  UI.lanExtra.addEventListener('toggle',()=>{
+    const box=UI.lanExtra.parentElement;
+    if(UI.lanExtra.open)box.scrollTop=box.scrollHeight;
+    else box.scrollTop=0;
+  });
+  UI.mpAddr.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();UI.btnJoin.click();}
+  });
 }
 
 on('start',()=>{

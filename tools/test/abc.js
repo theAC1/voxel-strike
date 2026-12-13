@@ -66,8 +66,11 @@ window.addEventListener('load',()=>setTimeout(()=>{
 
   T('paket C: skins, helme, schnell-funk, 3d-marker, tipps & mvp',()=>{
     cosBump('kills',85);cosBump('heads',35);cosBump('wins',3);cosBump('waves',8);
-    assert(WEAPON_SKINS.every(cosSkinOpen),'Alle Skins bei 85K/35H/3W/W8 frei');
-    assert(HELM_STYLES.every(cosHelmOpen),'Alle Helme frei');
+    assert(WEAPON_SKINS.filter(s=>s.id!=='aurora').every(cosSkinOpen),'Alle Kampf-Skins bei 85K/35H/3W/W8 frei');
+    assert(!cosSkinOpen(WEAPON_SKINS.find(s=>s.id==='aurora')),'Polarlicht braucht eine Echo-Route');
+    assert(!cosHelmOpen(HELM_STYLES.find(h=>h.id==='grove')),'Waldkrone setzt Biom-Varianten voraus');
+    for(let v=1;v<VARIANTS.length;v++)fire('myKill',{ty:'walker',v});
+    assert(HELM_STYLES.every(cosHelmOpen),'Alle Helme nach den sechs Varianten frei');
     COS.wskin='gold';COS.helm='crown';cosSave();
     renderSkinsScreen();
     assert(UI.skinGunGrid.querySelectorAll('.skin-card').length===WEAPON_SKINS.length,'Skin-Karten gerendert');

@@ -7,7 +7,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Display;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -15,18 +17,35 @@ import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private static final int FILE_REQ = 1001;
+    private static final int EXPORT_REQ = 1002;
+    private static final String GAME_URL = "file:///android_asset/www/index.html";
+    private String pendingExport;
     private WebView webView;
     private LanServer lanServer;
     private ValueCallback<Uri[]> fileCallback;
     private long lastBackMs = 0L;
 
     public class LanBridge {
+        @JavascriptInterface
+        public void touchFeedback(boolean accent) {
+            runOnUiThread(() -> {
+                if (webView != null && webView.isShown() && webView.hasWindowFocus()) {
+                    webView.performHapticFeedback(accent ? HapticFeedbackConstants.VIRTUAL_KEY
+                            : HapticFeedbackConstants.CLOCK_TICK);
+                }
+            });
+        }
+
         @JavascriptInterface
         public boolean available() { return true; }
         @JavascriptInterface
@@ -47,6 +66,13 @@ public class MainActivity extends Activity {
         public void stopScan() { lanServer.stopScan(); }
         @JavascriptInterface
         public String getDiscovered() { return lanServer.getDiscoveredJson(); }
+
+        @JavascriptInterface
+        public void saveJson(String name, String json) {
+            if (name == null || !name.matches("voxel-strike-(profil|auto|[1-3])[.]json")
+                    || json == null || json.length() > 12000000 || !json.startsWith("{")) return;
+            runOnUiThread(() -> chooseExport(name, json));
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -65,7 +91,7 @@ public class MainActivity extends Activity {
         lanServer = new LanServer(this);
         webView = new WebView(this);
         webView.addJavascriptInterface(new LanBridge(), "AndroidLan");
-        webView.setBackgroundColor(0xFF05070B);
+        webView.setBackgroundColor(0xFF08131F);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);
@@ -84,7 +110,40 @@ public class MainActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        webView.setWebViewClient(new WebViewClient());
+        // WebGL und die erste Insel entstehen vor dem ersten sichtbaren WebView-Bild.
+        final View launch = getLayoutInflater().inflate(R.layout.launch, null);
+        // Nur die mitgelieferte Oberfläche erhält Zugriff auf die App-Funktionen.
+        webView.setWebViewClient(new WebViewClient() {
+            private long generation;
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                // Ein neues Dokument übernimmt keinen laufenden Server.
+                // Bei normaler Rückkehr zum Titel stoppt ihn das Spiel direkt.
+                if (GAME_URL.equals(url)) {
+                    generation++;
+                    launch.setVisibility(View.VISIBLE);
+                    lanServer.stopScan();
+                    lanServer.stop();
+                }
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!GAME_URL.equals(url) || isDestroyed()) return;
+                view.postVisualStateCallback(generation, new WebView.VisualStateCallback() {
+                    @Override
+                    public void onComplete(long requestId) {
+                        if (requestId == generation && !isDestroyed()) launch.setVisibility(View.GONE);
+                    }
+                });
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !GAME_URL.equals(request.getUrl().toString());
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
@@ -101,13 +160,60 @@ public class MainActivity extends Activity {
         });
 
         setContentView(webView);
+        addContentView(launch, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         enterFullscreen();
-        webView.loadUrl("file:///android_asset/www/index.html");
+        webView.loadUrl(GAME_URL);
+    }
+
+    // Android WebView unterstützt keine Downloads über Blob-URLs.
+    private void chooseExport(String name, String json) {
+        if (isFinishing() || isDestroyed() || pendingExport != null) return;
+        Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/json")
+            .putExtra(Intent.EXTRA_TITLE, name);
+        pendingExport = json;
+        try {
+            startActivityForResult(create, EXPORT_REQ);
+        } catch (Exception e) {
+            pendingExport = null;
+            Toast.makeText(this, "Dateiauswahl nicht verfügbar", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void writeExport(Uri uri, String json) {
+        new Thread(() -> {
+            boolean saved = false;
+            try (OutputStream stream = getContentResolver().openOutputStream(uri, "wt")) {
+                if (stream != null) {
+                    stream.write(json.getBytes(StandardCharsets.UTF_8));
+                    stream.flush();
+                    saved = true;
+                }
+            } catch (IOException | RuntimeException e) {
+                saved = false;
+            }
+            String message = saved ? "Datei exportiert" : "Export fehlgeschlagen";
+            runOnUiThread(() -> {
+                if (!isDestroyed()) Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+            });
+        }, "Spielstand-Export").start();
     }
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == EXPORT_REQ) {
+            String json = pendingExport;
+            pendingExport = null;
+            Uri uri = data != null ? data.getData() : null;
+            if (res == RESULT_OK && uri != null) {
+                if (json != null && "content".equals(uri.getScheme())) writeExport(uri, json);
+                else Toast.makeText(this, "Bitte Export wiederholen", Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
         if (req == FILE_REQ && fileCallback != null) {
             Uri[] out = WebChromeClient.FileChooserParams.parseResult(res, data);
             fileCallback.onReceiveValue(out);
@@ -201,11 +307,7 @@ public class MainActivity extends Activity {
             return;
         }
         webView.evaluateJavascript(
-            "(function(){if(typeof MOB!=='undefined'&&MOB.editing){closeTouchEditor(false);return 'ok';}" +
-            "if(typeof invOpen!=='undefined'&&invOpen){closeInventory();return 'ok';}" +
-            "if(typeof state!=='undefined'&&state==='playing'){pauseGame();return 'ok';}" +
-            "if(typeof state!=='undefined'&&state==='paused'){resumeGame();return 'ok';}" +
-            "return 'exit';})()",
+            "(function(){return typeof menuBack==='function'&&menuBack()?'ok':'exit';})()",
             val -> {
                 if (val != null && val.contains("ok")) return;
                 long now = System.currentTimeMillis();

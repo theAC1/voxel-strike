@@ -1,6 +1,6 @@
 'use strict';
 /* ---------------- WebGL2: Shader, Texturen, Framebuffer ---------------- */
-let canvas=null,gl=null,quadIBO=null,quadCap=0,emptyVAO=null,texArray=null;
+let graphicsLost=false,canvas=null,gl=null,quadIBO=null,quadCap=0,emptyVAO=null,texArray=null;
 let progWorld=null,progEnt=null,progSky=null,progBright=null,progBlur=null,progComp=null;
 const post={ok:false,w:0,h:0,fbScene:null,rbColor:null,rbDepth:null,fbResolve:null,texScene:null,fbA:null,texA:null,fbB:null,texB:null};
 
@@ -33,23 +33,26 @@ mediump float fogF(highp vec3 wp){mediump float d=length(wp-uCam);mediump float 
 const VS_WORLD=`#version 300 es
 layout(location=0) in vec4 aP;layout(location=1) in vec4 aD;
 uniform mat4 uMVP;uniform vec3 uOrg;uniform float uTime,uWater;
-out vec3 vW;out vec3 vUV;out vec2 vL;flat out int vN;
+out vec3 vW;out vec3 vUV;out vec2 vL;flat out vec3 vN;
 void main(){
   vec3 p=aP.xyz+uOrg;
   if(uWater>.5)p.y+=-.14+sin(uTime*1.6+p.x*.9+p.z*.7)*.04;
-  vW=p;vUV=aD.xyz;vN=int(aP.w);
+  vW=p;vUV=aD.xyz;
+  // FACE: +X, -X, +Y, -Y, +Z, -Z. Dynamische Tabellenindizes für
+  // die Normale liefern auf einigen Android-GL-Treibern falsche Farben.
+  float axis=floor(aP.w*.5);
+  vN=(1.-2.*mod(aP.w,2.))*vec3(equal(vec3(axis),vec3(0.,1.,2.)));
   vL=vec2(mod(aD.w,4.)/3.,floor(aD.w/4.)/4.);
   gl_Position=uMVP*vec4(p,1.);
 }`;
 const FS_WORLD=`#version 300 es
 precision highp float;precision highp sampler2DArray;
-in vec3 vW;in vec3 vUV;in vec2 vL;flat in int vN;
+in vec3 vW;in vec3 vUV;in vec2 vL;flat in vec3 vN;
 uniform sampler2DArray uTex;uniform float uTime,uWater,uLamp;
 ${GLSL_LIGHT}
 out vec4 o;
-const vec3 NRM[6]=vec3[6](vec3(1,0,0),vec3(-1,0,0),vec3(0,1,0),vec3(0,-1,0),vec3(0,0,1),vec3(0,0,-1));
 void main(){
-  vec3 n=NRM[vN];float f=fogF(vW);
+  vec3 n=vN;float f=fogF(vW);
   if(uWater>.5){
     vec3 v=normalize(uCam-vW);float fr=pow(1.-max(v.y,0.),3.);
     float wv=.5+.5*sin(vW.x*1.3+uTime)*sin(vW.z*1.1-uTime*.8);
@@ -67,10 +70,19 @@ void main(){
   o=vec4(mix(c,uFogCol,f),em*(1.-f));
 }`;
 const VS_ENT=`#version 300 es
-layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aC;
+layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;
+layout(location=2) in vec3 aOrigin;
+layout(location=3) in vec3 aX;layout(location=4) in vec3 aY;layout(location=5) in vec3 aZ;
+layout(location=6) in vec4 aC;
 uniform mat4 uMVP;
 out vec3 vW;out vec3 vN;out vec4 vC;
-void main(){vW=aP;vN=aN;vC=aC;gl_Position=uMVP*vec4(aP,1.);}`;
+void main(){
+  mat3 axes=mat3(aX,aY,aZ);
+  vW=aOrigin+axes*aP;
+  vN=axes*aN;
+  vC=aC;
+  gl_Position=uMVP*vec4(vW,1.);
+}`;
 /* uMode: 0 = beleuchtet/leuchtend · 1 = additiv (Glühen) · 2 = multiplikativ (Schatten) */
 const FS_ENT=`#version 300 es
 precision highp float;
@@ -112,6 +124,19 @@ void main(){
   float md=max(dot(d,-uSunP),0.),moon=smoothstep(.9993,.9996,md)*uNight;
   c+=vec3(.82,.87,1.)*(moon+pow(md,90.)*.12*uNight);
   if(uNight>.01&&d.y>0.){
+    // Zwei gestufte Lichtschleier. Der Winkel folgt der Welt, nicht der Kamera.
+    if(d.y<.89){
+      vec2 a=floor(normalize(d.xz)*128.)/128.;
+      float t=uTime*.105;
+      float k=dot(a,vec2(5.8,3.7));
+      float band=.27+.11*sin(k+t)+.033*sin(4.6*k-t*1.3);
+      float y=floor(d.y*156.)/156.-band;
+      float v=sin(k*8.-t*1.7)*.5+.5;
+      float glow=smoothstep(-.05,.018,y)*(1.-smoothstep(.015,.30,y));
+      float violet=smoothstep(.015,.095,y)*(1.-smoothstep(.095,.41,y));
+      float rays=.68+.16*sin(k*25.+t)+.16*v;
+      c+=uNight*uNight*rays*(vec3(.045,.53,.395)*glow+vec3(.19,.08,.35)*violet);
+    }
     float s=h31(floor(d*170.));
     c+=vec3(step(.9972,s))*uNight*min(1.,d.y*4.)*(.55+.45*sin(uTime*2.+s*90.));
   }
@@ -224,7 +249,8 @@ function freePost(){
 function initPost(w,h){
   freePost();
   try{
-    const samples=Math.min(4,gl.getParameter(gl.MAX_SAMPLES)||0);
+    const denseTouch=isTouchDevice()&&(window.devicePixelRatio||1)>=2;
+    const samples=denseTouch?0:Math.min(4,gl.getParameter(gl.MAX_SAMPLES)||0);
     post.rbColor=gl.createRenderbuffer();
     gl.bindRenderbuffer(gl.RENDERBUFFER,post.rbColor);
     gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,gl.RGBA8,w,h);
@@ -271,13 +297,15 @@ function updateDRS(rawDt,renderMs){
   if(next!==drsScale){drsScale=next;onResize();}
 }
 function onResize(){
+  pausedFrame=false;
   if(!canvas)return;
   const rs=Math.min(window.devicePixelRatio||1,1.5)*SET.scale*drsScale;
-  canvas.width=Math.max(2,Math.floor(innerWidth*rs));
-  canvas.height=Math.max(2,Math.floor(innerHeight*rs));
-  if(gl){
-    if(SET.bloom)initPost(canvas.width,canvas.height);
-    else freePost();
+  const w=Math.max(2,Math.floor(innerWidth*rs)),h=Math.max(2,Math.floor(innerHeight*rs));
+  if(canvas.width!==w)canvas.width=w;
+  if(canvas.height!==h)canvas.height=h;
+  if(gl&&!graphicsLost){
+    if(SET.bloom&&(!post.ok||post.w!==w||post.h!==h))initPost(w,h);
+    else if(!SET.bloom&&post.ok)freePost();
   }
 }
 

@@ -117,7 +117,7 @@ function vaultPlayers(){
     const v=inVault(x,y+.4,z)-1,dead=!!(fl&FLAG.DEAD),down=!!(fl&FLAG.DOWN);
     l.push({id,x,y,z,v,r:v<0?-1:vaultRoomAt(vaults[v],x,y+.4,z),ok:!dead&&!down,live:!dead||down});
   };
-  add(NET.id,P.x,P.y,P.z,playerFlags());
+  if(!NET.headless)add(NET.id,P.x,P.y,P.z,playerFlags());
   for(const o of NET.players.values())add(o.id,o.x,o.y,o.z,o.fl|0);
   return l;
 }
@@ -759,12 +759,12 @@ INTERACT.push(()=>{
   request('vtOpen',{i:bIdx(look.x,look.y,look.z)});
   return true;
 });
-PROMPTS.push(()=>{
+PROMPTS.push(input=>{
   const t=vaultChestLook();
   if(t===B.VOPEN)return 'Truhe · leer';
   if(t!==B.VCHEST)return '';
   const i=vaults.findIndex(V=>V.chest===bIdx(look.x,look.y,look.z)),S=G.vaults[i];
-  return S&&vaultDone(S,vaultGuardRoom(vaults[i]))?'E  Truhe öffnen':'Truhe · versiegelt, bis der Wächter fällt';
+  return S&&vaultDone(S,vaultGuardRoom(vaults[i]))?tapPrompt(input,'Truhe öffnen'):'Truhe · versiegelt, bis der Wächter fällt';
 });
 
 /* ---------- Bei jedem Spieler: eigene Lage, Fallen, Pfützen ---------- */
@@ -775,7 +775,7 @@ on('update',dt=>{
   const V=vaults[VT.in-1],S=G.vaults[VT.in-1];
   VT.room=V?vaultRoomAt(V,P.x,P.y+.4,P.z):-1;
   if(V&&VT.room>=0)S.s|=1<<VT.room;
-  if(V&&!was&&!S.hi&&!P.dead){S.hi=1;S.e=1;showBanner('GEWÖLBE',(BIOMES[V.bio]||BIOMES[0]).name+' · '+V.rooms.length+' Räume · T = Taschenlampe',3000);}
+  if(V&&!was&&!S.hi&&!P.dead){S.hi=1;S.e=1;showBanner('GEWÖLBE',(BIOMES[V.bio]||BIOMES[0]).name+' · '+V.rooms.length+' Räume · '+(isTouchActive()?'Licht oben antippen':'T = Taschenlampe'),3000);}
   VT.tick2=(VT.tick2||0)-dt;
   if(VT.tick2<=0){
     VT.tick2=.3;

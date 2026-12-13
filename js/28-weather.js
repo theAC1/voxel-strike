@@ -20,7 +20,7 @@ const EVENTS={
     biome:[BIOME.DESERT],fog:[.80,.66,.40],fogK:1,far:25,near:2,dim:.62,tint:[1.1,.95,.7],wx:'dust',rate:230,variant:2,
     aim:.17,noMap:true},
   blizz:{name:'Blizzard',   ann:'Ein Blizzard zieht auf', info:'im Freien langsamer · Feuer brennt kürzer',css:'#bfe6ff',
-    biome:[BIOME.SNOW],fog:[.78,.84,.92],fogK:1,far:36,near:3,dim:.7,tint:[.9,.95,1.05],wx:'snow',rate:250,variant:1,
+    biome:[BIOME.SNOW],fog:[.64,.77,.90],fogK:1,far:36,near:3,dim:.7,tint:[.9,.95,1.05],wx:'snow',rate:250,variant:1,
     slow:.85,fireMul:.5},
   ash:  {name:'Aschregen',  ann:'Aschregen setzt ein',    info:'glühende Brocken legen Feuer',css:'#ff8a3d',
     biome:[BIOME.ASH],fog:[.24,.13,.10],fogK:.95,far:52,near:7,dim:.5,tint:[1.15,.6,.45],wx:'ash',rate:75,variant:3,
@@ -267,7 +267,9 @@ addMod('env',env=>{
   const dl=E.night?1:.14+.86*(1-env.night),fl=wx.flash,sk=k*E.fogK,T=E.tint,m=lerp(1,E.dim,k);
   const F=[E.fog[0]*dl+fl*.55,E.fog[1]*dl+fl*.6,E.fog[2]*dl+fl*.75];
   env.fog=v3mix(env.fog,F,k);env.hor=v3mix(env.hor,F,sk);env.zen=v3mix(env.zen,[F[0]*.72,F[1]*.72,F[2]*.72],sk);
-  env.fogNear=lerp(env.fogNear,Math.min(E.near,env.fogNear),k);env.fogFar=lerp(env.fogFar,Math.min(E.far,env.fogFar),k);
+  // Verkürzt ein Ereignis die Sicht, rückt der Nebelanfang im gleichen Verhältnis näher.
+  const far=Math.min(E.far,env.fogFar),near=Math.min(E.near,env.fogNear*far/env.fogFar);
+  env.fogNear=lerp(env.fogNear,near,k);env.fogFar=lerp(env.fogFar,far,k);
   env.lightCol=env.lightCol.map((c,i)=>c*m*lerp(1,T[i],k));
   env.amb=env.amb.map((c,i)=>c*lerp(1,T[i]*(.55+.45*E.dim),k)+fl*.5);
   const lum=F[0]*.3+F[1]*.5+F[2]*.2;

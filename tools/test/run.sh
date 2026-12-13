@@ -5,12 +5,14 @@
 #   shot:           speichert ein Bildschirmfoto
 # Das Skript wird ans Ende von index.html gehängt und hat Zugriff auf alle globalen Namen des Spiels.
 # JS-Fehler der Seite stehen in window.__err.
+set -eo pipefail
 D="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$D/../.." && pwd)"; OUTD="$D/.out"; mkdir -p "$OUTD"
 CH="${CHROME:-$(ls -d ~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell 2>/dev/null | tail -1)}"
 [ -x "$CH" ] || { echo "Kein Headless-Chromium gefunden (Variable CHROME setzen)"; exit 2; }
 T="$1"; [ -f "$T" ] || T="$D/$1"; [ -f "$T" ] || { echo "Skript nicht gefunden: $1"; exit 2; }
 MODE="${2:-dump}"; OUT="${3:-$OUTD/out.png}"; BUD="${4:-8000}"; WH="${5:-1280,720}"
 PG="$OUTD/page_$(basename "$T" .js)_$$.html"
+trap 'rm -f "$PG"' EXIT
 python3 - "$T" "$PG" "$ROOT" <<'PY'
 import sys
 t,s,root=sys.argv[1:4]
@@ -29,4 +31,3 @@ d=sys.stdin.read()
 m=re.search(r'<pre id=\"__out\">(.*?)</pre>',d,re.S)
 print(html.unescape(m.group(1)) if m else 'KEIN OUTPUT (Seite nicht geladen oder Zeitlimit)\n'+d[-600:])"
 fi
-rm -f "$PG"

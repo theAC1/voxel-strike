@@ -1,17 +1,53 @@
-# Prüfläufe
+# Voxel Strike prüfen
 
-Das Spiel hat keinen Build und keine Testbibliothek. Geprüft wird in Headless-Chromium: ein Skript wird an `index.html`
-gehängt, ruft die globalen Funktionen des Spiels auf und schreibt sein Ergebnis in `<pre id="__out">`.
+Führe die Befehle im Projektstamm aus. Die Spieltests laden den aktuellen Checkout direkt in Headless-Chromium. Sie brauchen Bash, Python 3, `timeout` und Chromium mit WebGL2. `run.sh` sucht die Headless-Shell von Playwright unter `~/.cache/ms-playwright`. Mit `CHROME` kannst du den Pfad zur ausführbaren Datei selbst setzen.
 
-| Aufruf | Zweck |
+## Spiel und Darstellung
+
+| Befehl | Umfang |
 |---|---|
-| `tools/test/alle.sh` | alle Prüfläufe; Rückgabewert 0 = in Ordnung |
-| `tools/test/run.sh funktion.js` | Einzelspieler: Waffen, Würfe, Inventar, Wellen, Speichern |
-| `tools/test/run.sh netz.js` | Mehrspieler als Schleife: Host-Nachrichten aufzeichnen, als Gast einspielen |
-| `tools/test/run.sh seeds.js dump x 30000` | acht Welten erzeugen und je eine Welle spielen |
-| `tools/test/run.sh <name>.js dump x 120000` | ein Modul allein: `relikte`, `koop`, `musik`, `wetter`, `arsenal`, `gleiter`, `drohne`, `kern`, `expedition`, `profil`, `tageslauf`, `gewoelbe`, `mobil`, `vs`, `abc` |
-| `tools/test/shot.sh hud` | Bildschirmfoto einer Szene aus `szenen.js` nach `tools/test/.out/` |
-| `*-szenen.js` | Vorlagen für Bildschirmfotos je Modul; der Aufruf steht im Kopf der Datei. `alle.sh` überspringt sie |
+| `tools/test/alle.sh` | Alle 26 Testskripte. Unvollständige Ergebnisse, JavaScript-Fehler und fehlgeschlagene Schritte führen zu einem Fehlerstatus. |
+| `tools/test/alle.sh mobil komfort technik` | Querformat, Gesten, Pausen, Menüführung, Simulationstakt, Sichtfeld und Licht auf allen sechs Blockseiten |
+| `tools/test/alle.sh atlas bestiarium inventar` | Echo-Route, Varianten, Fortschritt, Vergleich und Verbesserungen |
+| `tools/test/alle.sh speicher profil tageslauf` | Spielstände, Einmal-Fortsetzung, ungültige Daten, Profil und Tagesaufgabe |
+| `tools/test/alle.sh arena netz koop dediziert` | Simulation von Arena, Koop, Netzwerk und Serverbetrieb ohne eigene Figur |
+| `tools/test/run.sh funktion.js dump x 40000` | Detaillierte Ausgabe für ein einzelnes Skript |
+| `tools/test/shot.sh hud 1280,720` | Bildschirmfoto aus `szenen.js` unter `tools/test/.out/` |
 
-Eigene Prüfungen: Skript nach dem Muster von `funktion.js` schreiben (`T('name',()=>…)`), Zeit über `step(n)` vorantreiben.
-Chromium wird unter `~/.cache/ms-playwright` gesucht; anderer Ort über die Variable `CHROME`.
+Neue Spieltests können `funktion.js` als Vorlage nehmen. `run.sh` hängt sie an eine temporäre Kopie von `index.html` und liest das Element `__out`. Schreibe je Schritt eine Zeile mit `OK` oder `ERR`. Die Zeile `JS-FEHLER:` und der Inhalt von `__err` schliessen den Lauf ab. Vorlagen für Bildschirmfotos mit `szenen` im Dateinamen sind ausgenommen.
+
+## Echte Eingabe- und Netzwerkereignisse
+
+`node tools/test/lan.cjs` prüft mit Node.js ab Version 22 den HTTP- und WebSocket-Server auf einem freien Port unter `127.0.0.1`. Der Test startet und beendet seinen Server selbst. Er prüft unter anderem gleichnamige Gäste, einen vollen Raum und die Rückkehr nach einem Verbindungsabbruch.
+
+Für die Gestentests und den erweiterten LAN-Test brauchst du zusätzlich `playwright-core` und ein kompatibles Chromium. Bei einer lokalen Playwright-Installation kannst du die Pfade mit folgendem Beispiel setzen.
+
+```bash
+export PLAYWRIGHT_CORE="$(node -p "require.resolve('playwright-core')")"
+export CHROME="$(node -p "require('playwright-core').chromium.executablePath()")"
+node tools/test/gesten.cjs
+node tools/test/lan.cjs
+```
+
+- `gesten.cjs` sendet Touch-Ereignisse an Chromium. Der Lauf beginnt vor dem Drehen, wechselt ins Querformat und prüft unter anderem sieben Menüs auf 568 × 320 Pixeln, gleichzeitige Eingabe mit drei Fingern, den gespiegelten Stick, Leisten und den Unterschied zwischen Tippen und Halten am Reaktor. `SHOTS=1` speichert zusätzlich Bildschirmfotos.
+- Mit gesetztem `PLAYWRIGHT_CORE` verbindet `lan.cjs` je zwei getrennte Spielinstanzen für Expedition, Hardcore und Arena. Der Test unterbricht die Verbindung und überprüft Ausrüstung, Weltänderungen, Spielstand, Team und Rundenwechsel.
+
+## Gebaute Pakete
+
+```bash
+python3 tools/build-web.py
+python3 tools/test/pakete.py
+WEB_FILE=dist/voxel-strike.html node tools/test/gesten.cjs
+```
+
+Mit `WEB_FILE` bleiben Netzwerkzugriffe während des Tests gesperrt. Zusätzlich prüft der Lauf den Export eines Spielstands samt Kartenmarkierung. Der Paketvergleich prüft, ob die HTML-Datei aktuell ist und ob alle erwarteten Dateien im LAN-Archiv mit dem Checkout übereinstimmen.
+
+Nach `PREVIEW=1 bash android/build-apk.sh` prüft `python3 tools/test/pakete.py --android` zusätzlich die Spieldateien in der Vorschau-APK. Das Build-Skript selbst prüft die Signatur. Voraussetzungen stehen in der [Bauanleitung](../../README.md#pakete-erstellen).
+
+## Gerätetest vor einer Veröffentlichung
+
+1. Installiere die Vorschau auf einem Testgerät. Aktualisiere sie später mit demselben Vorschau-Schlüssel und prüfe, ob der vorhandene Spielstand unter **Fortsetzen** geöffnet wird.
+2. Starte die App in beiden Querformatrichtungen. Drehe das Gerät während einer Eingabe, öffne die Karte und drücke die Android-Zurück-Taste. Wechsle während einer Solopartie kurz zum Startbildschirm. Nach der Rückkehr sollte das Spiel pausiert sein.
+3. Sichere eine Expedition mit Kartenmarkierung. Exportiere die Datei über die Android-Dateiauswahl und importiere sie in einen leeren Platz. Prüfe zusätzlich den separaten Profiltransfer.
+4. Prüfe Haptik, Gyroskop, Kameraausschnitt und die Bildrate in einer längeren Partie auf echter Hardware.
+5. Verbinde zwei Geräte im selben WLAN und danach über einen Hotspot. Teste Raumsuche, QR-Code, Rückkehr nach Netzunterbruch und das Beenden eines dedizierten Hosts. Die lokalen Netzwerktests decken Funknetz, Firewall und die Energiesparregeln des Geräteherstellers nicht ab.

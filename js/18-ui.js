@@ -2,7 +2,7 @@
 /* ---------------- Oberfläche: HUD, Minikarte, Menüs ---------------- */
 const $=id=>document.getElementById(id);
 const UI={};
-let menuRoot='main',bannerTimer=null,hmTimer=null,mapBase=null,mapBaseCtx=null,mapCtx=null,mapT=0,hudT=0,slowT=0,fpsAcc=0,fpsN=0,importSlot='1';
+let currentScreen=null,menuRoot='main',bannerTimer=null,hmTimer=null,mapBase=null,mapBaseCtx=null,mapCtx=null,mapT=0,hudT=0,slowT=0,fpsAcc=0,fpsN=0,importSlot='1';
 let mapPois=[],scopeRange=0;
 const mapDirty=new Set(),nameTags=new Map();
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
@@ -10,6 +10,29 @@ function setTxt(e,s){if(e._v!==s){e._v=s;e.textContent=s;}}
 function setW(e,pct){const v=Math.round(clamp(pct,0,100));if(e._w!==v){e._w=v;e.style.width=v+'%';}}
 const fmt=n=>Math.round(n).toLocaleString('de-CH');
 
+/* Konturen in einem gemeinsamen Raster, ohne Icon-Font oder externes Laden. */
+function uiIcon(path){
+  const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
+  icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+  p.setAttribute('d',path);icon.append(p);return icon;
+}
+function menuIcons(){
+  const paths={
+    btnNew:'M5 3L20 12 5 21Z',
+    btnContinue:'M4 10a8 8 0 1 1 1 7M4 4v6h6M12 8v5l3 2',
+    btnVsSolo:'M5 7h14l3 11-3 1-4-4H9l-4 4-3-1ZM7 11h4M9 9v4M15 12h.1M18 10h.1',
+    multi:'M3 20v-3l3-3h6l3 3v3M6 6l3-2 3 2v4l-3 2-3-2ZM16 5l3 2v3l-3 2M17 14l4 3v3',
+    btnSkins:'M3 15V9l4-5h10l4 5v6l-4 5H7ZM3 10h18M7 14h10M12 14v6',
+    saves:'M4 3h13l4 4v14H4ZM8 3v7h8V3M8 21v-7h9v7',
+    btnProfile:'M4 4l8-2 8 2v9l-8 9-8-9ZM8 9l4 3 4-3',
+    scores:'M7 3h10v7l-5 5-5-5ZM7 5H3v4l5 3M17 5h4v4l-5 3M12 15v5M7 21h10',
+    controls:'M2 5h20v14H2ZM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8',
+    settings:'M3 6h4m5 0h9M3 12h11m5 0h2M3 18h2m5 0h11M7 4h5v4H7ZM14 10h5v4h-5ZM5 16h5v4H5Z'
+  };
+  for(const b of document.querySelectorAll('.mainnav button')){
+    b.prepend(uiIcon(paths[b.id||b.dataset.go]));
+  }
+}
 function initUI(){
   document.querySelectorAll('[id]').forEach(e=>{UI[e.id]=e;});
   WEAPON_ORDER.forEach((id,i)=>{
@@ -18,27 +41,100 @@ function initUI(){
     UI.slots.append(s);
   });
   document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{sfx('ui');showScreen(b.dataset.go);}));
-  document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>{sfx('ui');showScreen(menuRoot);}));
-  bindSettings();
+  document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>{sfx('ui');menuBack();}));
+  menuIcons();
+  bindSettings();document.body.classList.toggle('steady',SET.steady);
   mapCtx=UI.minimap.getContext('2d');
   mapBase=document.createElement('canvas');mapBase.width=WX;mapBase.height=WZ;
   mapBaseCtx=mapBase.getContext('2d');
   UI.importFile.addEventListener('change',()=>{
     const f=UI.importFile.files[0];
     UI.importFile.value='';
-    importSave(f,importSlot,ok=>{toast(ok?'Spielstand importiert':'Datei ist kein gültiger Spielstand');renderSaves();});
+    if(f)importSave(f,importSlot,(ok,err)=>{toast(ok?'Spielstand importiert':err||'Datei ist kein gültiger Spielstand');renderSaves();});
   });
 }
 function showScreen(name){
+  if(!name||state!=='paused')pausedFrame=false;
+  if(currentScreen==='multi'&&name!=='multi'&&NET.mode==='solo'&&NET.ws){
+    netClose();lanStopServing();NET.headless=false;setMpStatus('');
+  }
+  if(UI.confirmAction.open)UI.confirmAction.close();
+  currentScreen=name;
+  if(name&&QCOMM.open)closeQuickComm();
+  UI.hud.inert=!!name;
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('hidden',s.dataset.screen!==name));
   UI.menu.classList.toggle('hidden',!name);
+  UI.menu.classList.toggle('is-lobby',name!=='main'&&name!=='skins'&&state==='menu');
+  UI.menu.classList.toggle('is-loading',name==='loading');
   UI.menu.classList.toggle('is-main',name==='main');
+  UI.menu.classList.toggle('is-studio',name==='skins');
   if(name==='main'||name==='pause')menuRoot=name;
   if(name==='saves')renderSaves();
   if(name==='mode')renderModes();
+  if(name==='controls')showGuide(isTouchActive());
   if(name==='scores')renderScores();
   if(name==='main')refreshMain();
   if(name==='pause')refreshPause();
+  const screen=name&&UI.menu.querySelector('.screen:not(.hidden)');
+  if(screen){
+    screen.scrollTop=0;
+    for(const box of screen.querySelectorAll('.lan-body,.set-tab,#saveList,#scoreList,#dailyBody,#profBody,#roundReport'))box.scrollTop=0;
+    screen.tabIndex=-1;
+    screen.focus({preventScroll:true});
+  }
+}
+/* Dieselben Wege für Zurück, Escape und die Systemtaste auf Android. */
+function menuBack(){
+  if(UI.tRotate.open)return true;
+  if(NET.reconnEl){NET.reconnEl.querySelector('button').click();return true;}
+  if(UI.confirmAction.open){UI.confirmAction.close();return true;}
+  if(MOB.editing){closeTouchEditor(false);return true;}
+  if(QCOMM.open){closeQuickComm();return true;}
+  if(state==='playing'){if(NET.headless)lanHeadlessBack();else pauseGame();return true;}
+  switch(currentScreen){
+    case 'inventory':closeInventory();break;
+    case 'atlas':closeAtlas();break;
+    case 'pause':case 'expEnd':resumeGame();break;
+    case 'class':showScreen(PF.pickKind==='join'?'multi':'mode');break;
+    case 'mode':showScreen(modeKind==='host'?'multi':'main');break;
+    case 'vslobby':
+      if(VS_CFG.inMatch){showScreen(null);vsShowEndOverlay();}
+      else showScreen(VS_CFG.lobbyKind==='host'?'multi':'main');
+      break;
+    case 'message':UI.msgBtn.click();break;
+    case 'over':case 'loading':case 'relics':return true;
+    case null:return !!(isVs()&&VS.winner);
+    case 'main':return false;
+    default:showScreen(menuRoot);
+  }
+  return true;
+}
+function confirmAction(title,text,label,go,saveLabel,save){
+  const d=UI.confirmAction;
+  UI.confirmTitle.textContent=title;
+  UI.confirmText.textContent=text;
+  UI.confirmCancel.onclick=()=>d.close();
+  UI.confirmYes.textContent=label;
+  UI.confirmYes.onclick=()=>{d.close();go();};
+  UI.confirmSave.classList.toggle('hidden',!save);
+  UI.confirmSave.textContent=saveLabel||'';
+  UI.confirmSave.onclick=save?()=>{d.close();save();}:null;
+  d.showModal();
+}
+function quitRun(){
+  const suspend=rule('saves')==='suspend',host=NET.mode==='host';
+  const can=NET.mode!=='client'&&rule('saves')!=='none'&&!P.dead&&!G.over;
+  const slot=suspend?'run':'auto',last=can&&readSave(slot);
+  const leave=returnToTitle;
+  const hint=can?(suspend?'Unterbrechen sichert die Runde zum einmaligen Fortsetzen.':'Dein Fortschritt wird im automatischen Speicherplatz gesichert.')+
+    (last?' Dabei wird «'+saveSummary(last)+'» ersetzt.':'')+(G.waveState==='combat'?' Beim Laden beginnt die aktuelle Welle von vorn.':'')
+    :(NET.mode==='client'?'Du verlässt das laufende Spiel.':'Der aktuelle Fortschritt wird nicht gespeichert.');
+  confirmAction(NET.headless?'Server beenden?':'Zum Hauptmenü?',(host?'Damit endet die Sitzung für alle Spieler. ':'')+hint,can?'Ohne Speichern':'Verlassen',leave,
+    suspend?'Unterbrechen und verlassen':'Speichern und verlassen',can?()=>{if(saveGame(slot))leave();}:null);
+}
+function saveSummary(d){
+  const m=has(MODES,d.mode)?d.mode:'waves';
+  return (d.ext&&d.ext.daily?'Tageslauf':MODES[m].name)+' · '+(d.wave?(m==='expedition'?'Rang ':'Welle ')+d.wave:'Start');
 }
 function setHudVisible(v){UI.hud.classList.toggle('hidden',!v);}
 function showLoading(text){showScreen('loading');UI.loadText.textContent=text;UI.loadBar.value=0;}
@@ -52,20 +148,28 @@ function setMpStatus(text,isError){
   UI.mpStatus.classList.toggle('hidden',!text);
   UI.mpStatus.classList.toggle('alert-error',!!isError);
   UI.mpStatus.textContent=text||'';
+  if(text&&currentScreen==='multi')UI.mpStatus.scrollIntoView({block:'nearest'});
 }
-function latestSave(){
+function latestSave(forHost=false){
   let best=null;
-  for(const id of SAVE_IDS){const d=readSave(id);if(d&&(!best||d.ts>best.ts))best=d;}
+  for(const id of SAVE_IDS){const d=readSave(id);if(d&&!(forHost&&d.ext?.daily)&&(!best||d.ts>best.ts))best=d;}
   return best;
 }
 function refreshMain(){
-  UI.btnContinue.disabled=!latestSave();
-  UI.mainFoot.textContent='Version '+VERSION+' · '+(location.protocol==='file:'
-    ?'Lokale Datei – für Mehrspieler start-multiplayer.bat starten'
-    :'Server: '+location.host);
+  const last=latestSave();
+  UI.btnContinue.disabled=!last;
+  UI.btnContinue.title=last?saveSummary(last):'Noch kein Spielstand';
+  if(UI.continueInfo)UI.continueInfo.textContent=last?saveSummary(last):'Noch kein Spielstand';
+  UI.buildLabel.textContent='v'+VERSION;
+  UI.profileCount.textContent=MARK_SIGN+' '+fmt(PROF.marks);
+  UI.mainFoot.textContent=lanHasNative()?'Android  /  Offline & LAN':location.protocol==='file:'?'Offline  /  v'+VERSION:'LAN  /  '+location.host;
 }
 function refreshPause(){
   const mp=NET.mode!=='solo';
+  UI.btnSaveMenu.classList.toggle('hidden',NET.mode==='client'||rule('saves')==='none');
+  UI.btnSaveMenu.textContent=rule('saves')==='suspend'?'Runde unterbrechen':'Speichern';
+  UI.btnInv.disabled=P.dead;
+  UI.btnAtlas.classList.toggle('hidden',!!isVs());
   UI.pauseTitle.textContent=mp?'Menü – das Spiel läuft weiter':'Pause';
   UI.inviteBox.classList.toggle('hidden',NET.mode!=='host');
   if(NET.mode!=='host')return;
@@ -90,11 +194,12 @@ function bindSettings(){
   range('setDist','dist','vDist',v=>v+' m');
   UI.setScale.value=String(SET.scale);
   UI.setScale.addEventListener('change',()=>{SET.scale=clamp(+UI.setScale.value||1,.5,1);applySettings();onResize();});
-  for(const [id,key] of [['setBloom','bloom'],['setDrs','drs'],['setBob','bob'],['setAutosave','autosave'],['setAdsToggle','adsToggle'],['setLeftFire','leftFire'],['setVibrate','vibrate'],['setAdsFire','adsFire'],['setAimAssist','aimAssist']]){
+  for(const [id,key] of [['setBloom','bloom'],['setDrs','drs'],['setBob','bob'],['setSteady','steady'],['setAutosave','autosave'],['setAdsToggle','adsToggle'],['setLeftFire','leftFire'],['setVibrate','vibrate'],['setAdsFire','adsFire'],['setAimAssist','aimAssist']]){
     if(!UI[id])continue;
     UI[id].checked=SET[key];
     UI[id].addEventListener('change',()=>{
       SET[key]=UI[id].checked;applySettings();
+      if(key==='vibrate'&&SET.vibrate)mobVibe(12);
       if(key==='bloom'||key==='drs'){if(!SET.drs)drsScale=1;onResize();}
       if(key==='leftFire'&&typeof syncTouchUI==='function')syncTouchUI();
     });
@@ -129,36 +234,37 @@ function bindSettings(){
   UI.mpName.addEventListener('change',()=>{SET.name=cleanName(UI.mpName.value);UI.mpName.value=SET.name;saveSettings();});
   if(location.protocol.startsWith('http'))UI.mpAddr.value=location.host;
 }
-function applySettings(){applyVolume();saveSettings();}
+function applySettings(){document.body.classList.toggle('steady',SET.steady);applyVolume();saveSettings();}
 
 /* ---------- Spielstände und Bestenliste ---------- */
 function renderSaves(){
   const inGame=menuRoot==='pause';
   UI.savesHint.textContent=inGame
     ?'Im laufenden Spiel kannst du speichern. Zum Laden zuerst ins Hauptmenü wechseln.'
-    :'Spielstände liegen im Browser dieses Geräts. Mit Export/Import lassen sie sich als Datei sichern oder übertragen.';
+    :'Export und Import übertragen Spielstände zwischen Geräten.';
   UI.saveList.replaceChildren();
   const susp=inGame&&rule('saves')==='suspend';
-  if(susp)UI.savesHint.textContent='In diesem Modus gibt es keine freien Spielstände. «Unterbrechen» sichert die Runde; beim Fortsetzen wird der Stand gelöscht.';
+  if(susp)UI.savesHint.textContent='«Unterbrechen» sichert deine Runde für eine einmalige Fortsetzung. Es gibt einen gemeinsamen Platz für Hardcore und Tageslauf.';
   for(const id of SAVE_IDS){
     const d=readSave(id),row=el('div','saveRow'),info=el('div'),btns=el('div','row');
     if(id==='run'&&!d&&!susp)continue;                              /* unterbrochene Runde nur zeigen, wenn es eine gibt */
     info.append(el('b','',id==='auto'?'Automatischer Spielstand':(id==='run'?'Unterbrochene Runde':'Speicherplatz '+id)),
-      el('span','',d?MODES[has(MODES,d.mode)?d.mode:'waves'].name+' · Welle '+d.wave+' · '+fmt(d.score)+' Punkte · '+new Date(d.ts).toLocaleString('de-CH'):'leer'));
+      el('span','',d?saveSummary(d)+' · '+fmt(d.score)+' Punkte · '+new Date(d.ts).toLocaleString('de-CH'):'leer'));
     const add=(label,cls,fn)=>{const b=el('button','btn btn-sm '+cls,label);b.addEventListener('click',()=>{sfx('ui');fn();});btns.append(b);};
-    if(inGame&&!susp&&id!=='auto'&&id!=='run')add('Speichern','btn-primary',()=>{saveGame(id);renderSaves();});
-    if(susp&&id==='run')add('Unterbrechen','btn-primary',()=>{saveGame('run');renderSaves();});
+    const replace=fn=>d?confirmAction('Stand ersetzen?',saveSummary(d)+' · '+fmt(d.score)+' Punkte. Der bisherige Stand geht verloren.','Ersetzen',fn):fn();
+    if(inGame&&!susp&&id!=='auto'&&id!=='run')add('Speichern','btn-primary',()=>replace(()=>{saveGame(id);renderSaves();}));
+    if(susp&&id==='run')add('Unterbrechen','btn-primary',quitRun);
     if(!inGame&&d)add(id==='run'?'Fortsetzen':'Laden','btn-primary',()=>loadSlot(id));
     if(d&&id!=='run')add('Export','',()=>exportSave(id));
-    if(!inGame&&id!=='run')add('Import','',()=>{importSlot=id;UI.importFile.click();});
-    if(d)add('Löschen','btn-ghost',()=>{deleteSave(id);renderSaves();});
+    if(!inGame&&id!=='run')add('Import','',()=>replace(()=>{importSlot=id;UI.importFile.click();}));
+    if(d)add('Löschen','btn-ghost',()=>confirmAction('Stand löschen?',saveSummary(d)+' · '+fmt(d.score)+' Punkte. Löschen lässt sich nicht rückgängig machen.','Löschen',()=>{deleteSave(id);renderSaves();}));
     row.append(info,btns);UI.saveList.append(row);
   }
 }
 function makeTable(head,rows){
   const t=el('table','table table-sm'),th=el('tr');
   for(const h of head)th.append(el('th','',h));
-  t.append(th);
+  if(head.some(Boolean))t.append(th);
   for(const r of rows){
     const tr=el('tr');
     r.forEach((c,i)=>tr.append(el('td',i>0&&typeof c==='number'?'num':'',typeof c==='number'?fmt(c):String(c))));
@@ -175,6 +281,7 @@ function renderScores(){
 }
 function showGameOver(rank){
   const s=G.stats,acc=s.shots?Math.round(s.hits/s.shots*100):0,m=Math.floor(s.time/60),sec=Math.floor(s.time%60);
+  UI.btnRetry.classList.toggle('hidden',NET.mode!=='solo'||!G.over||!!G.daily||isVs());
   UI.overRank.textContent=rank?'Platz '+rank+' in der Bestenliste!':'';
   UI.overTitle.textContent=mod('overTitle','Game Over');
   UI.overStats.replaceChildren(makeTable(['',''],mod('overRows',[
@@ -186,6 +293,13 @@ function showGameOver(rank){
 }
 
 /* ---------- Meldungen ---------- */
+on('reset',()=>{
+  for(const h of hitDirs)h.el.remove();
+  hitDirs.length=0;
+  UI.killfeed.replaceChildren();UI.popups.replaceChildren();UI.dmgNums.replaceChildren();UI.toasts.replaceChildren();
+  UI.banner.classList.remove('show');UI.hitmarker.classList.remove('show');
+  slowT=mapT=0;
+});
 function popup(text,cls){
   if(!UI.popups)return;
   while(UI.popups.childElementCount>7)UI.popups.firstElementChild.remove();
@@ -195,7 +309,7 @@ function popup(text,cls){
   setTimeout(()=>d.remove(),1500);
 }
 function toast(text){
-  if(!UI.toasts)return;
+  if(!UI.toasts||NET.headless&&lanHeadlessNotice(text))return;
   const d=el('div','',text);
   UI.toasts.append(d);
   setTimeout(()=>d.remove(),3600);
@@ -297,7 +411,7 @@ function updateHUD(dt){
   setW(UI.hpFill,P.hp/maxHp()*100);setTxt(UI.hpText,Math.ceil(P.hp)+' / '+maxHp());
   setW(UI.armorFill,P.armor/maxArmor()*100);
   if(UI.armorText)setTxt(UI.armorText,Math.ceil(P.armor)+' / '+maxArmor());
-  const low=P.hp<30&&!P.dead?.3+.12*Math.sin(time*5):0;
+  const low=P.hp<30&&!P.dead?.3+(SET.steady?0:.12*Math.sin(time*5)):0;
   UI.vignette.style.opacity=String(Math.min(.95,vig+low));
   /* Zustandsfarbe über dem Bild: Feuer orange, Gift grün, Frost blau */
   const tint=P.dead?'':(P.burnT>0?'burn':(P.poisonT>0?'poison':(P.slowT>0?'slow':'')));
@@ -307,7 +421,8 @@ function updateHUD(dt){
   hudAbilities();
   hudPrompt();
   slowT-=hdt;
-  if(slowT<=0){slowT=.2;hudSlow();}
+  // Die aktive Leiste und die Modellansicht müssen im selben Bild wechseln.
+  if(slowT<=0||UI.slots._selection!==(build.on?build.mat:inv.cur)){slowT=.2;hudSlow();}
   mapT-=hdt;
   if(mapT<=0){mapT=isTouchActive()?.18:.1;drawMinimap();}
   hudNameTags();
@@ -321,9 +436,9 @@ function hudWeapon(){
   setTxt(UI.ammoRes,build.on||melee?'':(d.res===Infinity?'/ ∞':'/ '+inst.res));
   UI.reloadBar.style.opacity=W.reloading?'1':'0';
   if(W.reloading)setW(UI.reloadFill,(1-W.reloadT/W.reloadMax)*100);
-  setTxt(UI.weaponName,(inst.rar?RARITY[inst.rar].name+' · ':'')+d.name+(inst.lvl?' +'+inst.lvl:''));
-  UI.weaponName.style.color=RARITY[inst.rar].css;
-  setTxt(UI.weaponAffix,inst.affix?AFFIX[inst.affix].name+' – '+AFFIX[inst.affix].desc:'');
+  setTxt(UI.weaponName,build.on?BUILD_SHAPES[build.shape]+' · '+MAT_NAMES[BUILD_LIST[build.mat]]:(inst.rar?RARITY[inst.rar].name+' · ':'')+d.name+(inst.lvl?' +'+inst.lvl:''));
+  UI.weaponName.style.color=build.on?'var(--accent)':RARITY[inst.rar].css;
+  setTxt(UI.weaponAffix,!build.on&&inst.affix?AFFIX[inst.affix].name+' – '+AFFIX[inst.affix].desc:'');
   /* Visier-Overlay je Waffe; Kimme und Korn (iron) zeigt weiter das Fadenkreuz */
   const ads=d.ads,optic=ads&&ads.style!=='iron'&&!build.on,zoomed=optic?W.zoom:0,cls=optic?'s-'+ads.style:'';
   if(UI.scope._v!==cls){UI.scope._v=cls;UI.scope.className=cls;}
@@ -351,24 +466,38 @@ function hudAbilities(){
   setTxt(UI.hCell,PR.cell+' Zelle');UI.abCell.classList.toggle('cd',PR.cell<=0);
   UI.abLamp.classList.toggle('on',P.flashlight);
 }
+/* Nur bedienbare Ziele bekommen einen Touch-Knopf. Aus dem Wortlaut eines
+   Hinweises lässt sich nicht ableiten, ob eine laufende Aktion fertig ist. */
+function actionPrompt(input,label,desktop,touch,kind='tap'){
+  if(!input)return desktop;
+  input.label=label;input.kind=kind;
+  return touch;
+}
+function tapPrompt(input,label,text=label){
+  return actionPrompt(input,label,'E  '+text,text);
+}
 function hudPrompt(){
   let text='';
+  const input=isTouchActive()?MOB.hint:null;
+  if(input)input.kind=input.label='';
   if(P.dead)text=mod('deadPrompt',G.over?'':(P.respawnT===Infinity?'Ausgeschieden – du schaust zu':'Wiedereinstieg in '+Math.max(0,Math.ceil(P.respawnT))+' s'));
-  else if((text=promptExtra())){/* Hinweis eines Moduls */}
-  else if(look&&look.t<4.6&&getB(look.x,look.y,look.z)===B.CRATE)text='E  Kiste öffnen';
-  else if(look&&look.t<4.6&&getB(look.x,look.y,look.z)===B.SHRINE)text='E  Schrein berühren';
-  else if(look&&look.t<4.6&&getB(look.x,look.y,look.z)===B.VENDOR)text='E  Automat öffnen  ·  ◆ '+PR.shards;
+  else if((text=promptExtra(input))){/* Hinweis eines Moduls */}
+  else if(look&&look.t<4.6&&getB(look.x,look.y,look.z)===B.CRATE)text=tapPrompt(input,'Kiste öffnen');
+  else if(look&&look.t<4.6&&getB(look.x,look.y,look.z)===B.SHRINE)text=tapPrompt(input,'Schrein','Schrein berühren');
+  else if(look&&look.t<4.6&&getB(look.x,look.y,look.z)===B.VENDOR)text=tapPrompt(input,'Automat','Automat öffnen  ·  ◆ '+PR.shards);
   else if(W.aimThrow)text=isTouchActive()?'Loslassen: '+THROW[inv.thr].name+' werfen':'G loslassen: '+THROW[inv.thr].name+' werfen  ·  V wechseln';
   else if(state==='playing'&&!isPointerLocked()&&!isTouchActive())text='Ins Spiel klicken, um die Maus einzufangen';
   UI.prompt.classList.toggle('show',!!text);
+  UI.prompt.classList.toggle('interactive',!!input?.kind&&!W.aimThrow);
   if(text)setTxt(UI.prompt,text);
 }
-function promptExtra(){
-  for(const f of PROMPTS){const t=f();if(t)return t;}
+function promptExtra(input){
+  for(const f of PROMPTS){const t=f(input);if(t)return t;}
   return '';
 }
 /* seltener aktualisierte Teile: Waffenleiste, Bauleiste, Boss, Uhr, Punktetafel */
-function hudSlow(){
+function hudSlots(){
+  UI.slots._selection=build.on?build.mat:inv.cur;
   WEAPON_ORDER.forEach((id,i)=>{
     const s=UI.slots.children[i],w=inv.weapons[id];
     s.classList.toggle('own',!!w);s.classList.toggle('cur',id===inv.cur&&!build.on);
@@ -376,10 +505,27 @@ function hudSlow(){
   });
   UI.buildBar.classList.toggle('hidden',!build.on);
   UI.slots.classList.toggle('hidden',build.on);
-  if(build.on)renderBuildBar();
+  if(build.on){
+    UI.buildBar.classList.toggle('dv',!!rule('devices'));
+    renderBuildBar();
+  }
+  if(isTouchActive()&&!MOB.editing){
+    const bar=build.on?UI.buildBar.querySelector('.mats'):UI.slots;
+    const id=build.on?build.mat:inv.cur;
+    if(bar&&bar._active!==id){
+      const cur=bar.querySelector('.cur');
+      if(cur&&cur.offsetWidth){
+        bar._active=id;
+        bar.scrollLeft=cur.offsetLeft+(cur.offsetWidth-bar.clientWidth)/2;
+      }
+    }
+  }
+}
+function hudSlow(){
+  hudSlots();
   const boss=G.bossId?enemies.find(e=>e.id===G.bossId):null;
   UI.bossBar.classList.toggle('hidden',!boss);
-  if(boss){setW(UI.bossFill,boss.hp/boss.maxHp*100);setTxt(UI.bossName,ENEMY[boss.type].name.toUpperCase());}
+  if(boss){setW(UI.bossFill,boss.hp/boss.maxHp*100);setTxt(UI.bossName,enemyLabel(boss.type,boss.v,false).toUpperCase());}
   const h=(G.dayT*24+6)%24,day=Math.floor(G.stats.time/DAY_LENGTH)+1;
   setTxt(UI.hClock,'Tag '+day+' · '+String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*6)*10).padStart(2,'0')+' Uhr');
   setTxt(UI.hBiome,(BIOMES[P.biome]||BIOMES[0]).name);
@@ -414,13 +560,25 @@ function hudProgress(){
   }
 }
 function renderBuildBar(){
-  const sig=build.mat+'|'+build.shape+'|'+BUILD_LIST.map(b=>inv.mats[b]||0).join(',');
-  if(UI.buildBar._sig===sig)return;
-  UI.buildBar._sig=sig;
+  const list=BUILD_LIST.join(',');
+  if(UI.buildBar._list===list){
+    const mats=UI.buildBar.firstElementChild;
+    BUILD_LIST.forEach((b,i)=>{
+      const m=mats.children[i];
+      m.classList.toggle('cur',i===build.mat);
+      if(!m.classList.contains('dev')){
+        const n=inv.mats[b]||0;setTxt(m.firstElementChild,String(n));m.classList.toggle('none',!n);
+      }
+    });
+    setTxt(UI.buildBar.lastElementChild.querySelector('kbd'),BUILD_SHAPES[build.shape]);
+    return;
+  }
+  // Eine laufende Wischgeste beim Verbrauch von Material nicht unterbrechen.
+  UI.buildBar._list=list;
   const mats=el('div','mats');
   BUILD_LIST.forEach((b,i)=>{
     const n=inv.mats[b]||0,m=el('div','mat'+(i===build.mat?' cur':'')+(n?'':' none'));
-    m.append(el('b','',String(n)),(i+1)+' '+MAT_NAMES[b]);
+    m.append(el('b','',String(n)),el('span','mat-num',i<9?(i+1)+' ':''),MAT_NAMES[b]);
     mats.append(m);
   });
   const hint=el('div','hint');
@@ -482,12 +640,15 @@ function rebuildMinimap(){
   }
 }
 function mapMark(x,z){mapDirty.add(x+z*WX);}
-function drawMinimap(){
-  const c=mapCtx,S=150,k=1.7;
+function flushMapEdits(){
   if(mapDirty.size){
     for(const i of mapDirty){const x=i%WX,z=(i/WX)|0,col=mapColor(x,z);mapBaseCtx.fillStyle='rgb('+(col[0]|0)+','+(col[1]|0)+','+(col[2]|0)+')';mapBaseCtx.fillRect(x,z,1,1);}
     mapDirty.clear();
   }
+}
+function drawMinimap(){
+  const c=mapCtx,S=150,k=1.7;
+  flushMapEdits();
   c.save();
   c.clearRect(0,0,S,S);
   c.beginPath();c.arc(S/2,S/2,S/2-1,0,Math.PI*2);c.clip();
@@ -504,7 +665,7 @@ function drawMinimap(){
   for(const l of loot)if(l.k==='weapon')dot(l.x,l.z,RARITY[l.w.rar].css,4);
   for(const p of projs)if(p.kind==='supply')dot(p.x,p.z,'#ffd23f',7);
   for(const e of enemies){const b=ENEMY[e.type].boss;dot(e.x,e.z,b?'#ff5ac0':(e.elite?'#c77dff':'#ff3b30'),b?8:(e.type==='brute'?6:(e.type==='crawler'?3:4)));}
-  for(const o of NET.players.values())dot(o.x,o.z,'#4fe3ff',6);
+  if(!isVs())for(const o of NET.players.values())dot(o.x,o.z,'#4fe3ff',6);
   fire('minimap',dot,c,k);
   c.restore();
   c.fillStyle='#fff';c.strokeStyle='#000';c.lineWidth=1;

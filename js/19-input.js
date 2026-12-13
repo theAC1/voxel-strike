@@ -3,8 +3,9 @@
 let fireBufT=0,aimBufT=0,fireMask=0,aimMask=0,wheelAcc=0,wheelT=0,wheelCdT=0;
 let touchSeen=false,lastTouchT=0;
 let lockAt=0,mouseAvg=12;
+const touchPointer=window.matchMedia?.('(pointer: coarse)');
 function isTouchDevice(){
-  return (!!window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)||
+  return !!touchPointer?.matches||
     ('ontouchstart' in window&&(navigator.maxTouchPoints||0)>0&&Math.min(innerWidth,innerHeight)<=1024);
 }
 function isTouchActive(){
@@ -35,6 +36,8 @@ function lockPointer(){
 }
 function clearKeys(){
   for(const k in keys)keys[k]=false;
+  P.wantDash=false;P.jumpBuf=0;
+  if(MOB.ready)mobResetAll();
   fireMask=0;aimMask=0;firing=false;fireEdge=false;aiming=false;aimEdge=false;fireBufT=0;aimBufT=0;W.aimThrow=false;
   touchIn.f=0;touchIn.r=0;touchIn.sprint=false;
 }
@@ -57,7 +60,7 @@ function pauseGame(){
   if(isPointerLocked())document.exitPointerLock();
 }
 function resumeGame(){
-  if(state!=='paused')return;
+  if(state!=='paused'||UI.tRotate.open)return;
   state='playing';invOpen=false;
   showScreen(null);
   lockPointer();
@@ -128,13 +131,21 @@ function onMouseMove(e){
   if(sx||sy)applyLookDelta(sx,sy);
 }
 function onKeyDown(e){
+  if(UI.tRotate.open){if(e.code==='Escape')e.preventDefault();return;}
   const c=e.code;
-  if(c==='Tab'||c==='Space'||c.startsWith('Arrow')||c==='F1'||c==='F3')e.preventDefault();
-  if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'))return;
-  if(state==='playing'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(c.startsWith('Key')||c.startsWith('Digit')))e.preventDefault();
+  if(c==='Escape'&&!e.repeat){
+    if(menuBack())e.preventDefault();
+    return;
+  }
+  if(UI.confirmAction.open||MOB.editing||e.target?.matches?.('input,select,textarea,[contenteditable]'))return;
+  if(state!=='playing'){
+    if(!e.repeat&&((currentScreen==='inventory'&&c==='KeyI')||(currentScreen==='pause'&&c==='KeyP')||(currentScreen==='atlas'&&c==='KeyM')))menuBack();
+    return;
+  }
+  if(e.ctrlKey||e.metaKey||e.altKey||NET.headless)return;
+  if(c==='Tab'||c==='Space'||c.startsWith('Arrow')||c==='F1'||c==='F3'||c.startsWith('Key')||c.startsWith('Digit'))e.preventDefault();
   keys[c]=true;
-  if(invOpen&&state==='paused'&&!e.repeat&&(c==='KeyI'||c==='Escape')){closeInventory();return;}
-  if(state!=='playing'||e.repeat)return;
+  if(e.repeat)return;
   if(c.startsWith('Digit')){
     const n=(+c.slice(5)+9)%10;                                    /* 1–9 = Platz 0–8, 0 = Platz 9 */
     if(build.on){if(n>=0&&n<BUILD_LIST.length){build.mat=n;sfx('ui');}}
@@ -159,12 +170,13 @@ function onKeyDown(e){
     case 'KeyT':P.flashlight=!P.flashlight;sfx('ui');break;
     case 'Tab':setScoreboard(true);break;
     case 'Enter':if(isAuth()&&G.waveState==='inter')G.interT=Math.min(G.interT,.4);break;
-    case 'KeyP':case 'Escape':pauseGame();break;
+    case 'KeyP':pauseGame();break;
     default:if(has(KEYDOWN,c))KEYDOWN[c](e);
   }
 }
 function onKeyUp(e){
   keys[e.code]=false;
+  if(state!=='playing')return;
   if(e.code==='KeyF')stopGrapple();
   if(e.code==='KeyG')throwRelease();
   if(e.code==='KeyK')setFireSource(2,false);
@@ -210,6 +222,10 @@ function bindInput(){
   addEventListener('keydown',onKeyDown);
   addEventListener('keyup',onKeyUp);
   addEventListener('blur',clearKeys);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearKeys();});
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden){lastT=performance.now();return;}
+    clearKeys();
+    if(NET.mode==='solo'&&state==='playing')pauseGame();
+  });
   addEventListener('resize',onResize);
 }

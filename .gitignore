@@ -1,3 +1,4 @@
 tools/test/.out/
 android/build/
+android/.preview/
 dist/

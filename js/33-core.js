@@ -24,7 +24,7 @@ const CORE_UP={
   armor:{name:'Panzerung',desc:'+250 Leben für den Reaktor',cost:[60,120,200],hp:250},
   cap:{name:'Kapazität',desc:'+4 ⚡ Energie für Fallen und Türme',cost:[50,100,160],e:4},
   shield:{name:'Schutzschild',desc:'fängt in jeder Welle die ersten 150 Schaden ab',cost:[150]},
-  pulse:{name:'Notimpuls',desc:'einmal je Welle (Taste N): wirft Gegner im Umkreis von 12 m zurück und betäubt sie 2 s',cost:[120]}
+  pulse:{name:'Notimpuls',get desc(){return (isTouchActive()?'«Impuls» antippen':'N drücken')+' · Wirft einmal je Welle Gegner im Umkreis von 12 m zurück und betäubt sie 2 s';},cost:[120]}
 };
 const CORE_UP_ORDER=['armor','cap','shield','pulse'];
 const CORE_SIEGE=new Set(['walker','brute','bomber','crawler','shield','boss','queen','warden']);
@@ -295,6 +295,7 @@ on('respawn',()=>{
 /* ---------- Sieg und Niederlage ---------- */
 EV.coreWin=()=>{
   if(!rule('core')||state==='over'||state==='menu'||state==='loading')return;
+  if(NET.headless){CR.won=true;toast('Reaktor gehalten · Endlosrunde läuft');return;}
   coreUi();
   CR.won=true;CR.vict=true;
   invOpen=false;state='paused';clearKeys();stopGrapple();setScoreboard(false);
@@ -329,14 +330,14 @@ addMod('overRows',rows=>{
   rows.push(['Geräte am Ende',devs.size+turrets.size]);
   return rows;
 });
-addMod('startBanner',t=>rule('core')&&!G.wave?'Bauphase – B: Mauern, Fallen und Türme · E am Reaktor: Terminal':t);
+addMod('startBanner',t=>rule('core')&&!G.wave&&isTouchActive()?'Baue Deckung und schütze den Reaktor im Lager':rule('core')&&!G.wave?'Bauphase – B: Mauern, Fallen und Türme · E am Reaktor: Terminal':t);
 addMod('waveBanner',(t,w)=>{
   if(!coreOn())return t;
   const d=coreDirs(w),n=d.l.length;
   return t+' · '+(n===1?'eine Richtung':n+' Richtungen')+(d.boss>=0?' + Boss':'');
 });
 addMod('waveSub',t=>!coreOn()?t:(G.waveState==='inter'
-  ?'Bauphase · Angriff in '+Math.max(0,Math.ceil(G.interT))+' s'+(isAuth()?' · Enter = sofort (+◆)':'')
+  ?'Bauphase · Angriff in '+Math.max(0,Math.ceil(G.interT))+' s'+(isAuth()&&!isTouchActive()?' · Enter = sofort (+◆)':'')
   :'Angriff · '+(enemies.length+G.queue.length)+' Gegner übrig'));
 
 /* ---------- Netz und Spielstand ---------- */
@@ -371,8 +372,14 @@ INTERACT.push(()=>{
   if(CR.eT>=0&&time-CR.eT<CORE.tap&&state==='playing'&&!P.dead)openInventory('core');
   CR.eT=-1;
 };}
-PROMPTS.push(()=>coreLook()?'Reaktor '+Math.ceil(CR.hp)+' / '+CR.max+'  ·  E  Terminal «Kern»'+
-  (G.waveState==='inter'&&CR.hp<CR.max?'  ·  E halten: reparieren (1 Metall = '+CORE.fix+')':''):'');
+PROMPTS.push(input=>{
+  if(!coreLook())return '';
+  const info='Reaktor '+Math.ceil(CR.hp)+' / '+CR.max;
+  const damaged=G.waveState==='inter'&&CR.hp<CR.max;
+  return actionPrompt(input,'Terminal',info+'  ·  E  Terminal «Kern»'+
+    (damaged?'  ·  E halten: reparieren (1 Metall = '+CORE.fix+')':''),
+    info+(damaged?' · Tippen öffnet, halten repariert':' · Terminal öffnen'),'core');
+});
 function coreMarks(){
   const inter=G.waveState==='inter',w=coreNextWave(),sig=(inter?'i':'c')+w+'|'+worldSeed+'|'+CR.x+'|'+CR.z;
   if(CR.mkSig===sig)return;
@@ -409,7 +416,7 @@ on('hudSlow',()=>{
   const f=CR.max>0?CR.hp/CR.max:0,inter=G.waveState==='inter';
   setModeHud([
     {text:'REAKTOR  '+Math.ceil(CR.hp)+' / '+CR.max+(CR.sh>0?'  ·  Schild '+Math.ceil(CR.sh):''),bar:f,col:f<.3?'#ff5a4a':(f<.6?'#ffcf4a':'#4fe3ff')},
-    {text:(inter?'Bauphase':'Angriff')+'  ·  ⚡ '+devUsed()+' / '+devMax()+(CR.up.pulse&&!inter&&!CR.pu?'  ·  N = Notimpuls':'')}]);
+    {text:(inter?'Bauphase':'Angriff')+'  ·  ⚡ '+devUsed()+' / '+devMax()+(CR.up.pulse&&!inter&&!CR.pu?(isTouchActive()?'  ·  Impuls bereit':'  ·  N = Notimpuls'):'')}]);
 });
 on('minimap',(dot,c,k)=>{
   if(!coreOn())return;
@@ -488,7 +495,8 @@ INV_EXTRA.core={
     const inter=G.waveState==='inter',f=CR.max>0?clamp(CR.hp/CR.max,0,1):0,used=devUsed(),max=devMax(),w=coreNextWave();
     /* Reaktor */
     const s1=el('section','inv-sec'),h1=el('div','inv-sechead'),bar=el('div','core-bar'),fill=el('i'),stats=el('div','core-stats');
-    h1.append(el('h3','inv-sectitle','Reaktor'),el('div','inv-hint',inter?'Bauphase – E halten am Reaktor repariert (1 Metall = '+CORE.fix+' Leben)':'Angriff läuft – repariert wird erst in der Bauphase'));
+    const repair=isTouchActive()?'Am Reaktor «Terminal» gedrückt halten':'Am Reaktor E gedrückt halten';
+    h1.append(el('h3','inv-sectitle','Reaktor'),el('div','inv-hint',inter?repair+' (1 Metall = '+CORE.fix+' Leben)':'Angriff läuft – repariert wird erst in der Bauphase'));
     fill.style.width=(f*100).toFixed(1)+'%';
     if(f<.3)fill.classList.add('low');
     bar.append(fill,el('span','',Math.ceil(CR.hp)+' / '+CR.max+' Leben'+(CR.sh>0?' · Schild '+Math.ceil(CR.sh):'')));
@@ -518,7 +526,8 @@ INV_EXTRA.core={
     s3.append(h3,el('p','core-next',txt));
     /* Fallen und Türme */
     const s4=el('section','inv-sec'),h4=el('div','inv-sechead'),list=el('div','inv-list');
-    h4.append(el('h3','inv-sectitle','Fallen und Türme'),el('div','inv-hint','B = Baumodus · Tasten 4–9 · höchstens '+CORE.range+' m vom Reaktor'));
+    const buildHint=isTouchActive()?'«Bau» antippen und die Leiste wischen':'B = Baumodus · Tasten 4–9';
+    h4.append(el('h3','inv-sectitle','Fallen und Türme'),el('div','inv-hint',buildHint+' · höchstens '+CORE.range+' m vom Reaktor'));
     for(const k of DEV_ORDER){
       const D=DEVICES[k],row=el('div','inv-row core-dev'),info=el('div','inv-row-info');
       let cnt=k==='turret'?turrets.size:0;

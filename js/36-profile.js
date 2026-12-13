@@ -22,7 +22,7 @@ const CLS={key:'KeyZ',cost:40,rank:[0,0,60,120],rankCd:.8,lockWave:4,
   wallW:3,wallH:2,markT:8,markT3:12,markMul:1.25,markR:90,auraT:6,auraHps:8,auraR:5,auraR3:7,adrT:6,adrRate:1.3,adrMove:1.2};
 /* start/perk/abil = Texte für die Karten · abil.cd = Abklingzeit in s · abil.r3 = Verstärkung auf Rang 3 · free = ohne Marken wählbar */
 const CLASSES={
-  rekrut:{name:'Rekrut',tag:'RK',css:'#c3ccd6',free:true,start:'Hacke, Pistole, Granaten – wie bisher',perk:'keiner: Start und Regeln wie bisher',abil:null},
+  rekrut:{name:'Rekrut',tag:'RK',css:'#c3ccd6',free:true,start:'Hacke, Pistole und Granaten',perk:'Standardausrüstung ohne Klassenbonus',abil:null},
   pionier:{name:'Pionier',tag:'PI',css:'#ffb347',free:true,start:'1 Geschütz, 1 Baupaket',perk:'baut 50 % schneller ab · Geräte kosten 20 % weniger Splitter',
     abil:{name:'Sofort-Barrikade',short:'Barrikade',cd:45,desc:'eine Wand 3 × 2 aus Stein vor dir',r3:'die Wand ist aus Metall'}},
   sniper:{name:'Scharfschütze',tag:'SC',css:'#7fd4ff',start:'Präzisionsgewehr',perk:'+15 % Kopfschuss-Schaden · Visier wackelt nicht',
@@ -129,7 +129,7 @@ function profBlank(){return {v:1,marks:0,total:0,cls:'rekrut',col:-1,un:{},cnt:{
 const PROF=profBlank();
 /* Laufzeitzustand. next = gewählte Klasse, bis der Lauf beginnt · earn = unbezahlte Zähler des Laufs · run = Zähler für Erfolge je Runde
    pc = Klassen der Mitspieler: id -> [Index in CLASS_ORDER, Farbe] · host = Host: letzte Fähigkeiten je Spieler · packs = Bits der Relikt-Pakete */
-const PF={next:null,nextT:0,fresh:false,dirty:false,hold:false,carry:false,saveT:0,rid:'',earn:[0,0,0,0],bill:null,achRun:[],
+const PF={inspect:null,next:null,nextT:0,fresh:false,dirty:false,hold:false,carry:false,saveT:0,rid:'',earn:[0,0,0,0],bill:null,achRun:[],
   run:{bio:0,fl:0,tur:0,hw:0,wn:0},sb:0,sm:0,sl:0,bf:{},gl:0,kid:0,dc:0,adr:false,wasClient:false,
   pc:new Map(),host:new Map(),auras:[],packs:0,tab:'classes',sel:'rekrut',pickKind:'solo',pickMode:'waves',keyLabel:'Y',hud:null};
 PR.cls='rekrut';PR.ablCd=0;
@@ -153,16 +153,31 @@ const profData=()=>JSON.parse(JSON.stringify(PROF));
 function profSet(o){for(const k in PROF)delete PROF[k];Object.assign(PROF,o||profBlank());}
 function profLoad(){profSet(profClean(lsGet(LS.prof)));PF.dirty=false;}
 function profSave(){
-  PF.dirty=false;PF.saveT=3;
-  return PF.hold?false:lsSet(LS.prof,PROF);
+  PF.saveT=3;
+  if(PF.hold)return false;
+  const ok=lsSet(LS.prof,PROF);
+  PF.dirty=!ok;
+  return ok;
 }
 function profReset(){profSet(null);PF.dirty=false;try{localStorage.removeItem(LS.prof);}catch(e){console.warn('Löschen fehlgeschlagen:',e.message);}}
 /* Datei: {app:'voxel-strike',kind:'profil',profile:{…}} – beim Import genügt auch ein Spielstand mit dem Feld profile */
-const profExportText=()=>JSON.stringify({app:'voxel-strike',kind:'profil',ts:Date.now(),profile:PROF});
+const profExportText=()=>JSON.stringify({app:'voxel-strike',kind:'profil',ts:Date.now(),profile:PROF,cosmetics:cosData()});
 function profImport(x){
   const o=profClean(x&&typeof x==='object'&&!Array.isArray(x)&&x.profile!==undefined?x.profile:x);
-  if(!o)return false;
-  profSet(o);profSave();
+  const cosmetics=x?.cosmetics===undefined?null:cosClean(x.cosmetics);
+  if(!o||PF.hold||(x?.cosmetics!==undefined&&!cosmetics))return false;
+  // Ein älteres Profil ohne Sammlung lässt die lokalen Freischaltungen stehen.
+  const old=cosmetics&&lsGet(LS_COS);
+  if(cosmetics&&!lsSet(LS_COS,cosmetics))return false;
+  if(!lsSet(LS.prof,o)){
+    if(cosmetics){
+      if(old)lsSet(LS_COS,old);
+      else try{localStorage.removeItem(LS_COS);}catch(e){}
+    }
+    return false;
+  }
+  if(cosmetics)Object.assign(COS,cosmetics);
+  profSet(o);PF.dirty=false;PF.saveT=3;
   return true;
 }
 function profImportText(s){
@@ -170,26 +185,20 @@ function profImportText(s){
   try{x=JSON.parse(String(s));}catch(e){return false;}
   return profImport(x);
 }
-function profExportFile(){
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([profExportText()],{type:'application/json'}));
-  a.download='voxel-strike-profil.json';
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
-}
+function profExportFile(){downloadJson('voxel-strike-profil.json',profExportText());}
 function profImportFile(file,cb){
   if(!file||file.size>1e6){cb(false);return;}
   const r=new FileReader();
-  r.onerror=()=>cb(false);
+  r.onerror=r.onabort=()=>cb(false);
   r.onload=()=>cb(profImportText(r.result));
-  r.readAsText(file);
+  try{r.readAsText(file);}catch(e){cb(false);}
 }
-on('export',d=>{if(PF.carry&&d&&typeof d==='object')d.profile=profData();});
+on('export',d=>{if(PF.carry&&d&&typeof d==='object'){d.profile=profData();d.cosmetics=cosData();}});
 on('import',d=>{
   if(!d||typeof d!=='object'||d.profile===undefined)return;
-  const p=d.profile;
-  delete d.profile;                                                 /* das Profil gehört nicht in den Speicherplatz */
-  if(PF.carry)toast(profImport({profile:p})?'Profil aus der Datei übernommen':'Das Profil in der Datei ist beschädigt – deines bleibt');
+  const p=d.profile,cosmetics=d.cosmetics;
+  delete d.cosmetics;delete d.profile;                                                 /* das Profil gehört nicht in den Speicherplatz */
+  if(PF.carry)toast(profImport({profile:p,cosmetics})?'Profil aus der Datei übernommen':'Das Profil in der Datei ist beschädigt – deines bleibt');
 });
 
 /* ---------- Besitz, Kauf, Zähler, Erfolge ---------- */
@@ -239,7 +248,11 @@ function cntMax(k,v){if(v>(PROF.cnt[k]||0)){PROF.cnt[k]=Math.min(1e9,v);PF.dirty
 function cntBit(k,i){if(i>=0&&i<30&&!((PROF.cnt[k]|0)&(1<<i))){PROF.cnt[k]=(PROF.cnt[k]|0)|(1<<i);PF.dirty=true;achCheck(k);}}
 
 /* ---------- Abrechnung ---------- */
-const newRid=()=>(Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36)).slice(-10);
+/* Auch mehrere Runden im selben Zeitstempel und identische Spiel-Seeds sicher trennen.
+   Zwölf Zeichen bleiben mit bisherigen Spielstand- und Profilformaten kompatibel. */
+const runPrefix=crypto.getRandomValues(new Uint32Array(1))[0].toString(36).padStart(7,'0');
+let runSerial=0;
+const newRid=()=>runPrefix+(++runSerial).toString(36).padStart(5,'0');
 /* Schreibt gut, was dieser Lauf seit der letzten Abrechnung verdient hat. Mehrfach aufrufbar: PROF.paid hält den Stand je Lauf */
 function profSettle(){
   if(!PF.rid)return 0;
@@ -338,16 +351,26 @@ on('startKit',()=>{
 on('start',fromSave=>{
   if(!fromSave&&PF.fresh&&cls('storm'))P.armor=Math.min(maxArmor(),CLS.armor);
   PF.fresh=false;
-  PF.sb=G.stats.built;PF.sm=G.stats.mined;PF.sl=G.stats.looted;PF.bf={};
+  PF.sb=G.stats.built;PF.sm=G.stats.mined;PF.sl=G.stats.looted;PF.bf=fromSave?{...PR.buffs}:{};
   if(NET.mode==='client')request('cls',{c:CLASS_ORDER.indexOf(PR.cls),col:PROF.col});
 });
-on('save',o=>{o.prof={c:PR.cls,cd:Math.round(PR.ablCd),id:PF.rid,e:PF.earn.slice(),r:[PF.run.bio,PF.run.fl,PF.run.tur]};});
+on('save',o=>{
+  o.prof={c:PR.cls,cd:PR.ablCd,id:PF.rid,e:PF.earn.slice(),r:[PF.run.bio,PF.run.fl,PF.run.tur]};
+  if(cls('storm')){o.prof.adr=PR.buffs.adren||0;o.prof.dc=Math.max(0,PF.dc);}
+});
 on('restore',o=>{
   const s=o.prof;
   PR.cls='rekrut';PF.fresh=false;                                   /* ein Stand ohne Klasse (älter als dieses Modul) ist ein Rekrut */
   if(!s||typeof s!=='object'||Array.isArray(s))return;
   if(has(CLASSES,s.c))PR.cls=s.c;
-  PR.ablCd=clamp(+s.cd||0,0,120);
+  PR.ablCd=clamp(saveNumber(s.cd),0,120);
+  if(cls('storm')){
+    PF.dc=clamp(saveNumber(s.dc),0,dashCdMax());
+    if(Number.isFinite(s.adr)&&s.adr>0){
+      PR.buffs.adren=Math.min(CLS.adrT,s.adr);
+      PF.adr=true;
+    }
+  }
   if(typeof s.id==='string'&&/^[a-z0-9]{4,12}$/.test(s.id))PF.rid=s.id;
   if(Array.isArray(s.e))for(let i=0;i<4;i++)PF.earn[i]=clamp(s.e[i]|0,0,99999);
   if(Array.isArray(s.r)){PF.run.bio=(s.r[0]|0)&255;PF.run.fl=clamp(s.r[1]|0,0,9999);PF.run.tur=s.r[2]?1:0;}
@@ -516,6 +539,7 @@ EV.cls=d=>{
   for(let i=0;i+2<d.l.length&&i<48;i+=3)if((d.l[i]|0)!==NET.id)PF.pc.set(d.l[i]|0,[validCls(d.l[i+1]),validCol(d.l[i+2])]);
 };
 on('playerJoin',()=>emitEv('cls',{l:clsList()}));
+on('rejoin',()=>request('cls',{c:CLASS_ORDER.indexOf(PR.cls),col:PROF.col}));
 on('playerLeave',id=>{PF.pc.delete(id);PF.host.delete(id);emitEv('cls',{l:clsList()});});
 const anyClass=()=>PR.cls!=='rekrut'||[...PF.pc.values()].some(q=>q[0]>0);
 addMod('playerCol',(col,p)=>{const q=p&&PF.pc.get(p.id);return q&&COLORS[q[1]]?COLORS[q[1]].rgb:col;});
@@ -559,7 +583,7 @@ on('update',dt=>{
   if(PF.dc>0)PF.dc-=dt;
   if(PF.adr&&!(PR.buffs.adren>0)){PF.adr=false;popup('Adrenalin endet','warn');}
   const n=relic('magnet');
-  if(n&&!P.dead)relicMagnet(n,dt);
+  if(!NET.headless&&n&&!P.dead)relicMagnet(n,dt);
   /* Heilfelder: jeder heilt sich selbst, solange er darin steht */
   for(let i=PF.auras.length-1;i>=0;i--){
     const a=PF.auras[i];
@@ -657,16 +681,34 @@ function clsCard(c,pick,after){
   card.append(head,clsLine('Start',C.start),clsLine('Vorteil',C.perk));
   card.append(clsLine(a?a.name:'Fähigkeit',a?a.desc+' · alle '+Math.round(a.cd*(rk>=2?CLS.rankCd:1))+' s'+(rk>=3?' · '+a.r3:''):'keine Sonderfähigkeit'));
   const foot=el('div','cls-foot');
-  if(!open)foot.append(buyBtn('cls_'+c,'Freischalten',after));
+  if(!open){
+    const buy=buyBtn('cls_'+c,'Freischalten',()=>{
+      if(pick){PF.sel=c;PF.inspect=null;}
+      after();
+    });
+    buy.setAttribute('aria-label',C.name+' freischalten für '+UNLOCK_BY['cls_'+c].cost+' Marken');
+    foot.append(buy);
+  }
   else if(pick)foot.append(el('span','cls-state',PF.sel===c?'gewählt':'wählen'));
   else if(a&&rk<3)foot.append(buyBtn('rank'+(rk+1)+'_'+c,'Rang '+(rk+1),after),el('span','cls-next',rk===1?'Abklingzeit −20 %':a.r3));
   else foot.append(el('span','cls-state',a?'höchster Rang':'immer verfügbar'));
   card.append(foot);
-  if(pick&&open){
-    card.tabIndex=0;card.setAttribute('role','button');
-    const sel=()=>{if(PF.sel!==c){PF.sel=c;sfx('ui');after();}};
-    card.addEventListener('click',e=>{if(!(e.target instanceof Element&&e.target.closest('button')))sel();});
-    card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sel();}});
+  if(pick){
+    const target=open?card:head;
+    target.tabIndex=0;target.setAttribute('role','button');
+    target.setAttribute('aria-pressed',String((PF.inspect||PF.sel)===c));
+    target.setAttribute('aria-label',C.name+(open?' wählen':' ansehen'));
+    if(PF.inspect===c)card.classList.add('cls-inspect');
+    const sel=()=>{
+      if((PF.inspect||PF.sel)===c)return;
+      PF.inspect=open?null:c;
+      if(open)PF.sel=c;
+      sfx('ui');after();
+      const current=$('clsList').children[CLASS_ORDER.indexOf(c)];
+      (open?current:current.querySelector('.cls-head')).focus({preventScroll:true});
+    };
+    target.addEventListener('click',sel);
+    target.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sel();}});
   }
   return card;
 }
@@ -692,7 +734,7 @@ function colorRow(after){
 function profTabClasses(body){
   const grid=el('div','cls-grid');
   for(const c of CLASS_ORDER)grid.append(clsCard(c,false,profRender));
-  body.append(el('p','muted','Die Klasse wählst du vor jeder Runde. Sie bestimmt Startausrüstung, einen Vorteil und die Sonderfähigkeit auf der Taste '+PF.keyLabel+'.'),
+  body.append(el('p','muted','Jede Klasse bringt eigene Ausrüstung, einen Vorteil und eine Sonderfähigkeit mit.'+(isTouchActive()?'':' Aktiviere sie mit '+PF.keyLabel+'.')),
     grid,el('h3','prof-sub','Farbe der Figur im Mehrspieler'),colorRow(profRender));
 }
 function profTabUnlocks(body){
@@ -730,7 +772,7 @@ function profRender(){
     const b=el('button','prof-tab'+(PF.tab===t[0]?' on':''),t[1]);
     b.type='button';
     if(t[0]==='ach')b.append(el('span','prof-badge',ACHIEVEMENTS.filter(a=>PROF.ach[a.id]).length+'/'+ACHIEVEMENTS.length));
-    b.addEventListener('click',()=>{if(PF.tab!==t[0]){PF.tab=t[0];sfx('ui');profRender();}});
+    b.addEventListener('click',()=>{if(PF.tab!==t[0]){PF.tab=t[0];sfx('ui');profRender();body.scrollTop=0;}});
     return b;
   }));
   const w=el('div','prof-x prof-x-'+PF.tab);
@@ -751,6 +793,10 @@ function renderClassScreen(){
   $('clsTitle').textContent='Klasse wählen';
   $('clsSub').textContent=(k==='join'?'Beitritt zum Spiel des Hosts':(k==='host'?m+' · gehostetes Spiel':m+' · Einzelspieler'))+'  ·  '+MARK_SIGN+' '+fmt(PROF.marks)+' Marken';
   list.replaceChildren(...CLASS_ORDER.map(c=>clsCard(c,true,renderClassScreen)));
+  const details=$('clsDetails'),preview=PF.inspect||PF.sel;
+  const source=list.children[CLASS_ORDER.indexOf(preview)];
+  details.style.setProperty('--cc',CLASSES[preview].css);
+  details.replaceChildren(...Array.from(source.querySelectorAll('.cls-line'),n=>n.cloneNode(true)));
   const cols=$('clsCols');
   cols.classList.toggle('hidden',k==='solo');
   if(k!=='solo')cols.replaceChildren(el('h3','prof-sub','Farbe deiner Figur'),colorRow(renderClassScreen));
@@ -758,7 +804,7 @@ function renderClassScreen(){
 }
 function openClassScreen(kind,mode){
   PF.pickKind=kind==='host'||kind==='join'?kind:'solo';PF.pickMode=has(MODES,mode)?mode:'waves';
-  PF.sel=classOpen(PROF.cls)?PROF.cls:'rekrut';
+  PF.inspect=null;PF.sel=classOpen(PROF.cls)?PROF.cls:'rekrut';
   renderClassScreen();
   showScreen('class');
 }
@@ -783,10 +829,11 @@ function profInitUi(){
   const mb=el('button','btn btn-lg','Profil');
   mb.type='button';mb.id='btnProfile';
   mb.addEventListener('click',()=>{sfx('ui');openProfile();});
-  nav.insertBefore(mb,nav.querySelector('[data-go=scores]'));
+  const count=el('small');count.id='profileCount';mb.append(count);
+  nav.insertBefore(mb,$('btnSkins'));
   /* Bildschirm «Profil» */
   const sec=el('section','screen hidden'),pane=el('div','card pane prof-pane'),cb=el('div','card-body'),head=el('header','prof-head');
-  sec.dataset.screen='profile';
+  sec.dataset.screen='profile';sec.classList.add('sheet');
   const marks=el('div','prof-marks'),mk=el('b'),last=el('span'),tabs=el('nav','prof-tabs'),body=el('div'),foot=el('div','row end');
   mk.id='profMarks';last.id='profLast';tabs.id='profTabs';body.id='profBody';
   marks.append(el('i','',MARK_SIGN),mk,el('small','','Marken'),last);
@@ -796,10 +843,10 @@ function profInitUi(){
   file.addEventListener('change',()=>{
     const f=file.files[0];
     file.value='';
-    profImportFile(f,ok=>{toast(ok?'Profil importiert':'Datei enthält kein gültiges Profil');profRender();});
+    if(f)profImportFile(f,ok=>{toast(ok?'Profil importiert':'Import fehlgeschlagen · Datei oder Speicherplatz prüfen');profRender();});
   });
   back.dataset.back='';
-  foot.append(profBtn('Profil exportieren','',()=>{sfx('ui');profExportFile();}),profBtn('Profil importieren','',()=>{sfx('ui');file.click();}),file,el('span','prof-gap'),back);
+  foot.append(profBtn('Profil exportieren','',()=>{sfx('ui');profExportFile();}),profBtn('Profil importieren','',()=>confirmAction('Profil ersetzen?','Beim Import werden deine Marken, Klassen, Erfolge und gegebenenfalls die Sammlung durch das gewählte Profil ersetzt.','Datei wählen',()=>file.click())),file,el('span','prof-gap'),back);
   cb.append(head,tabs,body,foot);pane.append(cb);sec.append(pane);menu.append(sec);
   /* Bildschirm «Klasse wählen» */
   const cs=el('section','screen hidden'),cp=el('div','card pane prof-pane'),cc=el('div','card-body'),ct=el('h2','card-title'),sub=el('p','muted'),
@@ -808,13 +855,12 @@ function profInitUi(){
   go.addEventListener('click',classGo);
   cf.append(profBtn('Zurück','',()=>{sfx('ui');showScreen(PF.pickKind==='join'?'multi':'mode');}),go);
   cf.firstElementChild.className='btn';
-  cc.append(ct,sub,cl,co,cf);cp.append(cc);cs.append(cp);menu.append(cs);
+  const details=el('div');details.id='clsDetails';
+  details.setAttribute('aria-live','polite');
+  cc.append(ct,sub,cl,details,co,cf);cp.append(cc);cs.append(cp);menu.append(cs);
   /* Gäste wählen vor dem Beitritt: dieser Hörer sitzt vor dem von bindMenu() */
   const bj=$('btnJoin');
   if(bj)bj.addEventListener('click',e=>{e.stopImmediatePropagation();sfx('ui');openClassScreen('join');},true);
-  /* Verlassen über das Pausenmenü rechnet ab, bevor die Seite neu lädt */
-  const bq=$('btnQuit');
-  if(bq)bq.addEventListener('click',()=>{if(state!=='menu'&&!G.over)profSettle();},true);
   /* Spielstände: Schalter «Profil mitnehmen» für Export und Import */
   const sl=$('saveList');
   if(sl){
@@ -822,7 +868,7 @@ function profInitUi(){
     box.type='checkbox';box.id='profCarry';
     box.addEventListener('change',()=>{PF.carry=box.checked;});
     lab.id='profCarryRow';
-    lab.append(el('span','','Profil mitnehmen: Export legt es in die Datei, Import übernimmt es daraus'),box);
+    lab.append(el('span','','Profil und Sammlung beim Export und Import mitnehmen'),box);
     sl.parentNode.insertBefore(lab,sl);
   }
   /* Steuerung */

@@ -1,7 +1,7 @@
 'use strict';
 /* ============================================================
    VOXEL STRIKE – LAN-Server (ohne Abhängigkeiten)
-   - liefert das Spiel per HTTP aus (nur index.html, js/, css/, vendor/)
+   - liefert das Spiel per HTTP aus (Spielseite, Skripte, Styles, Manifest und Grafiken)
    - leitet WebSocket-Nachrichten zwischen Host und Mitspielern weiter
    Start:  node server.js      (Port ändern: PORT=9000 node server.js)
    ============================================================ */
@@ -14,9 +14,12 @@ const MAX_BACKLOG=24*1024*1024;      /* Sendestau, ab dem ein Client getrennt wi
 const HARD_MAX_PLAYERS=16;
 const WS_GUID='258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg'};
-const ALLOWED=/^\/(index\.html|manifest\.webmanifest|icon\.svg|js\/[\w.-]+\.js|css\/[\w.-]+\.css|vendor\/[\w.-]+\.css|assets\/[\w.-]+\.(webp|png|jpg))$/;
+const ALLOWED=/^\/(index\.html|manifest\.webmanifest|icon\.svg|js\/[\w.-]+\.js|css\/[\w.-]+\.css|vendor\/[\w.-]+\.css|assets\/[\w.-]+\.(webp|png|jpg|svg))$/;
 
 const clients=new Map();             /* id -> Verbindung */
+/* Eine unterbrochene Verbindung darf für eine Minute ihre ID zurückholen.
+   Der Schlüssel geht nur an diesen Gast und gilt ausschliesslich in diesem Raum. */
+const returning=new Map();
 let host=null,nextId=2,maxPlayers=6,hostHeadless=false;
 const log=msg=>process.stdout.write('['+new Date().toLocaleTimeString('de-CH')+'] '+msg+'\n');
 const cleanName=n=>((typeof n==='string'?n:'').replace(/[^\p{L}\p{N} _.-]/gu,'').trim().slice(0,14))||'Spieler';
@@ -150,11 +153,23 @@ function register(c,m){
     log(c.name+(hostHeadless?' startet Dedizierten Server':' hostet ein Spiel')+' (max '+maxPlayers+' Spieler)');
   }else if(m.t==='join'){
     if(!host){send(c,{t:'error',msg:'Auf diesem Server läuft noch kein Spiel. Der Host muss zuerst «Spiel hosten» wählen.'});return;}
+    const key=typeof m.resume==='string'?m.resume:'';
+    if(key){
+      // Eine halb offene Verbindung kann beim neuen Verbindungsaufbau noch im Raum hängen.
+      for(const old of clients.values())if(old.resume===key){drop(old,'neu verbunden');break;}
+    }
+    const seat=returning.get(key);
+    if(key&&(!seat||seat.until<=Date.now()||!host)){
+      returning.delete(key);
+      send(c,{t:'error',expired:true,msg:'Deine Partie ist nicht mehr verfügbar.'});return;
+    }
     const active=Math.max(0,clients.size-(hostHeadless?1:0));
     if(active>=maxPlayers){send(c,{t:'error',msg:'Das Spiel ist voll ('+maxPlayers+' Spieler).'});return;}
-    c.role='client';c.id=nextId++;c.name=cleanName(m.name);
+    c.role='client';c.id=seat?seat.id:nextId++;c.name=cleanName(m.name);
+    c.resume=key||crypto.randomBytes(24).toString('hex');
+    returning.delete(key);
     clients.set(c.id,c);
-    send(c,{t:'joined',id:c.id});
+    send(c,{t:'joined',id:c.id,resume:c.resume});
     send(host,{t:'join',from:c.id,name:c.name});
     log(c.name+' ist beigetreten ('+clients.size+' Spieler)');
   }
@@ -171,9 +186,11 @@ function drop(c,why){
       o.gone=true;
       o.socket.end(frame(JSON.stringify({t:'hostgone'}),1));
     }
-    clients.clear();nextId=2;
+    clients.clear();returning.clear();nextId=2;
   }else if(c.role==='client'){
     clients.delete(c.id);
+    returning.set(c.resume,{id:c.id,until:Date.now()+60000});
+    if(returning.size>64)returning.delete(returning.keys().next().value);
     log(c.name+' hat das Spiel verlassen ('+why+')');
     if(host)send(host,{t:'leave',from:c.id});
   }
@@ -193,11 +210,11 @@ server.on('error',err=>{
     :'Serverfehler: '+err.message+'\n');
   process.exit(1);
 });
-server.listen(PORT,'0.0.0.0',()=>{
+server.listen(PORT,process.env.VOXEL_BIND||'0.0.0.0',()=>{
   const urls=lanUrls();
   process.stdout.write('\n  VOXEL STRIKE – LAN-Server läuft\n\n  Host (dieser PC):   http://localhost:'+PORT+'\n');
   process.stdout.write(urls.length?'  Mitspieler im Netz: '+urls.join('\n                      ')+'\n':'  Keine Netzwerkadresse gefunden – ist der PC mit dem LAN/WLAN verbunden?\n');
-  process.stdout.write('\n  Im Spiel: Mehrspieler -> «Neues Spiel hosten». Mitspieler öffnen die Adresse und wählen «Beitreten».\n  Fragt die Windows-Firewall nach, den Zugriff für private Netzwerke erlauben.\n  Beenden mit Strg+C.\n\n');
+  process.stdout.write('\n  Im Spiel: Mehrspieler -> «Koop hosten» oder «Arena hosten». Mitspieler öffnen die Adresse und wählen «Beitreten».\n  Fragt die Windows-Firewall nach, den Zugriff für private Netzwerke erlauben.\n  Beenden mit Strg+C.\n\n');
   if(process.env.VS_OPEN==='1'&&process.platform==='win32'){
     require('child_process').exec('start "" http://localhost:'+PORT,err=>{if(err)log('Browser konnte nicht geöffnet werden');});
   }

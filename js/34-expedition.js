@@ -39,21 +39,21 @@ const RANKS=[{rep:0,text:'Nest, Kopfgeld'},{rep:3,text:'Kristall bergen, Tränke
   {rep:12,text:'Funkmasten, Gefahrenstufe 3'},{rep:18,text:'Abschlussauftrag'}];
 const rankOf=rep=>{let r=1;RANKS.forEach((q,i)=>{if(rep>=q.rep)r=i+1;});return r;};
 const RESOURCES={
-  dust: {name:'Kristallstaub',css:'#7fd8ff',col:[.50,.85,1],src:'Kristalle abbauen (Höhlen, Fels, Pilzwald)'},
+  dust: {name:'Kristallstaub',css:'#7fd8ff',col:[.50,.85,1],src:'Kristalle in Höhlen, Fels und Pilzwald oder Kristall-Gegner'},
   ember:{name:'Glutstein',    css:'#ff8a3d',col:[1,.50,.15],src:'Basalt neben Lava, Glut-Gegner (Aschland)'},
   frost:{name:'Frostkern',    css:'#bfe9ff',col:[.75,.92,1],src:'Eisblöcke, Frost-Gegner (Schneeland)'},
   gland:{name:'Giftdrüse',    css:'#9be04a',col:[.6,.9,.3], src:'Gift-Gegner (Sumpf, Pilzwald)'},
   fiber:{name:'Kaktusfaser',  css:'#c9d86a',col:[.78,.84,.42],src:'Kakteen, Dünen-Gegner (Wüste)'},
-  resin:{name:'Harz',         css:'#e0a040',col:[.88,.62,.25],src:'Baumstämme im Herbstwald'}
+  resin:{name:'Harz',         css:'#e0a040',col:[.88,.62,.25],src:'Baumstämme im Herbstwald oder Goldlaub-Gegner'}
 };
 const RES_ORDER=Object.keys(RESOURCES);
-const RES_VARIANT=['','frost','fiber','ember','gland'];             /* Rohstoff je Gegner-Variante (Index wie VARIANTS) */
+const RES_VARIANT=['','frost','fiber','ember','gland','dust','resin'];             /* Rohstoff je Gegner-Variante (Index wie VARIANTS) */
 const RES_BIOME={[BIOME.DESERT]:'fiber',[BIOME.SNOW]:'frost',[BIOME.SWAMP]:'gland',[BIOME.ASH]:'ember',[BIOME.SHROOM]:'dust',[BIOME.AUTUMN]:'resin'};
 /* rank = ab welchem Rang · res = Rohstoffe · mats = Baumaterial · ammo = Spezialmunition · bp = braucht diesen Bauplan */
 const RECIPES=[
   {k:'molotov',name:'Molotow-Cocktail',desc:'1 Stück',rank:1,res:{resin:1},mats:{[B.GLASS]:2}},
   {k:'frostg', name:'Frostgranate',    desc:'1 Stück',rank:1,res:{frost:1},mats:{[B.METAL]:1}},
-  {k:'med',    name:'Heiltrank',       desc:'zählt als Medikit (Taste H)',rank:2,res:{dust:2,resin:1}},
+  {k:'med',    name:'Heiltrank',       get desc(){return isTouchActive()?'Als Medikit über «+ Med» nutzen':'zählt als Medikit (Taste H)';},rank:2,res:{dust:2,resin:1}},
   {k:'fward',  name:'Feuerschutz',     desc:'45 s unempfindlich gegen Brennen',rank:2,res:{ember:1,fiber:1}},
   {k:'cward',  name:'Kälteschutz',     desc:'45 s unempfindlich gegen Verlangsamen',rank:2,res:{frost:1,fiber:1}},
   {k:'aburn',  name:'Brandmunition',   desc:'60 Schuss für die Waffe in der Hand: Treffer zünden an',rank:3,res:{ember:2},ammo:'burn'},
@@ -827,6 +827,7 @@ const expScore=()=>Math.max(0,Math.round((G.exp.rep*500+Math.max(0,3600-G.stats.
 function expFinale(){
   if(EXP.ended)return;
   EXP.ended=true;
+  if(NET.headless){toast('Expedition geschafft · Die Welt bleibt offen');return;}
   const keep=G.score;
   G.score=EXP.sc=expScore();EXP.place=addHighscore();G.score=keep;          /* Bestenliste zählt Ruf, Zeit und Tode, nicht die Kill-Punkte */
   showBanner('EXPEDITION GESCHAFFT','Der Boss ist gefallen',3000);sfx('clear');
@@ -841,7 +842,7 @@ function expShowEnd(){
   }
   const X=G.exp,t=G.stats.time,row=el('div','row end'),go=el('button','btn btn-primary','Weiterspielen'),quit=el('button','btn','Zum Hauptmenü');
   go.addEventListener('click',()=>{sfx('ui');resumeGame();});
-  quit.addEventListener('click',()=>location.reload());
+  quit.addEventListener('click',quitRun);
   row.append(quit,go);
   const rank=el('div','exp-endrank',EXP.place?'Platz '+EXP.place+' in der Bestenliste!':'');
   EXP.end.replaceChildren(el('h2','exp-endtitle','Expedition geschafft'),rank,makeTable(['',''],[
@@ -863,17 +864,17 @@ INTERACT.push(()=>{
   else return false;
   return true;
 });
-PROMPTS.push(()=>{
+PROMPTS.push(input=>{
   if(!rule('missions')||!look||look.t>4.6)return '';
   const t=getB(look.x,look.y,look.z),m=G.exp.act;
-  if(t===B.BOARD)return 'E  Auftragstafel'+(m&&m.st==='back'?'  ·  Belohnung abholen':(m?'':'  ·  '+G.exp.offers.length+(G.exp.offers.length===1?' Auftrag':' Aufträge')));
-  if(t===B.BENCH)return 'E  Werkbank';
-  if(t===B.MAST)return 'E  Funkmast einschalten';
-  if(t===B.GEODE)return 'E  Kristall aufnehmen';
+  if(t===B.BOARD)return tapPrompt(input,'Auftragstafel','Auftragstafel'+(m&&m.st==='back'?'  ·  Belohnung abholen':(m?'':'  ·  '+G.exp.offers.length+(G.exp.offers.length===1?' Auftrag':' Aufträge'))));
+  if(t===B.BENCH)return tapPrompt(input,'Werkbank');
+  if(t===B.MAST)return tapPrompt(input,'Einschalten','Funkmast einschalten');
+  if(t===B.GEODE)return tapPrompt(input,'Aufnehmen','Kristall aufnehmen');
   return '';
 });
 addMod('startBanner',t=>!rule('missions')?t:(G.exp.n?'Weiter geht es – Rang '+G.exp.rank+', Ruf '+G.exp.rep
-  :'Keine Wellen: hol dir an der Auftragstafel im Lager einen Auftrag · I = Inventar'));
+  :'Wähle deinen ersten Auftrag an der Tafel beim Lager'));
 addMod('waveSub',t=>rule('missions')?'Tag '+G.exp.day+(expNight()?' · Nacht – mehr Gegner, mehr Splitter':''):t);
 addMod('waveLabel',t=>rule('missions')?'Rang '+G.exp.rank+' · Ruf '+G.exp.rep:t);
 

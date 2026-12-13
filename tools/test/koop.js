@@ -48,7 +48,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     hud();
     ok(/Am Boden · noch 2[34] s/.test(UI.prompt.textContent)&&!CO.bar.classList.contains('hidden'),'Hinweis mit Restzeit: '+UI.prompt.textContent);
     MOUSEDOWN[1]({});
-    ok(evs('ping',n).some(d=>d.by===1),'am Boden darf gepingt werden');
+    ok(evs('ping',n).some(d=>d.by===1&&d.k==='h'),'am Boden ruft der erste Ping Hilfe');
     return 'downT='+P.downT.toFixed(2)+' flags='+playerFlags()+' ziele='+enemies.map(e=>e.tgt).join(',')+' | '+UI.prompt.textContent;
   });
   T('aufheben: host prüft abstand, zustand und dauer',()=>{

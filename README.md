@@ -1,28 +1,37 @@
-# VOXEL STRIKE
+# VOXEL STRIKE 4.7
 
-Koop-Voxel-Shooter im Browser mit vier Spielmodi: Wellen überleben, einen Reaktor verteidigen, auf Expedition gehen oder mit einem einzigen Leben antreten. Reines WebGL2 und WebAudio, keine Assets, keine Build-Schritte.
+Erkunde eine Voxelinsel, verteidige den Reaktor oder tritt in der Arena an. Du kannst alleine spielen, Bots hinzufügen oder im eigenen WLAN eine Partie eröffnen. Auf Smartphones läuft das Spiel im **Querformat**. Alle Modelle, Grafiken und Klänge sind lokal verfügbar.
 
-## Starten
+## Losspielen
 
-| Modus | So geht es |
+| Gerät | Einstieg |
 |---|---|
-| **Einzelspieler** | `index.html` doppelklicken (Chrome, Edge oder Firefox). |
-| **Android-Smartphone (APK)** | Die fertige `voxel-strike.apk` aufs Handy kopieren und installieren (läuft komplett offline im Vollbild). **Ohne PC/Server:** Im eigenen WLAN-Hotspot einfach ein Koop- oder *Klassisch VS*-Spiel hosten – andere Handys (Android-APK, iPhone, Browser, Laptops) treten per 1-Tipp-Suche oder QR-Code bei. |
-| **Android im Browser (WLAN)** | Alternativ ohne APK: auf dem PC `start-multiplayer.bat` starten und `http://192.168.x.x:8080` im Android-Browser öffnen (*«Zum Startbildschirm hinzufügen»* für Vollbild). |
-| **Mehrspieler im gleichen Netz** | Auf dem Host-PC `start-multiplayer.bat` doppelklicken. Braucht [Node.js](https://nodejs.org) (ab Version 18), sonst nichts. |
+| Android | Installiere `dist/voxel-strike-preview.apk`. Die Vorschau hat die eigene App-ID `ch.voxelstrike.preview`. Bestehende Installationen und ihre Daten bleiben erhalten. |
+| PC oder Laptop | Öffne `dist/voxel-strike.html` direkt in einem aktuellen Browser mit WebGL2. Im Checkout funktioniert auch `index.html` ohne Build. |
+| PC als LAN-Server | Entpacke `dist/voxel-strike-lan.zip`. Starte im Ordner `voxel-strike` die Datei `start-multiplayer.bat` unter Windows oder `node server.js` unter Linux und macOS. Du brauchst [Node.js](https://nodejs.org) ab Version 18. |
+| Handy im Browser | Scanne den QR-Code beim Host oder öffne die angezeigte lokale Adresse im Browser. Drehe das Gerät ins Querformat. |
 
-### Mehrspieler Schritt für Schritt
+Die Dateien unter `dist/` sind lokale Build-Ergebnisse. Im Quellcode-Checkout kannst du sie wie unter [Pakete erstellen](#pakete-erstellen) beschrieben bauen.
 
-1. Host startet `start-multiplayer.bat`. Das Fenster zeigt zwei Adressen:
-   `http://localhost:8080` (für den Host) und `http://192.168.x.x:8080` (für alle anderen).
-2. Host: im Spiel **Mehrspieler → Neues Spiel hosten** (oder *Letzten Spielstand hosten*), dann Modus und Klasse wählen.
-3. Mitspieler öffnen die `192.168.x.x`-Adresse im Browser und wählen **Mehrspieler → Beitreten**.
-   Die Einladungsadresse steht beim Host auch im Pausenmenü (Esc).
-4. Fragt die Windows-Firewall beim ersten Start nach: Zugriff für **private Netzwerke** erlauben.
+**Deine erste Expedition**
 
-Bis zu 8 Spieler. Der Host simuliert Gegner, Wellen, Beute und Welt; sein Browser-Tab muss offen bleiben
-(er darf im Hintergrund liegen). Verlässt der Host das Spiel, endet die Runde für alle.
-Anderer Port: `set PORT=9000` vor `node server.js`.
+1. Öffne **Neues Spiel → Expedition** und wähle Rekrut oder Pionier. Vor dem Lager liegt deine erste Ausrüstung.
+2. Geh zur Tafel am Lager und nimm einen Auftrag an. Das Inventar zeigt die benötigten Rohstoffe. An der Werkbank kannst du sie verarbeiten.
+3. Tippe auf die Minikarte oder drücke `M`. Wähle eine der drei Echo-Stationen. Bleib im leuchtenden Kreis drei Sekunden stehen. Nach dem Scan weist die Markierung zur nächsten offenen Station.
+4. Die ersten beiden Echos geben je 25 EP und 10 Splitter, das letzte 80 EP und 30 Splitter vor Boni. Eine vollständige Route schaltet die Lackierung «Polarlicht» frei. Routen gibt es in Expedition und Überleben ausserhalb der Tagesaufgabe.
+
+**Sammlung** zeigt drehbare 3D-Modelle. Unter **Gegner** findest du 13 Arten mit Grundform und sechs Biom-Varianten. Bei Kristall und Goldlaub zeigt der Schalter «50 % Leben» die zweite Phase. Wer alle sechs Varianten selbst besiegt, schaltet den Helm «Waldkrone» frei.
+
+## Zusammen spielen
+
+1. Verbindet alle Geräte mit demselben WLAN oder Handy-Hotspot. Die Android-App kann das Spiel und die Webseite direkt bereitstellen. Auf dem PC öffnet der Host nach dem Serverstart `http://localhost:8080`.
+2. Wähle **Mehrspieler → Koop hosten**, **Arena hosten** oder **Spielstand hosten**. Die Spielstand-Option nimmt den neuesten geeigneten Stand. Tagesläufe bleiben Einzelspielerpartien.
+3. Gäste wählen in der App einen gefundenen Raum. Im Browser öffnen sie die Adresse aus dem Pausenmenü des Hosts und wählen **Mehrspieler → Beitreten**. Wenn die automatische Suche ausbleibt, kannst du die Adresse auch direkt eintragen.
+4. Lass den Host geöffnet. Nach einer kurzen Unterbrechung versucht der Gast automatisch, mit derselben Spieler-ID zurückzukehren. Ein Rückkehrplatz ist bis zu 60 Sekunden gültig und setzt freie Kapazität voraus. Spiel und Tab müssen dafür geöffnet bleiben.
+
+Koop bietet bis zu sechs Plätze. In der Arena stellst du unter **Servereinstellungen** das Limit zwischen acht und 16 Plätzen ein. Wer hostet und mitspielt, zählt mit. **Nur Server** nutzt das Gerät für die Simulation ohne eigene Figur. Die Welt wartet, solange niemand verbunden ist. Die Spielerliste scrollt unabhängig vom QR-Code.
+
+Das Spiel ist für ein vertrautes lokales Netzwerk gedacht. Nutze bei einer Firewall-Freigabe das private Netzwerkprofil. Ein anderes Port-Beispiel für Linux und macOS ist `PORT=9000 node server.js`. Mit `VOXEL_BIND=127.0.0.1` bindet der Server nur lokal. `Strg+C` beendet ihn.
 
 ## Spielmodi
 
@@ -67,6 +76,17 @@ Nach «Neues Spiel» wählst du zuerst den Modus, dann die Klasse. Jeder Modus h
 
 ## Steuerung
 
+Auf dem Handy kannst du unter **Steuerung → Touch** den Stick ausprobieren und die Tasten antippen. Unter **Layout anpassen** verschiebst du die Tasten und die untere Leiste. Du kannst Grösse und Deckkraft einzeln ändern und das Layout für die rechte Hand spiegeln. **Speichern** übernimmt die Anordnung, **Abbrechen** stellt die vorige wieder her.
+
+- Ziehe den Stick zum Laufen und ganz nach vorn zum Sprinten. Wische auf der anderen Seite für den Blick. Bewegung, Blick und Aktion funktionieren gleichzeitig.
+- Tippe auf **INV** für Ausrüstung, Wertevergleich und die Vorschau der nächsten Verbesserung. Auf der unteren Leiste kannst du horizontal wischen und durch Antippen auswählen.
+- Schau auf das Ziel und tippe die grüne Taste an. Am Reaktor öffnet ein Tipp das Terminal. Halte die Taste in der Bauphase gedrückt, um den Reaktor zu reparieren. Zum Aufheben eines Mitspielers oder zum Reparieren eines Geräts genügt ein Tipp. Ein zweiter bricht die Aktion ab.
+- Im Baumodus wechselst du mit **Form** zwischen Block, Wand, Boden und Treppe. Dash und Nachladen zeigen ihren Fortschritt als Ring, der Haken als Balken.
+- Im Browser gibt es beim Aufrichten einen Drehhinweis. Die Android-App unterstützt beide Querformatrichtungen. Im Einzelspiel pausieren Karte und Inventar die Welt. Im LAN läuft sie für alle weiter.
+- Die Android-Zurück-Taste schliesst zuerst das aktive Menü. Im laufenden Spiel öffnet sie die Pause.
+
+### Tastatur und Maus
+
 | Taste | Aktion |
 |---|---|
 | W A S D | Laufen |
@@ -92,6 +112,8 @@ Nach «Neues Spiel» wählst du zuerst den Modus, dann die Klasse. Jeder Modus h
 | B | Baumodus |
 | E | Kiste öffnen · Schrein aktivieren · Automat bedienen · Reaktor, Auftragstafel, Werkbank |
 | E (halten) | Koop: gefallenen Mitspieler in 3 s aufheben · Kernverteidigung: Reaktor oder Gerät reparieren |
+| M | Feldkarte öffnen oder schliessen. Pfeiltasten bewegen das Ziel, Umschalt vergrössert den Schritt, Eingabe setzt die Markierung. |
+| U | Funk im Mehrspieler öffnen. Die Tasten 1 bis 4 wählen den Ruf. |
 | Mittlere Maustaste | Koop: Ziel für alle markieren · zweimal schnell: «Hilfe!» |
 | N | Notimpuls des Reaktors (Kernverteidigung, einmal je Welle) |
 | T | Taschenlampe |
@@ -104,7 +126,7 @@ Raketen unter die eigenen Füsse geben einen Raketensprung (kostet Leben).
 
 **Laptop / Touchpad:** In den Einstellungen lässt sich «Zielen umschalten» aktivieren; kurze Touchpad-Tipper und Zwei-Finger-Scrollen sind abgefedert. Falls das Betriebssystem das Touchpad beim Halten von WASD blockiert (Handballenerkennung), hilft unter Windows *Einstellungen → Bluetooth und Geräte → Touchpad → Empfindlichkeit → Höchste Empfindlichkeit* (Linux: *Touchpad beim Tippen deaktivieren* ausschalten) – oder direktes Spielen mit `WASD`, Pfeiltasten, `K` und `L`.
 
-**Android / Smartphone:** Das Standard-Touch-Layout orientiert sich an *Call of Duty: Mobile* (eingerückter Daumenbogen rechts, freies Sichtfeld, optionaler linker Feuer-Button, 1-Tipp *Zielen + Feuern*, sanfte Zielhilfe, Gyroskop-Feinzielen, Haptik und FPS-Begrenzung). Unter **Einstellungen → Steuerung → Touch-Layout anpassen** lässt sich jede Schaltfläche frei verschieben sowie in Grösse und Deckkraft anpassen – jederzeit mit *Standard wiederherstellen*.
+Unter **Einstellungen** findest du auch Empfindlichkeit, Zielhilfe, Gyroskop, Vibration, Auflösung und Bildratenlimit. Verfügbare Sensorfunktionen hängen von Gerät und Browser ab.
 
 ## Was drin ist
 
@@ -144,7 +166,8 @@ Raketen unter die eigenen Füsse geben einen Raketensprung (kostet Leben).
   Phantom (teleportiert sich heran), Schamane (heilt andere Gegner). Ab Welle 4 Elite-Varianten.
 - **Biom-Varianten:** Gegner passen sich dem Biom an, in dem sie erscheinen: Frost (verlangsamt, frostfest),
   Dünen (zäh, schlägt härter), Glut (zündet an, feuerfest, hinterlässt Feuer), Gift (vergiftet).
-  Ab Welle 4 bringt jede Welle zudem eine eigene Variante mit, auch in der Wiese – der Anteil wächst mit der Wellenzahl.
+  Kristallgegner im Felsgebirge nehmen oberhalb der halben Lebensleiste 25 % weniger Schaden. Goldlaubgegner im Herbstwald werden bei 50 % Leben um 25 % schneller.
+  Ab Welle 4 kann auch auf der Wiese die Variante der jeweiligen Welle erscheinen.
 - **Bosse:** jede 5. Welle im Wechsel Koloss, Brutmutter (brütet Kriecher) und Sturmvogt (fliegt, Bolzensalven und Brandbomben).
 - **Welt:** 256 × 256 Blöcke grosse Insel mit acht Biomen: Wiese, Wüste (Kakteen stechen, Pyramiden), Schneeland (Eis ist rutschig),
   Felsgebirge, Sumpf (Schlamm bremst, Pfahlhütten), Aschland (Lava brennt), Pilzwald (Pilzhüte federn, Kristalle leuchten)
@@ -177,6 +200,15 @@ Raketen unter die eigenen Füsse geben einen Raketensprung (kostet Leben).
   Auch Profil und Tagesliste lassen sich im Browser verändern; der Ergebnis-Code schützt vor Tippfehlern, nicht vor Fälschung.
 - Bei schwacher Grafikkarte: Einstellungen → Auflösung und Sichtweite senken, Bloom ausschalten.
 
+## Pakete erstellen
+
+- `python3 tools/build-web.py` erzeugt die eigenständige HTML-Datei und das LAN-Archiv. Dafür reicht Python ab 3.9.
+- `PREVIEW=1 bash android/build-apk.sh` erzeugt und prüft die Vorschau. Voraussetzung sind ein JDK, die Android-SDK-Plattform ab 34, die Build-Tools mit `aapt2`, `d8`, `zipalign` und `apksigner` sowie `zip`. Setze `ANDROID_HOME` auf das SDK-Verzeichnis.
+- Der lokale Vorschau-Schlüssel bleibt im ignorierten Ordner `android/.preview/`, damit spätere Builds im selben Checkout die Vorschau aktualisieren können. Für eine reguläre signierte APK nutze den bisherigen Signaturschlüssel mit `KEYSTORE`, `KEYSTORE_PASS` und `KEY_ALIAS`. Ein Build ohne `PREVIEW=1` schreibt standardmässig nach `dist/voxel-strike.apk`.
+- Für einen Wechsel zwischen Installationen kannst du unter **Spielstände** einen Stand mit der Option «Profil und Sammlung» exportieren. Importiere ihn im Ziel in einen freien Platz. Zum Übernehmen des Profils aktiviere die Option auch beim Import. Sichere vorher das dortige Profil, wenn du es behalten willst.
+
+Die [Prüfanleitung](tools/test/README.md) beschreibt die automatisierten Tests.
+
 ## Aufbau
 
 ```
@@ -206,6 +238,12 @@ js/34-expedition.js   Modus Expedition
 js/35-vaults.js       Gewölbe
 js/36-profile.js      Profil, Klassen, Freischaltungen, Erfolge
 js/37-daily.js        Tägliche Herausforderung
+js/38-mobile.js       Touch, Querformat, Gyroskop und Layout-Editor
+js/39 … 42            Arena, Android-LAN, Karten, Kosmetik und Funk
+js/43-atlas.js        Feldkarte, Echo-Stationen und Wegpunkte
+js/44 … 46            3D-Sammlung, interaktive Steuerungshilfe und Bestiarium
+android/              Android-WebView, Dateiaustausch und eingebetteter LAN-Server
+tools/build-web.py    Offline-Datei und LAN-Archiv
 server.js             LAN-Server ohne Abhängigkeiten (HTTP + WebSocket-Relay)
 start-multiplayer.bat Startet den Server und öffnet das Spiel
 tools/test/           Prüfläufe in Headless-Chromium (siehe tools/test/README.md)

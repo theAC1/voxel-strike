@@ -1,7 +1,7 @@
 'use strict';
 /* ---------------- Inventar-Bildschirm (Waffen, Rucksack, Fähigkeiten, Automat) ---------------- */
 let invTab='weapons';
-let invShop=false;
+let invShop=false,invView='stats';
 
 const INV_TABS=[['weapons','Waffen'],['bag','Rucksack'],['perks','Fähigkeiten'],['shop','Automat']];
 /* Weitere Reiter aus Modulen: INV_TABS.push(['id','Titel']) und INV_EXTRA.id={render(body), show()?, badge()?}.
@@ -33,10 +33,16 @@ function initInventory(){
   const box=el('div');box.id='inv';
   _invHead=el('header','inv-head');
   _invBody=el('div','inv-body');
+  _invBody.id='invBody';_invBody.setAttribute('role','tabpanel');_invBody.tabIndex=0;
+  sec.setAttribute('aria-label','Inventar');
   box.append(_invHead,_invBody);
   sec.append(box);
   menu.append(sec);
   _invEl=box;
+  /* Beim ersten Rendern ist der Bildschirm noch ausgeblendet. Nach dem Einblenden
+     sowie bei einem Orientierungswechsel muss der gewählte Reiter sichtbar sein. */
+  if(window.ResizeObserver)new ResizeObserver(_invRevealTab).observe(box);
+  else window.addEventListener('resize',_invRevealTab);
 }
 
 function setInvTab(name){
@@ -47,7 +53,12 @@ function setInvTab(name){
 
 function renderInventory(){
   if(!_invEl)return;
-  if(!_invTabOk(invTab))invTab='weapons';
+  if(!INV_TABS.some(t=>t[0]===invTab)||!_invTabOk(invTab))invTab='weapons';
+  const same=_invBody.dataset.tab===invTab&&currentScreen==='inventory';
+  const scroll=same?_invBody.scrollTop:0,focus=same?document.activeElement:null;
+  const action=focus&&_invEl.contains(focus)?focus.dataset.action:null;
+  _invBody.dataset.tab=invTab;
+  _invBody.setAttribute('aria-labelledby','invTab-'+invTab);
   _invScrap=null;_invScrapReset=null;
   _invEl.classList.toggle('inv-shop-mode',invTab==='shop');
   _invHeadRender();
@@ -56,9 +67,31 @@ function renderInventory(){
   else if(invTab==='perks')_invPerks();
   else if(INV_EXTRA[invTab]){const w=el('div','inv-extra inv-x-'+invTab);INV_EXTRA[invTab].render(w);_invBody.replaceChildren(w);}
   else _invShop();
+  _invBody.scrollTop=scroll;
+  if(action){
+    const target=[..._invBody.querySelectorAll('[data-action]')].find(b=>b.dataset.action===action&&!b.disabled);
+    (target||_invBody).focus({preventScroll:true});
+  }
 }
 
 /* ---------- Kopfzeile & Tabs ---------- */
+function _invRevealTab(){
+  const tabs=_invHead.querySelector('.inv-tabs'),active=tabs?.querySelector('.inv-active');
+  if(!active||!_invHead.clientWidth)return;
+  const row=tabs.parentElement;
+  row.classList.toggle('inv-overflow',tabs.scrollWidth>row.clientWidth+1);
+  const left=active.offsetLeft,right=left+active.offsetWidth;
+  if(left<tabs.scrollLeft||right>tabs.scrollLeft+tabs.clientWidth)tabs.scrollLeft=left-(tabs.clientWidth-active.offsetWidth)/2;
+  _invTabArrows(tabs);
+}
+function _invTabArrows(tabs){
+  tabs.previousElementSibling.disabled=tabs.scrollLeft<1;
+  tabs.nextElementSibling.disabled=tabs.scrollLeft+tabs.clientWidth>=tabs.scrollWidth-1;
+}
+function _invActivate(id){
+  if(id!==invTab){sfx('ui');setInvTab(id);}
+  _invHead.querySelector('.inv-active')?.focus({preventScroll:true});
+}
 function _invHeadRender(){
   const top=el('div','inv-top');
 
@@ -80,45 +113,107 @@ function _invHeadRender(){
   hpPill.append(el('span','inv-lbl','Leben'),el('b','',Math.max(0,Math.ceil(P.hp))+'/'+Math.round(maxHp())));
   const arPill=el('div','inv-pill inv-armor');
   arPill.append(el('span','inv-lbl','Schild'),el('b','',Math.max(0,Math.ceil(P.armor))+'/'+Math.round(maxArmor())));
+  hpPill.title='Leben';arPill.title='Schild';
   const shPill=el('div','inv-pill inv-shards');
+  shPill.title='Splitter';
   shPill.append(el('b','','◆ '+fmt(PR.shards)));
   const ptPill=el('button','inv-pill inv-pts'+(PR.pts>0?' inv-has':''));
   ptPill.type='button';
   ptPill.append(el('b','',String(PR.pts)),el('span','inv-lbl',PR.pts===1?'Punkt':'Punkte'));
-  ptPill.addEventListener('click',()=>{sfx('ui');setInvTab('perks');});
+  ptPill.setAttribute('aria-label','Fähigkeiten · '+PR.pts+(PR.pts===1?' Punkt':' Punkte')+' verfügbar');
+  ptPill.addEventListener('click',()=>_invActivate('perks'));
   stats.append(hpPill,arPill,shPill,ptPill);
 
   /* Schliessen-Knopf mit Taste I */
   const closeBtn=el('button','inv-close');
   closeBtn.type='button';
   closeBtn.append('Schliessen',_invKbd('I'));
-  closeBtn.addEventListener('click',()=>{sfx('ui');closeInventory();});
+  closeBtn.setAttribute('aria-keyshortcuts','I Escape');
+  closeBtn.addEventListener('click',closeInventory);
 
   top.append(lvlBox,stats,closeBtn);
 
   /* Tab-Leiste */
-  const tabs=el('nav','inv-tabs');
+  const rail=el('div','inv-rail'),tabs=el('nav','inv-tabs');
+  tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Inventarbereiche');
+  const arrow=dir=>{
+    const b=el('button','inv-arrow',dir<0?'‹':'›');
+    b.type='button';
+    b.setAttribute('aria-label',dir<0?'Vorherige Reiter anzeigen':'Weitere Reiter anzeigen');
+    b.onclick=()=>{tabs.scrollLeft+=dir*tabs.clientWidth*.72;_invTabArrows(tabs);};
+    return b;
+  };
+  rail.append(arrow(-1),tabs,arrow(1));
+  tabs.addEventListener('scroll',()=>_invTabArrows(tabs),{passive:true});
+  tabs.addEventListener('keydown',e=>{
+    const all=[...tabs.children],i=all.indexOf(e.target),n=all.length;
+    const to={ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1};
+    if(i<0||!has(to,e.code))return;
+    e.preventDefault();_invActivate(all[to[e.code]].dataset.tab);
+  });
   for(const [id,label] of INV_TABS){
     if(!_invTabOk(id))continue;
     const tb=el('button','inv-tab'+(id==='shop'?' inv-tab-shop':'')+(invTab===id?' inv-active':''));
-    tb.type='button';
+    tb.type='button';tb.id='invTab-'+id;tb.dataset.tab=id;
+    tb.setAttribute('role','tab');tb.setAttribute('aria-selected',String(id===invTab));
+    tb.tabIndex=id===invTab?0:-1;tb.setAttribute('aria-controls','invBody');
     tb.append(label);
     if(id==='perks'&&PR.pts>0)tb.append(el('span','inv-badge',String(PR.pts)));
     const bd=INV_EXTRA[id]&&INV_EXTRA[id].badge?INV_EXTRA[id].badge():'';
     if(bd)tb.append(el('span','inv-badge',String(bd)));
-    tb.addEventListener('click',()=>{if(invTab!==id){sfx('ui');setInvTab(id);}});
+    tb.addEventListener('click',()=>_invActivate(id));
     tabs.append(tb);
   }
-  _invHead.replaceChildren(top,tabs);
+  _invHead.replaceChildren(top,rail);
+  _invRevealTab();
 }
 
 /* ---------- Tab: Waffen ---------- */
-function _invStat(label,val){
+function _invStat(label,val,delta,lowerBetter=false){
   const s=el('div','inv-stat');
   s.append(el('span','',label),el('b','',val));
+  if(Number.isFinite(delta)){
+    const change=Math.round(delta*10)/10,better=lowerBetter?change<0:change>0;
+    s.append(el('em',change===0?'':better?'inv-gain':'inv-loss',change===0?'±0':(change>0?'+':'')+change));
+  }
   return s;
 }
+/* Vergleich und Vorschau verwenden dieselben Werte wie die Simulation.
+   Eine Vorschau verändert weder die Ausrüstung noch den Splitterstand. */
+function _invWeaponStats(w){
+  const d=WEAPONS[w.id],st=wstat(w),melee=d.kind==='melee';
+  const preview=invView==='upgrade'&&upgradeCost(w)!==null;
+  const other=preview?{...w,lvl:w.lvl+1}:invView==='compare'&&w.id!==inv.cur?inv.weapons[inv.cur]:null;
+  const ref=other&&wstat(other),rd=other&&WEAPONS[other.id];
+  const comparable=ref&&!melee&&rd.kind!=='melee';
+  const diff=(current,otherVal)=>preview?otherVal-current:current-otherVal;
+  const stats=el('div','inv-wstats'+(melee?' inv-melee':''));
+  const damage=Math.round(st.dmg),pellets=d.pellets||1;
+  stats.append(_invStat('Schaden',pellets>1?pellets+' × '+damage:damage,
+    ref?diff(damage*pellets,Math.round(ref.dmg)*(rd.pellets||1)):null));
+  stats.append(_invStat('Pro Sek.',(1/d.cd).toFixed(1),ref?diff(1/d.cd,1/rd.cd):null));
+  if(!melee){
+    stats.append(
+      _invStat('Magazin',(w.mag??st.mag)+' / '+st.mag,comparable?diff(st.mag,ref.mag):null),
+      _invStat('Reserve',st.resMax===Infinity?'∞':(w.res??st.resMax)+' / '+st.resMax,
+        comparable?diff(st.resMax,ref.resMax):null),
+      _invStat('Nachladen',st.reload.toFixed(1)+' s',comparable?diff(st.reload,ref.reload):null,true)
+    );
+  }
+  return stats;
+}
 function _invWeapons(){
+  const tools=el('div','inv-views'),group=el('div','inv-switch');
+  group.setAttribute('role','group');group.setAttribute('aria-label','Werte anzeigen');
+  for(const [view,title] of [['stats','Werte'],['compare','Vergleich'],['upgrade','Vorschau']]){
+    const b=_invBtn('',title,()=>{invView=view;renderInventory();});
+    b.setAttribute('aria-pressed',String(view===invView));b.dataset.action=view;
+    group.append(b);
+  }
+  const hint=invView==='compare'?'Vergleich mit '+WEAPONS[inv.cur].name+' · Gesamtschaden und Kapazität':
+    invView==='upgrade'?'Nächste Stufe · Änderung von Gesamtschaden und Kapazität':
+    Object.keys(inv.weapons).length+' von '+WEAPON_ORDER.length+' gefunden';
+  tools.append(group,el('span','inv-view-hint',hint));
   const grid=el('div','inv-wgrid');
   for(const id of WEAPON_ORDER){
     const d=WEAPONS[id],w=inv.weapons[id];
@@ -133,8 +228,9 @@ function _invWeapons(){
     }
     const rar=clamp(w.rar|0,0,RARITY.length-1),R=RARITY[rar];
     const lvl=clamp(w.lvl|0,0,UPGRADE_COST.length);
-    const st=wstat(w),melee=d.kind==='melee',eq=inv.cur===id;
+    const eq=inv.cur===id;
     const card=el('div','inv-wcard'+(eq?' inv-cur':''));
+    card.dataset.weapon=id;
     card.style.setProperty('--rc',R.css);
 
     /* Kopf: Taste, Name, Seltenheit, Stufe */
@@ -154,19 +250,7 @@ function _invWeapons(){
     }
 
     /* Werte */
-    const stats=el('div','inv-wstats'+(melee?' inv-melee':''));
-    const dmgTxt=d.pellets>1?d.pellets+' × '+fmt(st.dmg):fmt(st.dmg);
-    stats.append(_invStat('Schaden',dmgTxt),_invStat(melee?'Schläge/s':'Schuss/s',(1/d.cd).toFixed(1)+' /s'));
-    if(!melee){
-      const curMag=w.mag!==undefined?w.mag:st.mag;
-      const resTxt=d.res===Infinity?'∞':(w.res!==undefined?w.res:st.resMax)+' / '+st.resMax;
-      stats.append(
-        _invStat('Magazin',curMag+' / '+st.mag),
-        _invStat('Reserve',resTxt),
-        _invStat('Nachladen',st.reload.toFixed(1)+' s')
-      );
-    }
-    card.append(stats);
+    card.append(_invWeaponStats(w));
 
     /* Aktionen */
     const acts=el('div','inv-wacts');
@@ -179,11 +263,12 @@ function _invWeapons(){
     }else{
       const ub=_invBtn('inv-cyan',undefined,()=>{upgradeWeapon(id);renderInventory();},PR.shards<cost);
       ub.append('Verbessern ',el('span','inv-shard','◆ '+fmt(cost)));
+      ub.dataset.action='upgrade-'+id;
+      ub.title=PR.shards<cost?'Es fehlen '+fmt(cost-PR.shards)+' Splitter':d.name+' auf +'+(lvl+1)+' verbessern';
       acts.append(ub);
     }
 
     if(canScrap(id)){
-      acts.append(el('span','inv-spacer'));
       acts.append(_invBtn('inv-ghost','Ablegen',()=>{dropWeapon(id);renderInventory();}));
       const sv=scrapValue(w);
       const sb=_invBtn('inv-danger',undefined,null,false);
@@ -207,10 +292,11 @@ function _invWeapons(){
       });
       acts.append(sb);
     }
+    acts.setAttribute('role','group');acts.setAttribute('aria-label',d.name);
     card.append(acts);
     grid.append(card);
   }
-  _invBody.replaceChildren(grid);
+  _invBody.replaceChildren(tools,grid);
 }
 
 /* ---------- Tab: Rucksack ---------- */
@@ -222,7 +308,8 @@ function _invBag(){
   const thrSec=el('section','inv-sec');
   const thrHead=el('div','inv-sechead');
   const thrHint=el('div','inv-hint');
-  thrHint.append(_invKbd('G'),' werfen · ',_invKbd('V'),' wechseln');
+  if(isTouchActive())thrHint.append('Sorte hier auswählen');
+  else thrHint.append(_invKbd('G'),' werfen · ',_invKbd('V'),' wechseln');
   thrHead.append(el('h3','inv-sectitle','Wurfgegenstände'),thrHint);
   const thrList=el('div','inv-list');
   for(const kind of THROW_ORDER){
@@ -234,7 +321,7 @@ function _invBag(){
     const cnt=el('span','inv-cnt'+(n?'':' inv-zero'),n+' / '+mx);
     const btn=sel
       ?_invBtn('inv-equipped','Ausgewählt',null,true)
-      :_invBtn('','Auswählen',()=>{selectThrow(kind);renderInventory();});
+      :_invBtn('',n?'Auswählen':'Leer',()=>{selectThrow(kind);renderInventory();},!n);
     row.append(info,cnt,btn);
     thrList.append(row);
   }
@@ -245,18 +332,21 @@ function _invBag(){
   const useHead=el('div','inv-sechead');
   useHead.append(el('h3','inv-sectitle','Verbrauchsgüter'));
   const useList=el('div','inv-list');
+  const heal=mod('medHeal',50);
   const items=[
-    ['Medikit','Heilt 50 Leben',PR.med,medMax(),'H','#7dff8a','inv-pri',useMed],
-    ['Schildzelle','+50 Schild',PR.cell,cellMax(),'J','#4fe3ff','inv-cyan',useCell]
+    ['Medikit','Heilt bis zu '+Math.round(heal)+' Leben',PR.med,medMax(),'H','#7dff8a','inv-pri',useMed,
+      !heal?'Unwirksam':P.hp>=maxHp()&&P.burnT<=0&&P.poisonT<=0?'Leben voll':''],
+    ['Schildzelle','+50 Schild',PR.cell,cellMax(),'J','#4fe3ff','inv-cyan',useCell,P.armor>=maxArmor()?'Schild voll':'']
   ];
-  for(const [name,desc,n,mx,key,col,bcls,fn] of items){
+  for(const [name,desc,n,mx,key,col,bcls,fn,reason] of items){
     const row=el('div','inv-row');
     row.style.setProperty('--tc',col);
     const info=el('div','inv-row-info');
     info.append(el('b','',name),el('span','',desc));
     const cnt=el('span','inv-cnt'+(n?'':' inv-zero'),n+' / '+mx);
-    const btn=_invBtn(n>0?bcls:'',undefined,()=>{fn();renderInventory();},n<=0);
-    btn.append('Benutzen ',_invKbd(key));
+    const blocked=!n?'Leer':reason||(PR.useCd>0&&NET.mode==='solo'?'Abklingzeit':'');
+    const btn=_invBtn(blocked?'':bcls,blocked||'Benutzen',()=>{fn();renderInventory();},!!blocked);
+    if(!blocked&&!isTouchActive())btn.append(_invKbd(key));
     row.append(info,cnt,btn);
     useList.append(row);
   }
@@ -330,6 +420,7 @@ function _invPerks(){
     const rank=el('div','inv-prank');
     rank.append(_invPips(r,p.max,'inv-ppips','inv-ppip'),el('span','inv-prank-num',r+'/'+p.max));
     const btn=_invBtn(can?'inv-pri inv-pbtn':'inv-pbtn','+',()=>{addPerk(id);renderInventory();},!can);
+    btn.dataset.action='perk-'+id;btn.setAttribute('aria-label',p.name+' verbessern · '+r+' von '+p.max);
     row.append(el('div','inv-pname',p.name),el('div','inv-pdesc',p.desc),rank,btn);
     list.append(row);
   }
@@ -338,6 +429,14 @@ function _invPerks(){
 }
 
 /* ---------- Tab: Automat ---------- */
+function _invStock(k){
+  if(k==='ammo'&&!canUseLoot({k:'ammo'}))return 'Kein Bedarf';
+  if((k==='med'&&PR.med>=medMax())||(k==='cell'&&PR.cell>=cellMax())||
+     (has(THROW,k)&&inv.throw[k]>=throwMax(k))||(k==='turret'&&inv.mats[B.TURRET]>=999)||
+     (k==='mats'&&[B.PLANK,B.BRICK,B.METAL].every(b=>inv.mats[b]>=999)))return 'Voll';
+  if((k==='glider'||k==='drone')&&inv.gear[k])return 'Im Besitz';
+  return '';
+}
 function _invShop(){
   const wrap=el('div','inv-shop');
   const bar=el('div','inv-shop-bar');
@@ -346,15 +445,25 @@ function _invShop(){
 
   const grid=el('div','inv-sgrid');
   for(const it of SHOP){
-    const cost=priceOf(it),lock=mod('shopLock',null,it.k),can=PR.shards>=cost&&!lock;
+    const cost=priceOf(it),lock=mod('shopLock',null,it.k),stock=_invStock(it.k);
+    const reason=lock?'Gesperrt':stock||(PR.shards<cost?'Fehlen ◆ '+fmt(cost-PR.shards):'');
+    const can=!reason,inspect=it.k==='ammo'&&!lock&&!!stock;
     const card=el('div','inv-scard'+(can?'':' inv-cant'));
     const top=el('div','inv-scard-top');
     top.append(el('div','inv-sname',it.name),el('div','inv-sdesc',lock||it.desc));
     const foot=el('div','inv-scard-foot');
-    foot.append(
-      el('span','inv-sprice','◆ '+fmt(cost)),
-      _invBtn(can?'inv-cyan':'','Kaufen',()=>{buyItem(it.k);renderInventory();},!can)
-    );
+    const buy=_invBtn(can?'inv-cyan':'',inspect?'Vorrat prüfen':reason||'Kaufen',()=>{
+      if(inspect){
+        _invActivate('weapons');
+        toast('Kein Kauf nötig · alle Reserven voll oder unbegrenzt');
+        return;
+      }
+      if(!_invStock(it.k)&&!mod('shopLock',null,it.k))buyItem(it.k);
+      renderInventory();
+    },!can&&!inspect);
+    buy.dataset.action='buy-'+it.k;
+    buy.setAttribute('aria-label',it.name+' · '+(inspect?'Vorrat prüfen':reason||'Kaufen für '+fmt(cost)+' Splitter'));
+    foot.append(el('span','inv-sprice','◆ '+fmt(cost)),buy);
     card.append(top,foot);
     grid.append(card);
   }

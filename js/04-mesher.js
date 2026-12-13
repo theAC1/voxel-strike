@@ -21,16 +21,17 @@ const FACE=(function(){
 })();
 
 let chunks=[];
+const dirtyChunks=new Set(),meshList=[];
 let meshBuf=new Uint8Array(1<<19),waterBuf=new Uint8Array(1<<15);
 const meshLight=[0,0,0,0],_greedyMask=new Int32Array(CH*WY);
 
 function initChunks(){
   for(const c of chunks){gl.deleteBuffer(c.vbo);gl.deleteBuffer(c.wvbo);gl.deleteVertexArray(c.vao);gl.deleteVertexArray(c.wvao);}
-  chunks=[];
+  chunks=[];dirtyChunks.clear();meshList.length=0;
   for(let cz=0;cz<NCZ;cz++)for(let cx=0;cx<NCX;cx++){
     const c={cx,cz,vbo:gl.createBuffer(),wvbo:gl.createBuffer(),vao:null,wvao:null,count:0,wcount:0,dirty:true};
     c.vao=makeChunkVAO(c.vbo);c.wvao=makeChunkVAO(c.wvbo);
-    chunks.push(c);
+    chunks.push(c);dirtyChunks.add(c);
   }
 }
 function makeChunkVAO(vbo){
@@ -48,10 +49,12 @@ function markDirty(x,z){
   for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
     if((dx<0&&lx>0)||(dx>0&&lx<15)||(dz<0&&lz>0)||(dz>0&&lz<15))continue;
     const nx=cx+dx,nz=cz+dz;
-    if(nx>=0&&nx<NCX&&nz>=0&&nz<NCZ&&chunks.length)chunks[nx+nz*NCX].dirty=true;
+    if(nx>=0&&nx<NCX&&nz>=0&&nz<NCZ&&chunks.length){
+      const c=chunks[nx+nz*NCX];c.dirty=true;dirtyChunks.add(c);
+    }
   }
 }
-function markAllDirty(){for(const c of chunks)c.dirty=true;}
+function markAllDirty(){for(const c of chunks){c.dirty=true;dirtyChunks.add(c);}}
 
 /* Verdeckt dieser Block Licht (für AO)? */
 function occ(x,y,z){
@@ -169,23 +172,23 @@ function meshChunk(c){
   }
   gl.bindBuffer(gl.ARRAY_BUFFER,c.vbo);gl.bufferData(gl.ARRAY_BUFFER,meshBuf.subarray(0,n),gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER,c.wvbo);gl.bufferData(gl.ARRAY_BUFFER,waterBuf.subarray(0,wn),gl.STATIC_DRAW);
-  c.count=n/32;c.wcount=wn/32;c.dirty=false;
+  c.count=n/32;c.wcount=wn/32;c.dirty=false;dirtyChunks.delete(c);
   ensureQuadIBO(Math.max(c.count,c.wcount));
 }
 /* Meshe schmutzige Chunks, die nächsten zuerst, bis das Zeitbudget verbraucht ist */
 function meshSome(budgetMs,px,pz){
-  const t0=performance.now();
-  let pending=0;
-  const list=[];
-  for(const c of chunks)if(c.dirty){
+  if(!dirtyChunks.size)return 0;
+  const until=performance.now()+budgetMs;
+  meshList.length=0;
+  for(const c of dirtyChunks){
     const dx=c.cx*CH+8-px,dz=c.cz*CH+8-pz;
-    list.push([dx*dx+dz*dz,c]);
+    c.meshDistance=dx*dx+dz*dz;
+    meshList.push(c);
   }
-  if(!list.length)return 0;
-  list.sort((a,b)=>a[0]-b[0]);
-  for(const [,c] of list){
-    if(performance.now()-t0>budgetMs){pending++;continue;}
+  meshList.sort((a,b)=>a.meshDistance-b.meshDistance);
+  for(const c of meshList){
     meshChunk(c);
+    if(performance.now()>=until)break;
   }
-  return pending;
+  return dirtyChunks.size;
 }

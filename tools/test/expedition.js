@@ -364,7 +364,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     let pv=0;for(let i=0;i<60;i++)if(rollVariant(sw[0],sw[1])===4)pv++;
     must(pv>25,'Gift-Variante im Biom zu selten: '+pv);
     /* Aufheben: Rohstoff wandert ins Inventar */
-    const g0=inv.res.gland|0;tp(FAR[0],FAR[1]);loot=[];spawnLoot([{k:'res',b:'gland',n:2}],P.x,P.y+.5,P.z);until(()=>(inv.res.gland|0)>g0,200);
+    const g0=inv.res.gland|0;tp(FAR[0],FAR[1]);loot=[];spawnLoot([{k:'res',b:'gland',n:2,vx:0,vy:0,vz:0}],P.x,P.y+.5,P.z);until(()=>(inv.res.gland|0)>g0,200);
     must((inv.res.gland|0)===g0+2,'Aufheben: '+inv.res.gland);
     const use={};for(const R of RECIPES)if(!R.bp)for(const k in R.res)(use[k]=use[k]||[]).push(R.name);
     for(const k of RES_ORDER)must(use[k]&&use[k].length,'kein Rezept für '+k);

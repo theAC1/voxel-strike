@@ -4,6 +4,7 @@ const MAX_PARTICLES=900;
 const camDist=(x,y,z)=>Math.hypot(x-eyeX,y-eyeY,z-eyeZ);
 
 function addParticle(x,y,z,vx,vy,vz,life,size,col,o){
+  if(NET.headless)return;
   const cap=(typeof isTouchActive==='function'&&isTouchActive())?380:MAX_PARTICLES;
   if(particles.length>=cap)return;
   particles.push({x,y,z,vx,vy,vz,life,max:life,size,r:col[0],g:col[1],b:col[2],
@@ -11,7 +12,7 @@ function addParticle(x,y,z,vx,vy,vz,life,size,col,o){
 }
 /* Partikelwolke; nrm = bevorzugte Richtung (z. B. Flächennormale) */
 function burst(x,y,z,col,n,speed,nrm,o){
-  if(camDist(x,y,z)>90)return;
+  if(NET.headless||camDist(x,y,z)>90)return;
   for(let i=0;i<n;i++){
     let vx=Math.random()*2-1,vy=Math.random()*2-1,vz=Math.random()*2-1;
     const l=Math.hypot(vx,vy,vz)||1;vx/=l;vy/=l;vz/=l;
@@ -21,7 +22,7 @@ function burst(x,y,z,col,n,speed,nrm,o){
   }
 }
 function smokePuff(x,y,z,n,size,col){
-  if(camDist(x,y,z)>90)return;
+  if(NET.headless||camDist(x,y,z)>90)return;
   for(let i=0;i<n;i++){
     const g=.25+Math.random()*.2,c=col||[g,g,g];
     addParticle(x+rr(-.4,.4)*size,y+rr(-.2,.4)*size,z+rr(-.4,.4)*size,rr(-.8,.8),rr(.6,2.2),rr(-.8,.8),
@@ -29,14 +30,14 @@ function smokePuff(x,y,z,n,size,col){
   }
 }
 function gibs(x,y,z,cols,n,power){
-  if(camDist(x,y,z)>80)return;
+  if(NET.headless||camDist(x,y,z)>80)return;
   for(let i=0;i<n;i++){
     addParticle(x+rr(-.25,.25),y+rr(-.5,.5),z+rr(-.25,.25),rr(-1,1)*power,rr(.5,1.6)*power,rr(-1,1)*power,
       .9+Math.random()*.8,.12+Math.random()*.14,pickRandom(cols),{hit:true,grav:22});
   }
 }
-function addLight(x,y,z,col,rad,dur){lights.push({x,y,z,r:col[0],g:col[1],b:col[2],rad,t:dur,max:dur});}
-function addTracer(x1,y1,z1,x2,y2,z2,col,w,dur){tracers.push({x1,y1,z1,x2,y2,z2,col,w,t:dur,max:dur});}
+function addLight(x,y,z,col,rad,dur){if(NET.headless)return;lights.push({x,y,z,r:col[0],g:col[1],b:col[2],rad,t:dur,max:dur});}
+function addTracer(x1,y1,z1,x2,y2,z2,col,w,dur){if(NET.headless)return;tracers.push({x1,y1,z1,x2,y2,z2,col,w,t:dur,max:dur});}
 function addShake(a,max){shake=Math.min(max||.25,shake+a);}
 
 function explosionFx(x,y,z,r,kind){
@@ -76,6 +77,11 @@ function updateFx(dt){
   tracers=tracers.filter(t=>t.t>0);
   for(const l of lights)l.t-=dt;
   lights=lights.filter(l=>l.t>0);
+}
+/* Wetter, Gewölbe und verzögerte Weltereignisse gehören zur Simulation.
+   Die fertige Liste vor dem Aufruf abtrennen, da ein Ereignis weitere planen kann. */
+function updateTimers(dt){
+  if(!timers.length)return;
   for(const t of timers)t.t-=dt;
   const due=timers.filter(t=>t.t<=0);
   timers=timers.filter(t=>t.t>0);
@@ -83,6 +89,7 @@ function updateFx(dt){
 }
 function drawFx(){
   for(const p of particles){
+    if(!sphereVisible(p.x,p.y,p.z,p.size))continue;
     const k=p.life/p.max,s=p.grow?p.size:p.size*(.4+.6*k);
     if(p.em)boxAA(batGlow,p.x,p.y,p.z,s,s,s,[p.r*k,p.g*k,p.b*k],1);
     else boxAA(batOpaque,p.x,p.y,p.z,s,s,s,[p.r,p.g,p.b],0);

@@ -21,15 +21,15 @@ const VS_TEAM_NAME={1:'Team Rot',2:'Team Blau'};
 const VS_BOT_NAMES=['Kobra','Falke','Viper','Titan','Geist','Nova','Fuchs','Blitz'];
 
 /* Vorkonfiguration aus der VS-Lobby (wird beim Start übernommen; Default bleibt voll testkompatibel) */
-const VS_CFG={map:'wild',sub:'ffa',bots:0,myTeam:0,useCountdown:false,lobbyKind:'solo'};
+const VS_CFG={map:'wild',sub:'ffa',bots:0,myTeam:0,useCountdown:false,lobbyKind:'solo',inMatch:false};
 
 const VS={
   on:false,cx:128,cz:128,rad:VS_RAD,map:'wild',builtMap:'',sub:'ffa',
   kills:{},deaths:{},teams:{},teamScore:{1:0,2:0},
-  pads:[],arena:null,bots:[],
+  pads:[],arena:null,bots:[],botLimit:0,
   hillIdx:0,hillT:45,hillOwner:0,hillTick:0,
   safeT:0,cdT:0,cdLast:0,streak:0,streakT:-9,
-  lastBy:0,lastH:false,lastW:'',lastT:-9,winner:0,winTeam:0,outT:0,winEl:null
+  lastBy:0,lastH:false,lastW:'',lastT:-9,winner:0,winTeam:0,finished:false,outT:0,winEl:null
 };
 const isVs=()=>rule('pvp');
 const vsIsTeam=()=>VS.sub==='tdm'||VS.sub==='koth';
@@ -46,27 +46,40 @@ function vsName(id){
 function vsBalance(wid){return (typeof VS_BALANCE!=='undefined'&&VS_BALANCE[wid])||{pvpMul:.65,headMul:1.8};}
 
 /* Team fair zuweisen (Rot = 1, Blau = 2) */
-function vsAssignTeam(id,prefer){
-  if(!vsIsTeam()){VS.teams[id]=0;return 0;}
-  if(prefer===1||prefer===2){VS.teams[id]=prefer;return prefer;}
+function vsAssignTeam(id,prefer,teams=VS.teams,sub=VS.sub){
+  if(sub==='ffa'){teams[id]=0;return 0;}
+  if(prefer===1||prefer===2){teams[id]=prefer;return prefer;}
   let c1=0,c2=0;
-  for(const k in VS.teams){
+  for(const k in teams){
     if(+k===id)continue;
-    if(VS.teams[k]===1)c1++;else if(VS.teams[k]===2)c2++;
+    if(teams[k]===1)c1++;else if(teams[k]===2)c2++;
   }
   const t=c1<=c2?1:2;
-  VS.teams[id]=t;
+  teams[id]=t;
   return t;
+}
+function vsRoundTeams(sub){
+  const teams={};
+  if(!NET.headless)vsAssignTeam(NET.id,VS_CFG.myTeam,teams,sub);
+  for(const id of NET.players.keys())vsAssignTeam(id,0,teams,sub);
+  return teams;
 }
 
 /* ---------- Arena, Pickups & Bots aufbauen ---------- */
+/* Handgebaute Arenen gehören zur Grundwelt. Auch beim Wiederbeitritt mit demselben Seed neu erzeugen. */
+let vsBuiltWorld=false;
+on('gen',()=>{vsBuiltWorld=false;});
+addMod('regen',v=>v||vsBuiltWorld);
 function vsApplyMap(mapId){
   VS.map=has(VS_ARENAS,mapId)?mapId:'wild';
+  VS.cx=(WX>>1)+(VS.map==='wild'?.5:0);
+  VS.cz=(WZ>>1)+(VS.map==='wild'?.5:0);
   const spec=VS_ARENAS[VS.map]||VS_ARENAS.wild;
   VS.rad=spec.rad||VS_RAD;
   VS.arena=null;
   if(VS.map!=='wild'&&typeof buildVsArena==='function'){
     VS.arena=buildVsArena(VS.map,VS.cx,VS.cz);
+    vsBuiltWorld=true;
   }
   VS.builtMap=VS.map;
   VS.pads=[];
@@ -94,33 +107,31 @@ function vsHillPos(){
   return [x,surfaceFeet(Math.floor(x),Math.floor(z))+h[1],z];
 }
 
-function vsSetupArena(){
+// Nur der Server kann einer Verbindung erneut dieselbe Spieler-ID zuweisen.
+const vsReturning=new Map();
+function vsSetupArena(snapshot){
+  vsReturning.clear();
   VS.on=isVs();
-  VS.kills={};VS.deaths={};VS.teams={};VS.teamScore={1:0,2:0};
+  VS.kills={};VS.deaths={};VS.teamScore={1:0,2:0};
   VS.safeT=VS_SAFE;VS.lastBy=0;VS.lastH=false;VS.lastW='';VS.lastT=-9;
   VS.winner=0;VS.winTeam=0;VS.outT=0;VS.streak=0;VS.streakT=-9;
   VS.hillIdx=0;VS.hillT=45;VS.hillOwner=0;VS.hillTick=0;
   VS.bots=[];
-  VS.cdT=VS_CFG.useCountdown?3.2:0;VS.cdLast=Math.ceil(VS.cdT);
+  VS.cdT=snapshot?Math.max(0,+snapshot.cd||0):(VS_CFG.useCountdown?3.2:0);VS.cdLast=Math.ceil(VS.cdT);
   if(!VS.on)return;
-  VS.sub=VS_CFG.sub||'ffa';
-  VS.cx=VS_CFG.map!=='wild'?Math.floor(WX/2):(P.spawnX||WX/2);
-  VS.cz=VS_CFG.map!=='wild'?Math.floor(WZ/2):(P.spawnZ||WZ/2);
-  vsApplyMap(VS_CFG.map||'wild');
-  if(!NET.headless){
-    VS.kills[NET.id]=0;VS.deaths[NET.id]=0;
-    vsAssignTeam(NET.id,VS_CFG.myTeam);
-  }
-  for(const o of NET.players.values()){
-    VS.kills[o.id]=0;VS.deaths[o.id]=0;
-    vsAssignTeam(o.id,0);
-  }
-  if(isAuth())vsSpawnBots(VS_CFG.bots|0);
+  VS.sub=snapshot?.sub||VS_CFG.sub||'ffa';
+  vsApplyMap(snapshot?.m||VS_CFG.map);
+  VS.teams=snapshot?.t?{...snapshot.t}:vsRoundTeams(VS.sub);
+  for(const id in VS.teams){VS.kills[id]=0;VS.deaths[id]=0;}
+  VS.botLimit=clamp(VS_CFG.bots|0,0,8);
+  if(isAuth())vsFillBots();
 }
-function vsSpawnBots(count){
-  VS.bots=[];
-  const n=clamp(count|0,0,8);
-  for(let i=0;i<n;i++){
+/* Bei voller LAN-Runde ersetzt ein Mensch einen Bot. Übrige Bots behalten ihre Werte. */
+function vsFillBots(){
+  const seats=NET.mode==='host'?Math.max(0,NET.maxPlayers-NET.players.size-(NET.headless?0:1)):8;
+  const n=Math.min(VS.botLimit,seats);
+  while(VS.bots.length>n)vsForget(VS.bots.pop().id);
+  for(let i=VS.bots.length;i<n;i++){
     const id=901+i,name='[Bot] '+VS_BOT_NAMES[i%VS_BOT_NAMES.length];
     const team=vsAssignTeam(id,0);
     VS.kills[id]=0;VS.deaths[id]=0;
@@ -136,6 +147,9 @@ function vsSpawnBots(count){
       lastBy:0,lastH:false,lastW:'',lastT:-9
     });
   }
+}
+function vsForget(id){
+  delete VS.teams[id];delete VS.kills[id];delete VS.deaths[id];
 }
 
 function vsGiveLoadout(){
@@ -163,36 +177,52 @@ function vsAllCombatants(){
   return list;
 }
 function vsPickSpawn(team,selfId){
-  const foes=vsAllCombatants().filter(c=>c.id!==selfId&&(!vsIsTeam()||c.team!==team));
+  const others=vsAllCombatants().filter(c=>c.id!==selfId);
+  function score(x,y,z){
+    const bx=Math.floor(x),bz=Math.floor(z),ground=getB(bx,y-1,bz);
+    if(!solid(bx,y-1,bz)||ground===B.LAVA||ground===B.CACTUS||getB(bx,y,bz)===B.WATER||overlaps(x,y,z,.3,1.8))return -Infinity;
+    let minD=100,occupied=false;
+    for(const o of others){
+      const d=Math.hypot(o.x-x,o.z-z);
+      if(d<1.4&&Math.abs(y-o.y)<2)occupied=true;
+      if(!vsIsTeam()||o.team!==team)minD=Math.min(minD,d);
+    }
+    return minD+Math.random()*4-(occupied?150:0);
+  }
   let candidates=[];
   if(VS.arena){
     if(vsIsTeam()&&team===1)candidates=VS.arena.spawnsRed;
     else if(vsIsTeam()&&team===2)candidates=VS.arena.spawnsBlue;
     else candidates=[...VS.arena.spawnsRed,...VS.arena.spawnsBlue];
   }
+  let best=null,bestScore=-Infinity;
+  const trySpawn=(x,y,z)=>{
+    const s=score(x,y,z);
+    if(s>bestScore){bestScore=s;best=[x,y,z];}
+  };
   if(candidates.length){
-    let best=candidates[0],bestScore=-1;
-    for(const c of candidates){
-      const x=c[0]+.5,y=c[1],z=c[2]+.5;
-      let minD=999;
-      for(const f of foes)minD=Math.min(minD,Math.hypot(f.x-x,f.z-z));
-      const sc=minD+Math.random()*4;
-      if(sc>bestScore){bestScore=sc;best=[x,y,z];}
+    for(const [x,y,z] of candidates)trySpawn(x+.5,y,z+.5);
+    /* Grössere Teams oder verbaute Startplätze: Nachbarfelder auf derselben Seite wählen. */
+    if(!best||bestScore<0)for(const [x,y,z] of candidates)for(const [dx,dz] of [[2,0],[-2,0],[0,2],[0,-2]]){
+      trySpawn(x+dx+.5,y,z+dz+.5);
     }
-    return best;
+    if(best)return best;
   }
-  let best=[VS.cx,surfaceFeet(Math.floor(VS.cx),Math.floor(VS.cz)),VS.cz],bestScore=-1;
   for(let i=0;i<10;i++){
     const a=i*Math.PI*2/10+Math.random()*.3,r=14+Math.random()*22;
     const x=clamp(Math.floor(VS.cx+Math.cos(a)*r)+.5,8,WX-8);
     const z=clamp(Math.floor(VS.cz+Math.sin(a)*r)+.5,8,WZ-8);
     const y=surfaceFeet(Math.floor(x),Math.floor(z));
-    if(getB(Math.floor(x),Math.floor(y)-1,Math.floor(z))===B.WATER)continue;
-    let minD=999;
-    for(const f of foes)minD=Math.min(minD,Math.hypot(f.x-x,f.z-z));
-    if(minD>bestScore){bestScore=minD;best=[x,y,z];}
+    trySpawn(x,y,z);
   }
-  return best;
+  return best||[VS.cx,surfaceFeet(VS.cx,VS.cz),VS.cz];
+}
+function vsPlacePlayer(){
+  const [x,y,z]=vsPickSpawn(vsTeamOf(NET.id),NET.id);
+  P.x=P.px=x;P.y=P.py=y+.1;P.z=P.pz=z;
+  P.vx=P.vy=P.vz=0;
+  yaw=Math.atan2(x-VS.cx,z-VS.cz);pitch=0;
+  VS.lastBy=0;VS.lastT=-9;VS.outT=0;
 }
 
 /* ---------- Strahl-Schnitt gegen andere Spieler & PvP-Bots ---------- */
@@ -454,16 +484,18 @@ REQ.pvpDeath=(d,from)=>{
   vsRecordDeath(from,d.by|0,!!d.h,String(d.w||''));
 };
 REQ.vsPad=(d,from)=>{
-  if(!isVs())return;
+  if(!isVs()||VS.winner||VS.cdT>0)return;
   const i=d.i|0,pad=VS.pads[i];
   if(!pad||pad.cd>0)return;
   pad.cd=25;
   emitEv('vsPad',{i,by:from,cd:25});
 };
-REQ.vsReset=(d)=>{
-  if(!isVs())return;
-  const cfg=d&&typeof d==='object'?{map:d.map||VS.map,sub:d.sub||VS.sub,bots:d.bots!==undefined?d.bots|0:VS.bots.length,cd:d.cd?1:0}:{map:VS.map,sub:VS.sub,bots:VS.bots.length,cd:0};
-  emitEv('vsReset',cfg);
+REQ.vsReset=(d,from)=>{
+  if(!isVs()||from!==NET.id)return;
+  const cfg={map:has(VS_ARENAS,d.map)?d.map:VS.map,sub:['ffa','tdm','koth'].includes(d.sub)?d.sub:VS.sub,
+    bots:d.bots===undefined?VS.botLimit:clamp(d.bots|0,0,8),cd:d.cd?1:0};
+  cfg.t=vsRoundTeams(cfg.sub);                                    /* alle Gäste spawnen sofort auf der korrekten Seite */
+  cfg.round=newRid();emitEv('vsReset',cfg);
 };
 
 EV.pvpDmg=d=>{
@@ -522,19 +554,25 @@ EV.vsPad=d=>{
   }
 };
 EV.vsWin=d=>{
-  if(!isVs())return;
+  if(!isVs()||VS.finished)return;
+  VS.finished=true;
   VS.winner=d.w|0;VS.winTeam=d.wt|0;
   if(d.ks)VS.kills=Object.assign({},d.ks);
   if(d.ds)VS.deaths=Object.assign({},d.ds);
   if(d.ts)VS.teamScore=Object.assign({1:0,2:0},d.ts);
+  if(NET.headless||state==='loading')return;
   const myT=vsTeamOf(NET.id);
   const win=VS.winTeam?VS.winTeam===myT:VS.winner===NET.id;
   const title=VS.winTeam?(VS_TEAM_NAME[VS.winTeam]+' GEWINNT!'):(win?'ARENA GEWONNEN!':vsName(VS.winner)+' GEWINNT');
   showBanner(title,VS.winTeam?(VS.teamScore[1]+' : '+VS.teamScore[2]):((VS.kills[VS.winner]|0)+' Kills'),6000);
   sfx(win?'levelup':'horn');
   fire('vsMatchEnd',{win,winner:VS.winner,winTeam:VS.winTeam});
-  vsShowEndOverlay();
+  vsPresentResult();
 };
+function vsPresentResult(){
+  state='paused';invOpen=false;clearKeys();setScoreboard(false);stopGrapple();
+  showScreen(null);vsShowEndOverlay();
+}
 EV.vsReset=d=>{
   if(!isVs())return;
   vsHideEndOverlay();
@@ -542,18 +580,14 @@ EV.vsReset=d=>{
   if(d&&d.sub)VS_CFG.sub=d.sub;
   if(d&&d.bots!==undefined)VS_CFG.bots=d.bots|0;
   VS_CFG.useCountdown=!!(d&&d.cd);
-  VS.winner=0;VS.winTeam=0;VS.kills={};VS.deaths={};VS.teamScore={1:0,2:0};
-  VS.sub=VS_CFG.sub||'ffa';VS.hillIdx=0;VS.hillT=45;VS.hillOwner=0;
-  VS.cdT=VS_CFG.useCountdown?3.2:0;VS.cdLast=Math.ceil(VS.cdT);
-  if(VS_CFG.map!==VS.builtMap)vsApplyMap(VS_CFG.map);
-  if(!NET.headless){VS.kills[NET.id]=0;VS.deaths[NET.id]=0;vsAssignTeam(NET.id,VS_CFG.myTeam);}
-  for(const o of NET.players.values()){VS.kills[o.id]=0;VS.deaths[o.id]=0;vsAssignTeam(o.id,0);}
-  for(const p of VS.pads)p.cd=0;
-  if(isAuth())vsSpawnBots(VS_CFG.bots|0);
-  G.kills=0;G.score=0;
-  const sp=vsPickSpawn(vsTeamOf(NET.id),NET.id);
-  P.x=sp[0];P.y=sp[1]+.1;P.z=sp[2];P.vx=P.vy=P.vz=0;P.dead=false;
-  vsGiveLoadout();
+  /* Arena-Blöcke werden direkt generiert. Vor der Revanche auch Umbauten, Effekte und alte Treffer löschen. */
+  clearKeys();newRun(worldSeed);
+  if(NET.mode==='client')NET.round=d.round||'';
+  else if(d.round)PF.rid=d.round;
+  vsSetupArena({m:VS_CFG.map,sub:VS_CFG.sub,t:d.t,cd:VS_CFG.useCountdown?3.2:0});
+  fire('start',false);
+  UI.killfeed.replaceChildren();UI.popups.replaceChildren();UI.dmgNums.replaceChildren();
+  if(state==='paused')resumeGame();
   showBanner('NEUE RUNDE',VS_ARENAS[VS.map].name+' · Ziel '+vsGoal(),2500);
   sfx('horn');
 };
@@ -564,13 +598,11 @@ function vsShowEndOverlay(){
     VS.winEl=el('div','vs-end hidden');
     UI.hud.append(VS.winEl);
   }
-  const ids=new Set([...(NET.headless?[]:[NET.id]),...NET.players.keys(),...VS.bots.map(b=>b.id),...Object.keys(VS.kills).map(Number)]);
-  const entries=[...ids].filter(Boolean).map(id=>({id,name:vsName(id),team:vsTeamOf(id),k:VS.kills[id]|0,d:VS.deaths[id]|0}))
+  const entries=Object.keys(VS.kills).map(Number).filter(Boolean).map(id=>({id,name:vsName(id),team:vsTeamOf(id),k:VS.kills[id]|0,d:VS.deaths[id]|0}))
     .sort((a,b)=>b.k-a.k||a.d-b.d);
   const mvp=entries[0];
   const rows=entries.map(r=>[(vsIsTeam()?(r.team===1?'🔴 ':'🔵 '):'')+r.name,r.k,r.d,r.d?(r.k/r.d).toFixed(1):String(r.k)]);
   const box=el('div','vs-end-card');
-  const myT=vsTeamOf(NET.id);
   const headTxt=VS.winTeam?(VS_TEAM_NAME[VS.winTeam]+' gewinnt! ('+VS.teamScore[1]+' : '+VS.teamScore[2]+')')
     :(VS.winner===NET.id?'SIEG!':vsName(VS.winner)+' gewinnt!');
   box.append(el('h2','',headTxt));
@@ -583,23 +615,25 @@ function vsShowEndOverlay(){
     lobby.addEventListener('click',()=>{sfx('ui');vsHideEndOverlay();openVsLobby(NET.mode==='host'?'host':'solo',true);});
     const again=el('button','btn btn-primary btn-sm','Neue Runde');
     again.type='button';
-    again.addEventListener('click',()=>{sfx('ui');request('vsReset',{map:VS.map,sub:VS.sub,bots:VS.bots.length,cd:1});});
+    again.addEventListener('click',()=>{sfx('ui');request('vsReset',{map:VS.map,sub:VS.sub,bots:VS.botLimit,cd:1});});
     row.append(lobby,again);
   }
   const quit=el('button','btn btn-sm','Hauptmenü');
   quit.type='button';
-  quit.addEventListener('click',()=>location.reload());
+  quit.addEventListener('click',returnToTitle);
   row.append(quit);
   box.append(row);
   VS.winEl.replaceChildren(box);
   VS.winEl.classList.remove('hidden');
+  box.setAttribute('role','dialog');box.setAttribute('aria-label','Rundenergebnis');
+  box.tabIndex=-1;box.focus({preventScroll:true});
   if(isPointerLocked())document.exitPointerLock();
 }
 function vsHideEndOverlay(){if(VS.winEl)VS.winEl.classList.add('hidden');}
 
 /* ---------- Pre-Match-Lobby (Map-Auswahl, Spielart, Bots, Team) ---------- */
 function openVsLobby(kind,inMatch){
-  VS_CFG.lobbyKind=kind||'solo';
+  VS_CFG.lobbyKind=kind||'solo';VS_CFG.inMatch=!!inMatch;
   if(kind==='solo'&&!inMatch&&VS_CFG.bots===0)VS_CFG.bots=4;
   if(VS_CFG.map==='wild'&&!inMatch)VS_CFG.map='yard';
   renderVsLobby(inMatch);
@@ -611,6 +645,7 @@ function renderVsLobby(inMatch){
   for(const id of VS_ARENA_ORDER){
     const a=VS_ARENAS[id];
     const card=el('button','vs-map-card'+(VS_CFG.map===id?' cur':''));
+    card.setAttribute('aria-pressed',String(VS_CFG.map===id));
     card.type='button';
     if(a.img){
       const img=el('img','vs-map-img');img.src=a.img;img.alt=a.name;
@@ -621,7 +656,10 @@ function renderVsLobby(inMatch){
     const meta=el('div','vs-map-meta');
     meta.append(el('b','',a.name),el('span','',a.desc));
     card.append(meta);
-    card.addEventListener('click',()=>{sfx('ui');VS_CFG.map=id;renderVsLobby(inMatch);});
+    card.addEventListener('click',()=>{
+      sfx('ui');VS_CFG.map=id;
+      for(const c of UI.vsMapGrid.children){c.classList.toggle('cur',c===card);c.setAttribute('aria-pressed',String(c===card));}
+    });
     UI.vsMapGrid.append(card);
   }
   if(UI.vsSubSel)UI.vsSubSel.value=VS_CFG.sub;
@@ -639,8 +677,7 @@ function renderVsLobby(inMatch){
         return;
       }
       if(VS_CFG.lobbyKind==='host'){
-        if(typeof lanLaunchHostVs==='function')lanLaunchHostVs();
-        else hostGame('vs',null);
+        showScreen('multi');lanLaunchHostVs();
       }else{
         NET.mode='solo';NET.id=1;
         beginRun(Math.floor(Math.random()*1e9),null,'vs');
@@ -650,14 +687,24 @@ function renderVsLobby(inMatch){
 }
 
 /* ---------- Lebenszyklus, Pickups, Hügelkönig, Arena-Rand, HUD & Darstellung ---------- */
-on('reset',()=>{vsHideEndOverlay();VS.on=false;VS.winner=0;VS.winTeam=0;VS.pads=[];VS.bots=[];VS.builtMap='';VS.arena=null;});
+on('reset',()=>{
+  vsHideEndOverlay();
+  VS.on=false;VS.winner=0;VS.winTeam=0;VS.finished=false;VS.pads=[];VS.bots=[];VS.builtMap='';VS.arena=null;
+  if(UI.modeHud)UI.modeHud._v=null;
+});
+on('beforeInit',m=>{
+  if(!isVs())return;
+  /* Erst die Grundkarte, danach die Änderungen und den Punktestand des Hosts einspielen. */
+  vsSetupArena(m.g?.[6]?.vs);
+});
 on('start',()=>{
   if(!isVs())return;
-  vsSetupArena();
+  if(!VS.on)vsSetupArena();
+  if(NET.headless)return;
   vsGiveLoadout();
-  const sp=vsPickSpawn(vsTeamOf(NET.id),NET.id);
-  if(VS.arena||NET.mode==='client'){P.x=sp[0];P.y=sp[1]+.1;P.z=sp[2];}
+  if(VS.arena||NET.mode==='client'||vsIsTeam())vsPlacePlayer();
 });
+on('enter',()=>{if(isVs()&&VS.finished)vsPresentResult();});
 on('died',()=>{
   if(!isVs())return;
   const by=time-VS.lastT<5?VS.lastBy:0;
@@ -665,18 +712,25 @@ on('died',()=>{
 });
 on('respawn',()=>{
   if(!isVs())return;
-  const sp=vsPickSpawn(vsTeamOf(NET.id),NET.id);
-  P.x=sp[0];P.y=sp[1]+.1;P.z=sp[2];
+  vsPlacePlayer();
   vsGiveLoadout();
 });
-on('playerJoin',id=>{
-  if(!isVs())return;
-  if(!(id in VS.kills))VS.kills[id]=0;
-  if(!(id in VS.deaths))VS.deaths[id]=0;
-  vsAssignTeam(id,0);
+on('beforeJoin',id=>{
+  if(!isVs()||VS.finished)return;
+  vsFillBots();
+  const seat=vsReturning.get(id);
+  vsReturning.delete(id);
+  VS.kills[id]=seat?.k||0;VS.deaths[id]=seat?.d||0;
+  vsAssignTeam(id,seat?.team||0);
+});
+on('playerLeave',id=>{
+  if(!isVs()||VS.finished)return;
+  vsReturning.set(id,{k:VS.kills[id],d:VS.deaths[id],team:VS.teams[id]});
+  if(vsReturning.size>64)vsReturning.delete(vsReturning.keys().next().value);
+  vsForget(id);vsFillBots();
 });
 on('update',dt=>{
-  if(!isVs())return;
+  if(!isVs()||VS.finished||(NET.headless&&!NET.players.size))return;
   if(VS.cdT>0){
     VS.cdT=Math.max(0,VS.cdT-dt);
     const n=Math.ceil(VS.cdT);
@@ -697,7 +751,7 @@ on('update',dt=>{
   if(isAuth()&&VS.sub==='koth'&&!VS.winner&&VS.cdT<=0){
     VS.hillT-=dt;
     if(VS.hillT<=0){
-      VS.hillIdx=(VS.hillIdx+1)%3;VS.hillT=45;
+      VS.hillIdx=(VS.hillIdx+1)%3;VS.hillT=45;VS.hillTick=0;
       emitEv('banner',{a:'NEUE ZONE',b:'Kontrollpunkt wurde verlegt!',ms:2000,s:'horn'});
     }
     const hp=vsHillPos();
@@ -707,11 +761,13 @@ on('update',dt=>{
         if(c.team===1)r1++;else if(c.team===2)r2++;
       }
     }
-    VS.hillOwner=r1&&!r2?1:(r2&&!r1?2:(r1&&r2?-1:0));
+    const owner=r1&&!r2?1:(r2&&!r1?2:(r1&&r2?-1:0));
+    if(owner!==VS.hillOwner)VS.hillTick=0;
+    VS.hillOwner=owner;
     if(VS.hillOwner===1||VS.hillOwner===2){
       VS.hillTick+=dt;
       if(VS.hillTick>=.5){
-        VS.hillTick=0;
+        VS.hillTick-=.5;
         VS.teamScore[VS.hillOwner]=(VS.teamScore[VS.hillOwner]|0)+1;
         if(VS.teamScore[VS.hillOwner]>=VS_KOTH_GOAL){
           VS.winner=NET.id;VS.winTeam=VS.hillOwner;
@@ -753,14 +809,12 @@ on('snapApply',o=>{
   if(!isVs()||!o.vs)return;
   const v=o.vs;
   if(v.sub)VS.sub=v.sub;
-  if(v.m&&v.m!==VS.builtMap&&has(VS_ARENAS,v.m)){
-    VS_CFG.map=v.m;vsApplyMap(v.m);
-    const sp=vsPickSpawn(vsTeamOf(NET.id),NET.id);
-    P.x=sp[0];P.y=sp[1]+.1;P.z=sp[2];
-  }
-  if(v.k)VS.kills=v.k;
-  if(v.d)VS.deaths=v.d;
   if(v.t)VS.teams=v.t;
+  if(v.m&&v.m!==VS.builtMap&&has(VS_ARENAS,v.m)){
+    vsApplyMap(v.m);vsPlacePlayer();
+  }
+  if(v.k){VS.kills=v.k;G.kills=VS.kills[NET.id]|0;}
+  if(v.d)VS.deaths=v.d;
   if(v.ts)VS.teamScore=Object.assign({1:0,2:0},v.ts);
   if(v.hi!==undefined)VS.hillIdx=v.hi|0;
   if(v.ht!==undefined)VS.hillT=+v.ht||0;
@@ -778,6 +832,11 @@ on('snapApply',o=>{
     }
     VS.bots=VS.bots.filter(b=>seen.has(b.id));
   }
+  if(v.w&&!VS.finished){
+    /* Ein später Beitritt sieht das Ergebnis, erhält aber keinen nachträglichen Sieg. */
+    VS.winner=v.w|0;VS.winTeam=v.wt|0;VS.finished=true;
+    if(NET.ready&&state!=='loading')vsPresentResult();
+  }
 });
 on('draw',()=>{
   if(!isVs()||NET.headless)return;
@@ -792,7 +851,7 @@ on('draw',()=>{
   }
   /* PvP-Bots zeichnen */
   for(const b of VS.bots){
-    drawRemotePlayer(b);
+    if(sphereVisible(b.x,b.y+1,b.z,2.4))drawRemotePlayer(b);
     if(!(b.fl&FLAG.DEAD))blobShadow(b.x,b.y,b.z,.45);
   }
   /* Hügelkönig-Zone */
@@ -855,7 +914,8 @@ on('hudSlow',()=>{
   UI.modeHud.classList.remove('hidden');
   if(vsIsTeam()){
     const st=VS.sub==='koth'?' · Zone '+Math.max(0,Math.ceil(VS.hillT))+' s':'';
-    setTxt(UI.modeHud,'ROT '+(VS.teamScore[1]|0)+'  :  '+(VS.teamScore[2]|0)+' BLAU  /  Ziel '+vsGoal()+st);
+    const team=vsTeamOf(NET.id);
+    setTxt(UI.modeHud,(team===1?'ROT (DU) ':'ROT ')+(VS.teamScore[1]|0)+'  :  '+(VS.teamScore[2]|0)+(team===2?' BLAU (DU)':' BLAU')+'  /  Ziel '+vsGoal()+st);
     return;
   }
   const ids=new Set([NET.id,...NET.players.keys(),...VS.bots.map(b=>b.id)]);
@@ -890,7 +950,9 @@ PROMPTS.push(()=>{
 
 /* Lobby-Elemente verdrahten */
 window.addEventListener('load',()=>{
-  if(UI.vsSubSel)UI.vsSubSel.addEventListener('change',()=>{VS_CFG.sub=UI.vsSubSel.value;renderVsLobby(false);});
+  if(UI.vsSubSel)UI.vsSubSel.addEventListener('change',()=>{
+    VS_CFG.sub=UI.vsSubSel.value;UI.vsTeamWrap.classList.toggle('hidden',VS_CFG.sub==='ffa');
+  });
   if(UI.vsBotRange)UI.vsBotRange.addEventListener('input',()=>{
     VS_CFG.bots=+UI.vsBotRange.value|0;
     if(UI.vsBotVal)UI.vsBotVal.textContent=VS_CFG.bots+' Bots';

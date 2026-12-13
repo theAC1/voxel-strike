@@ -3,7 +3,7 @@
    VOXEL STRIKE – Konstanten und Datentabellen
    (Blöcke, Waffen, Gegner, Seltenheiten, Beute)
    ============================================================ */
-const VERSION='4.6';
+const VERSION='4.7';
 const WX=256,WY=64,WZ=256,CH=16,NCX=WX/CH,NCZ=WZ/CH,SEA=13,GRAV=26;
 
 const B={AIR:0,GRASS:1,DIRT:2,STONE:3,LOG:4,LEAF:5,SAND:6,BEDROCK:7,WATER:8,SNOW:9,PLANK:10,BRICK:11,
@@ -83,11 +83,11 @@ const BIOMES=[
   {name:'Wiese',      fog:null,          fogK:0,  wx:null,    variant:0},
   {name:'Wüste',      fog:[.86,.74,.50], fogK:.30,wx:'dust',  variant:2},
   {name:'Schneeland', fog:[.84,.90,.96], fogK:.40,wx:'snow',  variant:1},
-  {name:'Felsgebirge',fog:null,          fogK:0,  wx:null,    variant:0},
+  {name:'Felsgebirge',fog:null,          fogK:0,  wx:null,    variant:5},
   {name:'Sumpf',      fog:[.30,.42,.30], fogK:.55,wx:'firefly',variant:4},
   {name:'Aschland',   fog:[.30,.17,.14], fogK:.60,wx:'ember', variant:3},
   {name:'Pilzwald',   fog:[.42,.30,.55], fogK:.45,wx:'spore', variant:4},
-  {name:'Herbstwald', fog:[.80,.62,.42], fogK:.22,wx:'leaf',  variant:0}
+  {name:'Herbstwald', fog:[.80,.62,.42], fogK:.22,wx:'leaf',  variant:6}
 ];
 
 /* Baumaterialien in der Reihenfolge der Bauleiste */
@@ -189,7 +189,9 @@ const VARIANTS=[
   {name:'Frost', tint:[.55,.82,1.0],hp:1.15,speed:.95,dmg:1,   st:'slow',  immune:'frost'},
   {name:'Dünen', tint:[.92,.80,.50],hp:1.40,speed:.90,dmg:1.15},
   {name:'Glut',  tint:[1.0,.40,.16],hp:1.00,speed:1.10,dmg:1,  st:'burn',  immune:'fire',deathFire:true},
-  {name:'Gift',  tint:[.52,.88,.30],hp:.90, speed:1.05,dmg:1,  st:'poison'}
+  {name:'Gift',  tint:[.52,.88,.30],hp:.90, speed:1.05,dmg:1,  st:'poison'},
+  {name:'Kristall',tint:[.63,.44,.97],hp:1,   speed:.96, dmg:1,   armour:.25},
+  {name:'Goldlaub',tint:[.87,.36,.10],hp:.96, speed:1,   dmg:.95, rush:1.25}
 ];
 const enemyLabel=(ty,v,el)=>(el?'Elite-':'')+(VARIANTS[v]?VARIANTS[v].name+'-':'')+ENEMY[ty].name;
 
@@ -227,8 +229,8 @@ const BUFFS={
 const SHRINE_CD=100;                         /* Sekunden, bis ein Schrein wieder Kraft hat */
 const SHOP=[
   {k:'ammo',   name:'Munition',        desc:'füllt alle Waffen kräftig auf',cost:12},
-  {k:'med',    name:'Medikit',         desc:'heilt 50 Leben (Taste H)',cost:15},
-  {k:'cell',   name:'Schildzelle',     desc:'+50 Schild (Taste J)',cost:15},
+  {k:'med',    name:'Medikit',         get desc(){return isTouchActive()?'heilt 50 Leben · + Med':'heilt 50 Leben (Taste H)';},cost:15},
+  {k:'cell',   name:'Schildzelle',     get desc(){return isTouchActive()?'+50 Schild · Zelle':'+50 Schild (Taste J)';},cost:15},
   {k:'frag',   name:'Splittergranate', desc:'grosse Explosion, reisst Blöcke weg',cost:14},
   {k:'molotov',name:'Molotow-Cocktail',desc:'Feuerfläche für 7 Sekunden',cost:16},
   {k:'frost',  name:'Frostgranate',    desc:'verlangsamt Gegner stark',cost:16},
@@ -246,16 +248,16 @@ const MAX_MED=3,MAX_CELL=3;
    soon = Modus ist noch nicht spielbar (Karte im Menü gesperrt) */
 const GEN_VERSION=3;               /* Version des Weltgenerators: weicht sie im Spielstand ab, entsteht die Welt neu */
 const MODES={
-  waves:{name:'Überleben',desc:'Welle um Welle überleben, plündern, bauen und aufsteigen.',
+  waves:{name:'Überleben',desc:'Sammle Beute, baue Deckung und überlebe die nächste Welle.',
     waves:true,core:false,missions:false,relics:false,supply:true,respawn:'solo-end',saves:'free',
     firstT:14,interT:15,bossT:0,budgetMul:1,eliteFrom:4,variantFrom:4,regenBase:60,priceMul:1,scoreMul:1},
-  core:{name:'Kernverteidigung',desc:'Beschütze den Reaktor im Lager mit Mauern, Fallen und Türmen.',
+  core:{name:'Kernverteidigung',desc:'Schütze den Reaktor mit Mauern, Fallen und Geschützen.',
     core:true,devices:true,respawn:'always',firstT:75,interT:45,bossT:60,budgetMul:1.15},
-  expedition:{name:'Expedition',desc:'Aufträge in den Biomen, Rohstoffe sammeln, an der Werkbank herstellen.',
+  expedition:{name:'Expedition',desc:'Erkunde die Insel, erfülle Aufträge und fertige Ausrüstung.',
     waves:false,missions:true,supply:false,respawn:'always',variantFrom:99},
-  hardcore:{name:'Hardcore',desc:'Ein Leben, härtere Wellen – dafür nach jeder Welle ein Relikt.',
+  hardcore:{name:'Hardcore',desc:'Wähle nach jeder Welle ein Relikt. Beim Tod endet der Lauf.',
     relics:true,respawn:'never',saves:'suspend',budgetMul:1.25,eliteFrom:2,variantFrom:2,regenBase:30,priceMul:1.5,scoreMul:1.5},
-  vs:{name:'Klassisch VS',desc:'Spieler gegen Spieler im WLAN/Hotspot · keine Monster · zuerst 15 Kills gewinnt.',
+  vs:{name:'Klassisch VS',desc:'Wähle Arena, Teams und Bots für ein Duell im LAN.',
     waves:false,core:false,missions:false,relics:false,supply:false,pvp:true,respawn:'always',saves:'none',regenBase:100,priceMul:1,scoreMul:1}
 };
 const MODE_ORDER=['waves','core','expedition','hardcore'];

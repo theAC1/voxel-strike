@@ -386,12 +386,12 @@ window.addEventListener('load',()=>setTimeout(()=>{
 
   /* ---------- Anzeige, Modell, Ton ---------- */
   T('anzeige und modell',()=>{
-    fresh(null);step(5);render();const n0=batOpaque.n/240,g0=batGlow.n/240;
-    fresh({guard:2,scout:1});step(60);pitch=1.2;yaw=-.6;step(30);render();updateHUD(.03);const n1=batOpaque.n/240,g1=batGlow.n/240;
+    fresh(null);step(5);render();const n0=batOpaque.n/BOX_STRIDE,g0=batGlow.n/BOX_STRIDE;
+    fresh({guard:2,scout:1});step(60);pitch=1.2;yaw=-.6;step(30);render();updateHUD(.03);const n1=batOpaque.n/BOX_STRIDE,g1=batGlow.n/BOX_STRIDE;
     const ab=document.getElementById('abDrone'),t1=ab.textContent,dot=ab.querySelector('b').style.background;
     must(n1>=n0+15&&g1>g0&&!ab.classList.contains('hidden')&&t1==='Drohne 60','Modell/Chip: '+[n0,n1,g0,g1,t1]);
     inv.gear.drone.hp=22;inv.gear.drone.downT=0;updateHUD(.03);const t2=ab.textContent,w2=ab.querySelector('i').style.width;
-    inv.gear.drone.downT=17.2;inv.gear.drone.hp=0;step(2);render();updateHUD(.03);const t3=ab.textContent,n3=batOpaque.n/240,cd=ab.classList.contains('cd');
+    inv.gear.drone.downT=17.2;inv.gear.drone.hp=0;step(2);render();updateHUD(.03);const t3=ab.textContent,n3=batOpaque.n/BOX_STRIDE,cd=ab.classList.contains('cd');
     must(t2==='Drohne 22'&&w2==='37%'&&t3==='Drohne 18 s'&&cd&&n3<n1,'Chip: '+[t2,w2,t3,cd,n3,n1]);
     pitch=0;yaw=0;
     const snd=['droneShot','droneHit','droneDown','droneUp','droneWarn','droneMark','droneBeam'].filter(k=>typeof SFX[k]==='function').length;
@@ -418,7 +418,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     fresh(null);
     NET.mode='host';NET.id=1;NET.ws=fake;
     onNetMessage({t:'join',from:2,name:'Gast'});must(NET.players.size===1,'kein Gast');
-    const boxes=()=>{step(40);render();return batOpaque.n/240;};
+    const boxes=()=>{step(40);render();return batOpaque.n/BOX_STRIDE;};
     gst(0);out=[];NET.snapT=0;const n0=boxes();const s0=out.filter(m=>m.t==='s').pop();
     gst(FLAG.DRONE);const n1=boxes(),g=NET.players.get(2),p=DR.pos.get(2);
     must(p&&n1>=n0+15,'Drohne des Gastes fehlt: '+[n0,n1]);

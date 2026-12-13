@@ -1,0 +1,143 @@
+/* Beim Scrollen bleiben Titel, Rückweg und wichtigste Aktion sichtbar. */
+#hud[inert]{opacity:.2}
+.sheet{height:100%;justify-content:center;overflow:hidden}
+.sheet>.pane{max-height:100%;min-height:0;flex-shrink:1;overflow:hidden}
+.sheet .card-body{min-height:0}
+.sheet .card-body>*{flex:none}
+.sheet .card-body>:is(.lan-body,.set-tab,#saveList,#scoreList,#dailyBody,#profBody,#roundReport){
+  flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  scrollbar-width:thin;scrollbar-color:#57748c transparent;padding:2px 3px
+}
+.sheet .card-body>:is(#scoreList,#roundReport,#dailyBody){touch-action:pan-x pan-y}
+.sheet .row.end{margin:0}
+.sheet .set-head,.lan-head{display:flex;align-items:center;gap:14px}
+.sheet header .card-title{margin-right:auto}
+[data-screen=settings] .pane,[data-screen=saves] .pane{width:min(800px,100%)}
+[data-screen=multi] .pane.wide{width:min(910px,100%)}
+.set-tab{display:grid;align-items:center;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;gap:14px 24px}
+.set-tab .box{grid-column:1/-1}
+.set-tab .field{min-height:44px}
+.set-tab .field.inline{gap:16px}
+.set-tab .toggle,.lan-hl-toggle .toggle{flex:none}
+.set-tab .field:not(.inline)>span{color:#c1eafa}
+#profCarryRow{margin:0}
+#roundReport>div:not(:empty){margin-bottom:8px}
+.lan-head label{display:flex;align-items:center;gap:10px;color:#c5d8eb;font-size:13px}
+#mpName{width:clamp(130px,23vw,210px)}
+.lan-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#btnHostLoad{grid-column:1/-1}
+#mpStatus{padding:8px 12px}
+#lanRooms:empty{display:none}
+#lanExtra{margin-top:10px;border:1px solid var(--line);background:#081423a1;border-radius:7px}
+#lanExtra summary{cursor:pointer;padding:11px 14px;color:#ddecfc;font-weight:700}
+#lanSummary{float:right;color:var(--cyan);font-weight:500;font-size:13px}
+#lanExtra .lan-opts{grid-template-columns:1fr 1fr 1.4fr;align-items:center;gap:12px;padding:7px 14px}
+.lan-hl-toggle span{flex-direction:column;font-weight:700;gap:2px}
+.lan-hl-toggle small{text-transform:none;letter-spacing:0;font-weight:400;line-height:1.25}
+#lanCheck{margin:6px 12px 12px}
+#menu #btnHostLoad:disabled{opacity:.58;color:#adc2d7}
+.daily-foot.row{flex-wrap:nowrap;align-items:center}
+.daily-action{display:contents}
+.daily-state{flex:1}
+#dailyGo{align-self:center}
+.daily-table{font-size:12px}
+.daily-table td{overflow-wrap:anywhere}
+.daily-card .daily-muts{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.touch-ui #dailyHud{right:max(8px,env(safe-area-inset-right));top:112px}
+body.touch-ui.stick-right #dailyHud{right:auto;left:max(8px,env(safe-area-inset-left))}
+body.touch-ui #dailyHud b{font-size:9px;letter-spacing:.05em;background:#061321bd;border-radius:3px;padding:3px 5px}
+body.touch-ui #dailyHud span{display:none}
+@media(orientation:landscape){
+  .lan-actions,.daily-cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .saveRow{grid-template-columns:1fr auto}
+}
+@media(max-width:860px),(max-height:510px){
+  .sheet .card-body{padding:10px 12px;gap:7px}
+  .sheet .card-title{font-size:17px}
+  .sheet .muted{font-size:12px;line-height:1.35}
+  .sheet .field{font-size:12px;gap:3px}
+  .sheet .box{padding:10px;gap:7px}
+  .sheet .box h3{font-size:13px}
+  .sheet .btn,.sheet :is(.select,.input){font-size:13px;min-height:35px;height:36px;padding-inline:10px}
+  .lan-buttons,.lan-actions{gap:7px}
+  .sheet header{gap:7px}
+  .lan-head label,.lan-opts{font-size:12px}
+  #lanExtra{margin-top:7px}
+  #lanExtra summary{padding:8px 10px;font-size:13px}
+  #lanExtra .lan-opts{padding:7px 10px;gap:8px}
+  .set-tab{gap:8px 18px}
+  .set-tab .field.inline{gap:12px}
+  .sheet .saveRow{padding:7px 9px;margin-bottom:5px;gap:6px}
+  .saveRow .row{gap:4px;justify-content:flex-end;max-width:52vw}
+  .sheet .saveRow .btn{height:33px;min-height:0;font-size:12px;padding-inline:8px}
+  #profBody .prof-x{gap:9px}
+  .prof-marks b{font-size:21px}
+  .prof-tab{padding:8px 10px;font-size:12px;letter-spacing:.05em}
+  .sheet .title-over{font-size:26px}
+  .daily-head{align-items:center;flex-wrap:nowrap}
+  .daily-date{align-items:flex-end;flex-direction:column;gap:0;line-height:1.2}
+  .daily-date b{font-size:13px}
+  .daily-date span,.daily-sub{font-size:11px}
+  .daily-state{font-size:12px;line-height:1.25;padding:5px 8px}
+  .daily-cols{gap:16px}
+  .daily-facts{gap:4px 8px;font-size:12px}
+  .daily-col{gap:6px}
+  .daily-mut{padding:7px}
+  .daily-mut b{font-size:12px}
+  .daily-mut span{line-height:1.25}
+  .daily-table :is(th,td){padding:4px}
+  .daily-table{table-layout:fixed;font-size:11px}
+  .daily-table :is(td,th):first-child{width:8%}
+  .daily-table :is(td,th):nth-child(2){width:31%}
+}
+@media(max-width:700px){
+  .sheet .btn{font-size:12px;padding-inline:8px}
+  .sheet .card-title{font-size:15px}
+  #profBody :is(.cls-grid,.ach-grid){grid-template-columns:repeat(2,minmax(0,1fr))}
+  #profCarryRow,.sheet .muted{font-size:11.5px}
+  #scoreTabs{gap:5px}
+  #scoreTabs .btn{flex:auto;padding-inline:4px}
+  #lanSummary{font-size:12px}
+  .daily-date span{font-size:10.5px}
+  .daily-cols{gap:12px}
+  .daily-facts dt{font-size:11px}
+  .daily-stats>div{padding:6px}
+  .daily-state{font-size:11px}
+  .daily-foot.row{gap:5px}
+  .sheet .lan-actions .btn{padding-inline:3px}
+}
+@media(max-height:400px){
+  .sheet .card-body{gap:6px;padding:8px 10px}
+  .sheet .lan-actions .box{gap:6px;padding:7px 9px}
+  .lan-buttons{gap:6px}
+  .sheet .lan-actions .muted{line-height:1.25}
+  .sheet .title-over{font-size:22px}
+}
+@media(max-height:590px){
+  #dailyPause{padding:6px;gap:4px}
+  #dailyPause .daily-muts{grid-template-columns:1fr 1fr;gap:6px}
+  #dailyPause .daily-mut{padding:4px 6px}
+  #dailyPause .daily-mut span{display:none}
+  #dailyPause .daily-sub{font-size:10px}
+  [data-screen=pause] .pane:has(#inviteBox:not(.hidden)){width:min(810px,100%)}
+  [data-screen=pause] .card-body:has(#inviteBox:not(.hidden)){grid-template-columns:minmax(0,1.35fr) 1fr 1fr}
+  #inviteBox{grid-column:1;grid-row:2/7;overflow:auto;max-height:calc(100dvh - 96px);padding:7px 10px}
+  #inviteBox:not(.hidden)~#btnResume{grid-column:2/4}
+  #inviteBox .lan-inv{gap:6px;justify-content:center}
+  #inviteBox .lan-inv-info{font-size:12px;gap:3px;line-height:1.24}
+  #inviteBox .lan-inv-info .muted{font-size:11px;line-height:1.22}
+  #inviteBox .lan-inv-info code{font-size:12px}
+  #inviteBox .lan-qr{width:clamp(96px,32vh,136px);height:auto}
+}
+@media(orientation:landscape) and (max-height:480px){
+  .daily-col .daily-muts{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .daily-col .daily-mut{padding:5px 6px;overflow-wrap:anywhere}
+  .daily-col .daily-mut b{font-size:10.5px;letter-spacing:.02em}
+  .daily-col .daily-mut span{font-size:11px}
+  .daily-facts{line-height:1.24}
+  .daily-col .daily-sub{margin:0}
+  .daily-col .daily-stats{gap:5px}
+  .daily-col .daily-stats small{font-size:10px;letter-spacing:0}
+  .daily-col .daily-stats b{font-size:15px}
+  .daily-col .daily-stats>div{padding:4px}
+}

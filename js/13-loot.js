@@ -78,7 +78,7 @@ function updateLoot(dt){
       else l.y=ny;
     }else if(!restsOn(Math.floor(l.x),Math.floor(l.y-.1),Math.floor(l.z)))l.rest=false;
     if(l.age>LOOT_LIFE)expired.push(l.id);
-    if(P.dead||l.age<.6||l.req>0||(l.no===NET.id&&l.age<6))continue;
+    if(NET.headless||P.dead||l.age<.6||l.req>0||(l.no===NET.id&&l.age<6))continue;
     const dx=l.x-P.x,dy=l.y-P.y,dz=l.z-P.z,d2=dx*dx+dz*dz;
     if(l.k==='shard'&&d2<30&&d2>.3&&Math.abs(dy)<4){                 /* Splitter fliegen dem Spieler zu */
       const d=Math.sqrt(d2),k=Math.min(1,9*dt/d);
@@ -114,11 +114,11 @@ function applyLoot(l){
     case 'ammo':for(const id in inv.weapons)addAmmo(inv.weapons[id],1.5);popup('+Munition','ammo');sfx('pickup');break;
     case 'health':                                              /* bei vollem Leben wandert die Heilung als Medikit in den Rucksack */
       if(P.hp<maxHp()){healPlayer(35);popup('+35 LP','heal');}
-      else{PR.med=Math.min(medMax(),PR.med+1);popup('+Medikit (H)','heal');}
+      else{PR.med=Math.min(medMax(),PR.med+1);popup(isTouchActive()?'+Medikit':'+Medikit (H)','heal');}
       sfx('pickup');break;
     case 'armor':
       if(P.armor<maxArmor()){P.armor=Math.min(maxArmor(),P.armor+35);popup('+35 Schild','armor');}
-      else{PR.cell=Math.min(cellMax(),PR.cell+1);popup('+Schildzelle (J)','armor');}
+      else{PR.cell=Math.min(cellMax(),PR.cell+1);popup(isTouchActive()?'+Schildzelle':'+Schildzelle (J)','armor');}
       sfx('pickup');break;
     case 'grenade':{
       const t=has(THROW,l.t)?l.t:'frag';

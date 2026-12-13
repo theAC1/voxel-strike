@@ -66,7 +66,7 @@ function dronePos(id){
 function giveDrone(){
   if(droneOwn())return false;
   inv.gear.drone={lines:{collect:0,guard:0,scout:0,carry:0},hp:DRONE.hp,downT:0};
-  toast('Begleit-Drohne erhalten – Ausbau im Inventar (I), Reiter «Drohne»');
+  toast(isTouchActive()?'Begleit-Drohne erhalten · Ausbau unter INV → Drohne':'Begleit-Drohne erhalten – Ausbau im Inventar (I), Reiter «Drohne»');
   return true;
 }
 
@@ -80,7 +80,7 @@ BUY.drone=()=>{
 };
 GEAR_UI.push({id:'drone',name:'Begleit-Drohne',col:'#ffd23f',own:()=>!!droneOwn(),
   desc:'Schwebt rechts vor dir und sammelt Splitter, Munition und Wurfgegenstände im Umkreis ein. 60 Leben, nach einem Ausfall in 40 s zurück.',
-  keys:[['I','Reiter «Drohne»: Ausbau in vier Linien'],['◆','40 / 80 / 140 je Stufe, höchstens 6 Stufen']],
+  get keys(){return [[isTouchActive()?'INV':'I','Reiter «Drohne» · Ausbau in vier Linien'],['◆','40 / 80 / 140 je Stufe, höchstens 6 Stufen']];},
   state:()=>{const d=droneOwn();return !d?['–','']:(d.downT>0?['Neuaufbau '+Math.ceil(d.downT)+' s','#ff5a4d']:(P.dead?['ruht','#ffcf4a']:['aktiv','#b9f23a']));}});
 on('save',o=>{
   const d=droneOwn();
@@ -107,6 +107,7 @@ on('reset',()=>{
   if(sell&&i<0)SHOP.push(DRONE_SHOP);else if(!sell&&i>=0)SHOP.splice(i,1);
 });
 on('start',()=>{DR.sent=-1;DR.cfgT=0;});
+on('rejoin',()=>{DR.sent=-1;DR.cfgT=0;DR.cfg.clear();DR.pos.clear();});
 
 /* ---------- Ausbau ---------- */
 function droneBuyLine(k){
@@ -332,12 +333,12 @@ function droneScout(dt){
 
 /* ---------- Ablauf je Schritt ---------- */
 on('update',dt=>{
-  const d=droneOwn();
+  const d=NET.headless?null:droneOwn();
   if(d&&d.downT>0){
     d.downT-=dt;
     if(d.downT<=0){d.downT=0;d.hp=DRONE.hp;popup('Drohne wieder einsatzbereit','heal');sfx('droneUp');}
   }
-  if(droneUp()){
+  if(d&&droneUp()){
     const q=droneTrack(NET.id,P.x,P.y,P.z,yaw,P.hh,P.dead,dt),c=dronePos(NET.id);
     droneBurn(c,dt);
     if(droneActive()&&DR.pos.has(NET.id)){

@@ -356,7 +356,8 @@ on('restore',o=>{
   const s=o.daily;
   if(!s||typeof s!=='object'||Array.isArray(s)||!validDay(s.d))return;
   if(NET.mode!=='solo'){                                             /* Herausforderung gibt es nur allein: der Stand verfällt als solcher */
-    deleteSave('run');toast('Die Herausforderung gibt es nur im Einzelspieler – die Runde läuft als gewöhnliches Spiel weiter');
+    if(ownSuspend(readSave('run')))deleteSave('run');
+    toast('Die Herausforderung gibt es nur im Einzelspieler – die Runde läuft als gewöhnliches Spiel weiter');
     return;
   }
   G.daily=s.d;G.muts=[...new Set(Array.isArray(s.m)?s.m.filter(k=>has(MUTATORS,k)):[])].slice(0,4);
@@ -412,11 +413,11 @@ function dailyRenderCard(){
   dailySweep();
   const today=dailyToday(),S=dailySetup(today),e=dailyEntry(today),st=dailyStreak(today);
   const head=el('div','daily-card-head');
-  head.append(el('small','','Tägliche Herausforderung'),el('b','',weekday(today)+', '+fmtDay(today)),el('span','',MODES[S.mode].name));
+  head.append(el('small','','Tägliche Herausforderung'),el('b','',MODES[S.mode].name),el('span','',weekday(today)+', '+fmtDay(today)));
   const foot=el('div','daily-card-foot');
   foot.append(el('span',e?(e.done?'done':'open'):'new',e?(e.done?'Heute gewertet: '+fmt(e.s)+' Punkte · Welle '+e.w:(dailySuspended(today)?'Gewerteter Versuch unterbrochen':'Gewerteter Versuch läuft')):'Dein gewerteter Versuch ist offen'),
     el('span','',st?'Serie '+st+(st===1?' Tag':' Tage'):'noch keine Serie'));
-  U.card.replaceChildren(head,dailyChips(S.muts,S,'small'),foot);
+  U.card.replaceChildren(head,dailyChips(S.muts,S,'small'),foot,el('span','daily-link','Zur Herausforderung  →'));
 }
 function dailyTable(head,rows){
   const t=el('table','table table-sm daily-table'),th=el('tr');
@@ -442,8 +443,8 @@ function dailyRender(){
   for(const [k,v] of [['Modus',MODES[S.mode].name],['Startausrüstung',kitText(S)],['Klasse','Rekrut – für alle gleich'],['Welt','Nr. '+S.seed]])facts.append(el('dt','',k),el('dd','',v));
   const state2=el('p','daily-state '+(e?(e.done?'done':'open'):'new'),e
     ?(e.done?'Dein gewerteter Versuch von heute: '+fmt(e.s)+' Punkte, Welle '+e.w+', '+fmtTime(e.t)+' · +'+e.mk+' Marken. Jeder weitere Start ist Training.'
-      :(susp?'Dein gewerteter Versuch ist unterbrochen. Er lässt sich genau einmal fortsetzen.':'Dein gewerteter Versuch läuft noch.'))
-    :'Der erste Versuch des Tages wird gewertet – auch wenn du ihn abbrichst. Danach ist jeder Start Training.');
+      :(susp?'Unterbrochen. Du kannst den Versuch einmal fortsetzen.':'Dein gewerteter Versuch läuft noch.'))
+    :'Der erste Versuch zählt auch bei Abbruch. Danach ist jeder Start Training.');
   const go=el('button','btn btn-primary',susp?'Gewerteten Versuch fortsetzen':(e?'Training starten':'Gewerteten Versuch starten'));
   go.type='button';go.id='dailyGo';
   go.addEventListener('click',()=>{sfx('ui');if(dailySuspended(dailyToday()))dailyResume();else startDaily();});
@@ -452,7 +453,8 @@ function dailyRender(){
   for(const [v,l] of [[st+(st===1?' Tag':' Tage'),'in Folge'],[best?fmt(best.s):'–',best?'Bestwert · '+fmtDay(best.d):'Bestwert'],[String(Object.keys(DAILY.list.days).length),'gespielte Tage']]){
     const c=el('div');c.append(el('b','',v),el('small','',l));stat.append(c);
   }
-  left.append(facts,el('h3','daily-sub','Sonderregeln des Tages'),dailyChips(S.muts,S),state2,go,el('h3','daily-sub','Deine Serie'),stat);
+  left.append(facts,el('h3','daily-sub','Sonderregeln des Tages'),dailyChips(S.muts,S),el('h3','daily-sub','Deine Serie'),stat);
+  U.actions.replaceChildren(state2,go);
   /* rechts: Tagesliste, Code, Serie */
   const right=el('div','daily-col'),rows=dailyRows(today);
   right.append(el('h3','daily-sub','Tagesliste'));
@@ -502,15 +504,16 @@ function dailyInitUi(){
   U.card=el('button','daily-card');
   U.card.type='button';U.card.id='dailyCard';
   U.card.addEventListener('click',()=>{sfx('ui');openDaily();});
-  main.insertBefore(U.card,nav);                                    /* schmal: über den Knöpfen · breit: rechts daneben (css/daily.css) */
+  nav.after(U.card);
   /* Bildschirm «Herausforderung» */
   const sec=el('section','screen hidden'),pane=el('div','card pane daily-pane'),cb=el('div','card-body'),head=el('header','daily-head'),foot=el('div','row end'),
     back=el('button','btn','Zurück');
-  sec.dataset.screen='daily';
+  sec.dataset.screen='daily';sec.classList.add('sheet');
   U.date=el('div','daily-date');U.body=el('div','daily-cols');U.body.id='dailyBody';
   head.append(el('h2','card-title','Tägliche Herausforderung'),U.date);
   back.type='button';back.dataset.back='';
-  foot.append(back);
+  U.actions=el('div','daily-action');
+  foot.classList.add('daily-foot');foot.append(U.actions,back);
   cb.append(head,U.body,foot);pane.append(cb);sec.append(pane);menu.append(sec);
   /* Pausenmenü */
   U.pause=el('div','daily-pause hidden');U.pause.id='dailyPause';

@@ -9,6 +9,23 @@ window.addEventListener('load',()=>setTimeout(()=>{
   const kinds=l=>{const c={};for(const m of l){const k=m.t+(m.k?':'+m.k:'');c[k]=(c[k]||0)+1;}return Object.keys(c).sort().map(k=>k+'×'+c[k]).join(' ');};
   let hostMsgs=[],guestMsgs=[],seed=0;
   T('host starten',()=>{startSolo();meshSome(5000,P.x,P.z);loadCb=null;enterPlay();NET.mode='host';NET.id=1;NET.ws=fake;seed=worldSeed;return state;});
+  T('Fünf freie Gastplätze unter einem Dach, ohne Überschneidung',()=>{
+    const old={x:P.x,y:P.y,z:P.z,grounded:P.grounded},world=blocks.slice();
+    try{
+      Object.assign(P,{x:64.5,y:40,z:64.5,grounded:true});
+      for(let x=60;x<=68;x++)for(let z=60;z<=68;z++){
+        for(let y=38;y<45;y++)blocks[bIdx(x,y,z)]=y===39||y===42?B.BRICK:B.AIR;
+      }
+      blocks[bIdx(65,39,64)]=B.LAVA;blocks[bIdx(62,41,64)]=B.STONE;
+      const places=[[P.x,P.z]];
+      for(let id=2;id<=6;id++){
+        const [x,y,z]=teamSpawn();
+        if(y!==40||overlaps(x,y,z,.3,2)||getB(x|0,y-1,z|0)!==B.BRICK)throw Error('Kein freier Boden');
+        if(places.some(([px,pz])=>Math.hypot(x-px,z-pz)<1.35))throw Error('Platz belegt');
+        places.push([x,z]);NET.players.set(id,{tx:x,ty:y,tz:z});
+      }
+    }finally{blocks.set(world);Object.assign(P,old);NET.players.clear();}
+  });
   T('gast tritt bei',()=>{onNetMessage({t:'join',from:2,name:'Gast'});return 'spieler='+NET.players.size+' '+kinds(out);});
   T('gastzustand',()=>{onNetMessage({t:'p',from:2,d:[P.x+3,P.y,P.z+2,.5,0,'rifle',0,80,120,3,4]});const g=NET.players.get(2);return 'lvl='+g.lvl+' w='+g.w+' hp='+g.hp;});
   T('host spielt',()=>{

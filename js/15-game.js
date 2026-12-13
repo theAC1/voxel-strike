@@ -229,6 +229,7 @@ function simUpdate(dt,skipNet){
   updateProjs(dt);
   updateLoot(dt);
   if(!NET.headless)updateFx(dt);
+  updateTimers(dt);
   G.comboT-=dt;
   if(G.comboT<=0)G.combo=0;
   if(!skipNet)netTick(dt);

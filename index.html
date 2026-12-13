@@ -27,6 +27,9 @@
 <link rel="stylesheet" href="css/mobile.css">
 <link rel="stylesheet" href="css/vs.css">
 <link rel="stylesheet" href="css/polish.css">
+<link rel="stylesheet" href="css/atlas.css">
+<link rel="stylesheet" href="css/strike.css">
+<link rel="stylesheet" href="css/panels.css">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -42,6 +45,7 @@
   <div id="mineBar"><i></i></div>
   <div id="prompt"></div>
 
+  <div id="playerPanel">
   <div id="topLeft" class="panel">
     <div class="stat"><small>Welle</small><span id="hWave">–</span></div>
     <div class="stat"><small>Punkte</small><span id="hScore">0</span></div>
@@ -49,21 +53,6 @@
     <div id="hWaveSub"></div>
     <div id="hCombo"><span id="hComboX">×1</span><div class="bar"><i id="hComboBar"></i></div></div>
   </div>
-  <div id="topRight">
-    <canvas id="minimap" width="150" height="150"></canvas>
-    <div id="hClock"></div>
-    <div id="hBiome"></div>
-    <div id="fps"></div>
-  </div>
-  <div id="bossBar" class="hidden"><span id="bossName">KOLOSS</span><div class="bar"><i id="bossFill"></i></div></div>
-  <div id="modeHud" class="hidden"></div>
-  <div id="markers"></div>
-  <div id="killfeed"></div>
-  <div id="banner"><div id="bannerMain"></div><div id="bannerSub"></div></div>
-  <div id="popups"></div>
-  <div id="dmgNums"></div>
-  <div id="nameTags"></div>
-
   <div id="vitals">
     <div id="statusRow"></div>
     <div id="lvlRow"><b id="hLvl">Stufe 1</b><div class="bar"><i id="xpFill"></i></div><span id="hShards">◆ 0</span></div>
@@ -79,6 +68,23 @@
       <div class="abil" id="abLamp"><kbd class="kbd kbd-sm">T</kbd><span>Licht</span></div>
     </div>
   </div>
+  </div>
+  <div id="topRight">
+    <button id="atlasOpen" aria-label="Feldkarte öffnen" title="Feldkarte (M)"><canvas id="minimap" width="150" height="150"></canvas><span>Karte</span></button>
+    <div id="hClock"></div>
+    <div id="hBiome"></div>
+    <div id="fps"></div>
+  </div>
+  <div id="echoScan" class="hidden"><span></span><div class="bar"><i></i></div></div>
+  <div id="bossBar" class="hidden"><span id="bossName">KOLOSS</span><div class="bar"><i id="bossFill"></i></div></div>
+  <div id="modeHud" class="hidden"></div>
+  <div id="markers"></div>
+  <div id="killfeed"></div>
+  <div id="banner"><div id="bannerMain"></div><div id="bannerSub"></div></div>
+  <div id="popups"></div>
+  <div id="dmgNums"></div>
+  <div id="nameTags"></div>
+
   <div id="weaponBox">
     <div class="ammo"><span id="ammoText">12</span><small id="ammoRes"></small></div>
     <div id="reloadBar"><i id="reloadFill"></i></div>
@@ -89,26 +95,52 @@
   <div id="buildBar" class="hidden"></div>
   <div id="scoreboard" class="hidden"></div>
 </div>
-<div id="toasts"></div>
+<div id="gpuNotice" class="hidden" role="status">Grafik wird wiederhergestellt …</div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<dialog id="tRotate" closedby="none" aria-labelledby="rotateTitle" aria-describedby="rotateInfo">
+  <svg viewBox="0 0 96 90" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="12" y="33" width="72" height="40" rx="7"/><path d="M74 50v6"/>
+      <path d="M26 22q22-23 44-2m-10 1 11 1-1-11"/>
+    </g>
+  </svg>
+  <h2 id="rotateTitle">Bitte Gerät drehen</h2>
+  <p id="rotateInfo">Voxel Strike läuft im Querformat.</p>
+  <button class="btn btn-primary" id="rotateFull">Vollbild aktivieren</button>
+</dialog>
+<dialog id="confirmAction" class="pane" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+  <h2 id="confirmTitle" class="card-title"></h2>
+  <p id="confirmText"></p>
+  <div class="row end">
+    <button class="btn" id="confirmCancel" autofocus>Abbrechen</button>
+    <button class="btn btn-outline btn-error" id="confirmYes"></button>
+    <button class="btn btn-primary" id="confirmSave"></button>
+  </div>
+</dialog>
 
 <!-- ======================= Menüs ======================= -->
-<div id="menu" class="overlay">
+<div id="menu" class="overlay" aria-busy="true" inert>
+  <div id="opening" role="status">
+    <img src="assets/wordmark.svg" alt="Voxel Strike" width="222" height="88">
+    <progress class="progress progress-primary"></progress>
+    Insel wird vorbereitet …
+  </div>
 
   <section class="screen" data-screen="main">
     <div class="brand">
-      <h1>VOXEL<span>STRIKE</span></h1>
-      <p>Koop-Voxel-Shooter · vier Modi · bauen · plündern · aufsteigen</p>
+      <h1><img src="assets/wordmark.svg" alt="Voxel Strike" width="370" height="146"></h1>
+      <p><i></i> Polarlicht <span id="buildLabel"></span></p>
     </div>
-    <nav class="mainnav">
-      <button class="btn btn-primary btn-lg nav-wide" id="btnNew">Neues Spiel</button>
-      <button class="btn btn-secondary btn-lg nav-wide" id="btnVsSolo">PvP-Arena (Bots)</button>
-      <button class="btn btn-lg" id="btnContinue">Fortsetzen</button>
-      <button class="btn btn-lg" data-go="multi">Mehrspieler</button>
-      <button class="btn btn-lg" id="btnSkins">Skins &amp; Helme</button>
-      <button class="btn btn-lg" data-go="saves">Spielstände</button>
-      <button class="btn btn-lg" data-go="scores">Bestenliste</button>
-      <button class="btn btn-lg" data-go="controls">Steuerung</button>
-      <button class="btn btn-lg" data-go="settings">Einstellungen</button>
+    <nav class="mainnav" aria-label="Hauptmenü">
+      <button class="btn nav-wide" id="btnContinue">Fortsetzen <small id="continueInfo"></small></button>
+      <button class="btn btn-primary nav-wide" id="btnNew">Neues Spiel</button>
+      <button class="btn" id="btnVsSolo">Arena <small>Bots</small></button>
+      <button class="btn" data-go="multi">Mehrspieler</button>
+      <button class="btn" id="btnSkins">Sammlung</button>
+      <button class="btn" data-go="saves">Spielstände</button>
+      <button class="btn" data-go="scores">Bestenliste</button>
+      <button class="btn" data-go="controls">Steuerung</button>
+      <button class="btn" data-go="settings">Einstellungen</button>
     </nav>
     <div class="foot" id="mainFoot"></div>
   </section>
@@ -121,71 +153,76 @@
     </div></div>
   </section>
 
-  <section class="screen hidden" data-screen="saves">
+  <section class="screen sheet hidden" data-screen="saves">
     <div class="card pane"><div class="card-body">
-      <h2 class="card-title">Spielstände</h2>
+      <header class="set-head"><h2 class="card-title">Spielstände</h2><button class="btn btn-sm" data-back>Zurück</button></header>
       <p class="muted" id="savesHint"></p>
       <div id="saveList"></div>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
-      <div class="row end"><button class="btn" data-back>Zurück</button></div>
     </div></div>
   </section>
 
-  <section class="screen hidden" data-screen="multi">
+  <section class="screen sheet hidden" data-screen="multi">
     <div class="card pane wide"><div class="card-body">
-      <h2 class="card-title">Mehrspieler im lokalen Netz</h2>
-      <label class="field"><span>Dein Name</span><input class="input" id="mpName" maxlength="14" autocomplete="off"></label>
-      <div class="cols">
-        <div class="box">
-          <h3>Spiel hosten (Koop max. 6 · VS 8–16)</h3>
-          <p class="muted" id="mpHostHint">Auf dem Host-PC <b>start-multiplayer.bat</b> starten (auf Android-APK startet der Hotspot-Server automatisch ohne PC!). Mitspieler verbinden sich im selben WLAN/Hotspot per QR-Code oder Adresse.</p>
-          <div id="lanCheck" class="lan-check"></div>
+      <header class="lan-head">
+        <h2 class="card-title">Mehrspieler</h2>
+        <label>Dein Name<input class="input" id="mpName" maxlength="14" autocomplete="off"></label>
+        <button class="btn btn-sm" data-back>Zurück</button>
+      </header>
+      <div class="alert hidden" id="mpStatus" role="status"></div>
+      <div class="lan-body">
+        <div class="cols lan-actions">
+          <div class="box">
+            <h3>Partie erstellen</h3>
+            <div class="lan-buttons">
+              <button class="btn btn-primary" id="btnHostNew">Koop hosten</button>
+              <button class="btn btn-secondary" id="btnHostVs">Arena hosten</button>
+              <button class="btn" id="btnHostLoad">Spielstand hosten</button>
+            </div>
+            <p class="muted" id="mpHostHint">Starte am PC <b>start-multiplayer.bat</b>. Im selben WLAN können andere über die Adresse oder den QR-Code beitreten.</p>
+          </div>
+          <div class="box">
+            <h3>Partie finden</h3>
+            <label class="field"><span>Adresse des Hosts</span>
+              <input class="input" id="mpAddr" placeholder="192.168.43.1:8080" autocomplete="off" inputmode="url" autocapitalize="none" spellcheck="false"></label>
+            <button class="btn btn-primary" id="btnJoin">Beitreten</button>
+            <div id="lanRooms" aria-live="polite"></div>
+          </div>
+        </div>
+        <details id="lanExtra">
+          <summary>Servereinstellungen <span id="lanSummary"></span></summary>
           <div class="lan-opts">
-            <label class="field"><span>VS-Spielerlimit (2er-Stufen)</span>
+            <label class="field"><span>Arena · Spielerlimit</span>
               <select class="select select-sm" id="mpPvpMax">
-                <option value="8">8 Spieler (Stufe 1 · Hotspot)</option>
-                <option value="10">10 Spieler (Stufe 1+)</option>
-                <option value="12" selected>12 Spieler (Stufe 2 · WLAN)</option>
-                <option value="14">14 Spieler (Stufe 2+)</option>
-                <option value="16">16 Spieler (Stufe 3 · Router / Server)</option>
+                <option value="8">8 Spieler</option><option value="10">10 Spieler</option>
+                <option value="12" selected>12 Spieler</option><option value="14">14 Spieler</option><option value="16">16 Spieler</option>
               </select>
             </label>
-            <label class="field"><span>Netz-Taktrate (30–120 Hz)</span>
+            <label class="field"><span>Netzwerktakt</span>
               <select class="select select-sm" id="mpHzPref">
-                <option value="0" selected>Dynamisch (30–120 Hz)</option>
-                <option value="30">Fest 30 Hz (max. Airtime)</option>
-                <option value="60">Fest 60 Hz (Standard)</option>
-                <option value="90">Fest 90 Hz (Schnell)</option>
-                <option value="120">Fest 120 Hz (E-Sport)</option>
+                <option value="0" selected>Dynamisch</option>
+                <option value="30">30 Hz</option><option value="60">60 Hz</option>
+                <option value="90">90 Hz</option><option value="120">120 Hz</option>
               </select>
             </label>
+            <label class="field inline lan-hl-toggle"><span>Nur Server<small>Ohne eigene Figur und 3D-Bild</small></span><input type="checkbox" class="toggle toggle-primary" id="mpHeadless"></label>
           </div>
-          <label class="field inline lan-hl-toggle"><span><b>Dedizierter Server (Headless)</b><small class="muted" style="display:block;text-transform:none;letter-spacing:0">Für Tablet / Zweithandy: 3D aus, volle Netz-Power</small></span><input type="checkbox" class="toggle toggle-primary" id="mpHeadless"></label>
-          <div class="row">
-            <button class="btn btn-primary" id="btnHostNew">Koop hosten (max. 6)</button>
-            <button class="btn btn-secondary" id="btnHostVs">Klassisch VS (PvP)</button>
-            <button class="btn" id="btnHostLoad">Stand hosten</button>
-          </div>
-        </div>
-        <div class="box">
-          <h3>Spiel beitreten</h3>
-          <div id="lanRooms"></div>
-          <label class="field"><span>Adresse des Hosts</span><input class="input" id="mpAddr" placeholder="z. B. 192.168.43.1:8080" autocomplete="off"></label>
-          <div class="row"><button class="btn btn-primary" id="btnJoin">Beitreten</button></div>
-        </div>
+          <div id="lanCheck" class="lan-check"></div>
+        </details>
       </div>
-      <div class="alert hidden" id="mpStatus"></div>
-      <div class="row end"><button class="btn" data-back>Zurück</button></div>
     </div></div>
   </section>
 
-  <section class="screen hidden" data-screen="settings">
+  <section class="screen sheet hidden" data-screen="settings">
     <div class="card pane"><div class="card-body">
-      <h2 class="card-title">Einstellungen</h2>
-      <div class="row set-tabs" id="setTabs">
+      <header class="set-head">
+        <h2 class="card-title">Einstellungen</h2>
+        <div class="row set-tabs" id="setTabs">
         <button type="button" class="btn btn-sm btn-primary" data-settab="general">Allgemein</button>
         <button type="button" class="btn btn-sm" data-settab="controls">Steuerung</button>
-      </div>
+        </div>
+        <button class="btn btn-sm" data-back>Zurück</button>
+      </header>
       <div id="setTabGeneral" class="set-tab">
         <label class="field"><span>Sichtfeld <b id="vFov"></b></span><input type="range" class="range range-primary range-sm" id="setFov" min="60" max="110" step="1"></label>
         <label class="field"><span>Effekte <b id="vVol"></b></span><input type="range" class="range range-primary range-sm" id="setVol" min="0" max="1" step="0.05"></label>
@@ -193,17 +230,18 @@
         <label class="field"><span>Sichtweite <b id="vDist"></b></span><input type="range" class="range range-primary range-sm" id="setDist" min="80" max="220" step="10"></label>
         <label class="field"><span>Auflösung</span>
           <select class="select" id="setScale"><option value="1">Hoch (100 %)</option><option value="0.9">Sehr gut (90 %)</option><option value="0.75">Mittel (75 %)</option><option value="0.5">Niedrig (50 %)</option></select></label>
-        <label class="field inline"><span>Dynamische Auflösung (hält 120 FPS stabil)</span><input type="checkbox" class="toggle toggle-primary" id="setDrs"></label>
+        <label class="field inline"><span>Auflösung bei hoher Last automatisch anpassen</span><input type="checkbox" class="toggle toggle-primary" id="setDrs"></label>
         <label class="field"><span>Bildrate (Akku / Leistung)</span>
-          <select class="select" id="setFpsCap"><option value="0">Unbegrenzt (bis 120+ FPS)</option><option value="120">120 FPS</option><option value="60">60 FPS</option><option value="30">30 FPS (Akku sparen)</option></select></label>
+          <select class="select" id="setFpsCap"><option value="0">Unbegrenzt</option><option value="120">120 FPS</option><option value="60">60 FPS</option><option value="30">30 FPS (Akku sparen)</option></select></label>
         <label class="field inline"><span>Bloom und Nachbearbeitung</span><input type="checkbox" class="toggle toggle-primary" id="setBloom"></label>
         <label class="field inline"><span>Kopfwackeln beim Laufen</span><input type="checkbox" class="toggle toggle-primary" id="setBob"></label>
-        <label class="field inline"><span>Automatisch speichern nach jeder Welle</span><input type="checkbox" class="toggle toggle-primary" id="setAutosave"></label>
+        <label class="field inline"><span>Ruhige Kamera · kein Wackeln, Kippen oder Sprint-Zoom</span><input type="checkbox" class="toggle toggle-primary" id="setSteady"></label>
+        <label class="field inline"><span>Automatisch speichern nach Wellen und Aufträgen</span><input type="checkbox" class="toggle toggle-primary" id="setAutosave"></label>
       </div>
       <div id="setTabControls" class="set-tab hidden">
         <div class="box">
           <h3>Touch-Schaltflächen (Layout)</h3>
-          <p class="muted">Verschiebe jede Schaltfläche frei auf dem Bildschirm und passe Grösse sowie Deckkraft an. Die Vorgabe orientiert sich an Call of Duty: Mobile.</p>
+          <p class="muted">Verschiebe die Tasten und stelle Grösse und Deckkraft ein. Mit «Spiegeln» wechselst du die Seite des Sticks.</p>
           <div class="row">
             <button type="button" class="btn btn-primary btn-sm" id="btnEditTouch">Touch-Layout anpassen</button>
             <button type="button" class="btn btn-sm" id="btnResetTouch">Standard wiederherstellen</button>
@@ -213,31 +251,53 @@
         <label class="field"><span>Mausempfindlichkeit <b id="vSens"></b></span><input type="range" class="range range-primary range-sm" id="setSens" min="0.2" max="3" step="0.05"></label>
         <label class="field"><span>Touch-Steuerung (Smartphone)</span>
           <select class="select" id="setTouchMode"><option value="auto">Automatisch</option><option value="on">Ein</option><option value="off">Aus</option></select></label>
-        <label class="field inline"><span>Linker Feuer-Button (COD-Mobile-Stil)</span><input type="checkbox" class="toggle toggle-primary" id="setLeftFire"></label>
-        <label class="field inline"><span>1-Tipp Zielen + Feuern (rechter Button)</span><input type="checkbox" class="toggle toggle-primary" id="setAdsFire"></label>
+        <label class="field inline"><span>Zweite Feuertaste</span><input type="checkbox" class="toggle toggle-primary" id="setLeftFire"></label>
+        <label class="field inline"><span>Zielen und Feuern mit der Haupttaste</span><input type="checkbox" class="toggle toggle-primary" id="setAdsFire"></label>
         <label class="field inline"><span>Zielhilfe (Touch Aim Assist)</span><input type="checkbox" class="toggle toggle-primary" id="setAimAssist"></label>
         <label class="field"><span>Gyroskop-Feinzielen</span>
           <select class="select" id="setGyro"><option value="off">Aus</option><option value="ads">Nur im Visier</option><option value="on">Immer aktiv</option></select></label>
         <label class="field inline"><span>Haptisches Feedback (Vibration)</span><input type="checkbox" class="toggle toggle-primary" id="setVibrate"></label>
         <label class="field inline"><span>Zielen umschalten (Touchpad / Rechtsklick)</span><input type="checkbox" class="toggle toggle-primary" id="setAdsToggle"></label>
-        <div class="row" style="margin-top:4px"><button type="button" class="btn btn-sm" id="btnResetTips">Einstiegs-Tipps zurücksetzen</button></div>
+        <div class="row"><button type="button" class="btn btn-sm" id="btnResetTips">Einstiegs-Tipps zurücksetzen</button></div>
       </div>
-      <div class="row end"><button class="btn" data-back>Zurück</button></div>
     </div></div>
   </section>
 
-  <section class="screen hidden" data-screen="scores">
+  <section class="screen sheet hidden" data-screen="scores">
     <div class="card pane wide"><div class="card-body">
-      <h2 class="card-title">Bestenliste</h2>
+      <header class="set-head"><h2 class="card-title">Bestenliste</h2><button class="btn btn-sm" data-back>Zurück</button></header>
       <div id="scoreTabs" class="row"></div>
       <div id="scoreList"></div>
-      <div class="row end"><button class="btn" data-back>Zurück</button></div>
     </div></div>
   </section>
 
   <section class="screen hidden" data-screen="controls">
-    <div class="card pane wide"><div class="card-body">
-      <h2 class="card-title">Steuerung</h2>
+    <div class="pane guide-pane">
+      <header class="guide-head">
+        <h2 class="card-title">Steuerung</h2>
+        <button class="btn btn-sm" id="guideTouch" aria-controls="touchGuide">Touch</button>
+        <button class="btn btn-sm" id="guideKeys" aria-controls="keyGuide">Tastatur</button>
+        <button class="btn btn-sm" data-back>Zurück</button>
+      </header>
+      <div id="touchGuide" class="hidden">
+        <div id="guidePad" aria-label="Tasten im Querformat">
+          <span id="guidePadHint">Taste antippen</span>
+          <i aria-hidden="true"></i>
+        </div>
+        <div class="guide-detail">
+          <div aria-live="polite">
+            <small id="guideCount"></small>
+            <h3 id="guideTitle"></h3>
+            <p id="guideText"></p>
+          </div>
+          <div class="guide-step">
+            <button class="btn btn-sm" id="guidePrev" aria-label="Vorherige Taste">‹</button>
+            <button class="btn btn-sm btn-primary" id="guideNext">Weiter ›</button>
+          </div>
+          <button class="btn btn-sm" id="guideEdit">Layout anpassen</button>
+        </div>
+      </div>
+      <div id="keyGuide">
       <div class="keys">
         <div><kbd class="kbd">W</kbd><kbd class="kbd">A</kbd><kbd class="kbd">S</kbd><kbd class="kbd">D</kbd><span>Bewegen</span></div>
         <div><kbd class="kbd">Maus</kbd><span>Umsehen · alternativ <kbd class="kbd">←</kbd><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd><kbd class="kbd">→</kbd></span></div>
@@ -268,6 +328,7 @@
         <div><kbd class="kbd">U</kbd><span>Schnell-Funk-Rad (Hilfe · Hierher · Achtung · Danke)</span></div>
         <div><kbd class="kbd">T</kbd><span>Taschenlampe</span></div>
         <div><kbd class="kbd">Enter</kbd><span>Nächste Welle sofort starten</span></div>
+        <div><kbd class="kbd">M</kbd><span>Feldkarte · Ziel anklicken oder mit Pfeiltasten und Enter markieren</span></div>
         <div><kbd class="kbd">Tab</kbd><span>Punktetafel</span></div>
         <div><kbd class="kbd">Esc</kbd><span>Pause / Menü</span></div>
       </div>
@@ -275,10 +336,34 @@
         Schildträger triffst du am Kopf oder von der Seite. Feuer frisst Laub und Holz, Eis ist rutschig, Lava brennt, Pilzhüte federn.
         Den Gleiter gibt es am Automaten: Er übernimmt den Schwung aus Greifhaken und Sprungfeld, steigt über Lava und Feuer, schliesst beim Schiessen – werfen kannst du im Flug.
         Bolzen der Armbrust lassen sich wieder einsammeln. Der Blitz der Tesla-Kanone springt von Gegner zu Gegner und trifft im Wasser härter. Die Kettensäge fällt Bäume, für Fels braucht es die Spitzhacke.</p>
-      <p class="muted"><b>Laptop / Touchpad:</b> In den Einstellungen hilft «Zielen umschalten». Blockiert der Laptop das Touchpad beim Drücken von WASD (Handballenerkennung des Systems), stelle unter Windows die Touchpad-Empfindlichkeit auf «Höchste Empfindlichkeit» (Linux: «Touchpad beim Tippen deaktivieren» aus) – oder spiele gleichzeitig mit <kbd class="kbd">WASD</kbd>, <kbd class="kbd">Pfeiltasten</kbd>, <kbd class="kbd">K</kbd> und <kbd class="kbd">L</kbd>.<br>
-        <b>Android / Smartphone:</b> Links bewegt der virtuelle Stick (ganz nach vorn = Sprint), rechts drehst du die Kamera – auch beim Gedrückthalten von «Feuer». Waffenleiste, Bauleiste und Hinweise sind direkt antippbar.</p>
-      <div class="row end"><button class="btn" data-back>Zurück</button></div>
-    </div></div>
+      <p class="muted">Auf dem Laptop kannst du «Zielen umschalten» aktivieren. Wenn das Touchpad während des Laufens blockiert, drehe die Kamera mit den Pfeiltasten und nutze K und L.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen hidden" data-screen="atlas">
+    <div class="atlas-pane pane">
+      <div class="atlas-map">
+        <canvas id="atlasMap" width="768" height="768" tabindex="0" aria-label="Weltkarte. Pfeiltasten verschieben den Cursor, Enter setzt eine Markierung."></canvas>
+        <span class="atlas-north">▲ N</span>
+        <span id="atlasCoord"></span>
+      </div>
+      <div class="atlas-side">
+        <header><h2 class="card-title">Feldkarte</h2><button class="btn btn-sm" id="atlasBack">Zurück</button></header>
+        <div class="atlas-scroll">
+          <div id="atlasStatus"></div>
+          <div id="atlasReadout" role="status"></div>
+          <div class="row atlas-actions">
+            <button class="btn btn-sm" id="atlasHome">Lager</button>
+            <button class="btn btn-sm" id="atlasPing">Team-Ping</button>
+            <button class="btn btn-sm" id="atlasClear">Ziel löschen</button>
+          </div>
+          <div id="atlasRoute"></div>
+          <div id="atlasLegend"></div>
+          <p id="atlasHint" class="muted"></p>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="screen hidden" data-screen="pause">
@@ -287,19 +372,23 @@
       <div id="inviteBox" class="hidden"></div>
       <button class="btn btn-primary" id="btnResume">Weiter</button>
       <button class="btn" id="btnInv">Inventar</button>
-      <button class="btn" data-go="saves">Speichern / Laden</button>
+      <button class="btn" id="btnAtlas">Feldkarte</button>
+      <button class="btn" id="btnSaveMenu" data-go="saves">Speichern</button>
       <button class="btn" data-go="settings">Einstellungen</button>
       <button class="btn" data-go="controls">Steuerung</button>
       <button class="btn btn-outline btn-error" id="btnQuit">Zum Hauptmenü</button>
     </div></div>
   </section>
 
-  <section class="screen hidden" data-screen="over">
+  <section class="screen sheet hidden" data-screen="over">
     <div class="card pane"><div class="card-body">
       <h2 class="title-over" id="overTitle">Game Over</h2>
-      <div id="overRank"></div>
-      <div id="overStats"></div>
-      <div class="row end"><button class="btn btn-primary" id="btnAgain">Zum Hauptmenü</button></div>
+      <div id="roundReport">
+        <div id="overRank"></div>
+        <div id="overStats"></div>
+      </div>
+      <div class="row end"><button class="btn" id="btnAgain">Zum Hauptmenü</button>
+        <button class="btn btn-primary hidden" id="btnRetry">Neue Runde</button></div>
     </div></div>
   </section>
 
@@ -334,15 +423,50 @@
   </section>
 
   <section class="screen hidden" data-screen="skins">
-    <div class="card pane wide"><div class="card-body">
-      <h2 class="card-title">Skins &amp; Helme</h2>
-      <p class="muted" id="skinStats">Rein kosmetisch – schalte Waffen-Tarnungen und Spieler-Helme durch Kills, Kopftreffer, Wellen und PvP-Siege frei.</p>
-      <h3 style="margin:4px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)">Waffen-Skins (Ego-Ansicht)</h3>
-      <div id="skinGunGrid" class="skin-grid"></div>
-      <h3 style="margin:6px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--cyan)">Spieler-Helme (im Mehrspieler sichtbar)</h3>
-      <div id="skinHelmGrid" class="skin-grid"></div>
-      <div class="row end"><button class="btn" data-back>Zurück</button></div>
-    </div></div>
+    <div class="card pane">
+      <header>
+        <h2 class="card-title">Sammlung</h2>
+        <div class="row">
+          <button type="button" id="skinGuns" aria-pressed="true">Waffen</button>
+          <button type="button" id="skinHelms" aria-pressed="false">Helme</button>
+          <button type="button" id="skinCreatures" aria-pressed="false">Gegner</button>
+        </div>
+        <button class="btn" data-back>Zurück</button>
+      </header>
+      <div id="skinShop">
+        <div class="skinStage">
+          <div class="skinModel">
+            <canvas id="skinPreview" tabindex="0" aria-label="3D-Vorschau. Mit Ziehen oder den Pfeiltasten drehen."></canvas>
+            <button type="button" id="skinRotateLeft" aria-label="Nach links drehen">‹</button>
+            <button type="button" id="skinRotateRight" aria-label="Nach rechts drehen">›</button>
+            <select id="skinModel" aria-label="Modell für die Vorschau"></select>
+          </div>
+          <div class="skinChoice">
+            <div aria-live="polite"><strong id="skinTitle"></strong><span id="skinHint"></span></div>
+            <button class="btn btn-primary" id="skinApply">Anlegen</button>
+            <button class="btn hidden" id="bookPhase" aria-pressed="false">50 % Leben</button>
+          </div>
+        </div>
+        <div class="skinCollection">
+          <div id="bookPanel" class="hidden">
+            <div class="book-pick">
+              <button type="button" id="bookPrev" aria-label="Vorheriger Gegner">‹</button>
+              <select id="bookType" aria-label="Gegner auswählen"></select>
+              <button type="button" id="bookNext" aria-label="Nächster Gegner">›</button>
+            </div>
+            <div class="book-copy" aria-live="polite">
+              <small id="bookLabel"></small>
+              <p id="bookInfo"></p>
+            </div>
+            <div id="bookVariants" role="group" aria-label="Biom-Varianten"></div>
+            <p id="bookRule"></p>
+          </div>
+          <div id="skinGunGrid" class="skin-grid"></div>
+          <div id="skinHelmGrid" class="skin-grid hidden"></div>
+        </div>
+      </div>
+      <p id="skinStats"></p>
+    </div>
   </section>
 
   <section class="screen hidden" data-screen="loading">
@@ -404,5 +528,9 @@
 <script src="js/39-vs.js"></script>
 <script src="js/40-lan.js"></script>
 <script src="js/42-polish.js"></script>
+<script src="js/43-atlas.js"></script>
+<script src="js/44-studio.js"></script>
+<script src="js/45-guide.js"></script>
+<script src="js/46-bestiary.js"></script>
 </body>
 </html>

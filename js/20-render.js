@@ -7,19 +7,19 @@ function computeEnv(){
   let sx=Math.cos(a),sy=Math.sin(a),sz=.35;
   const l=Math.hypot(sx,sy,sz);sx/=l;sy/=l;sz/=l;
   const day=sstep(-.12,.25,sy),dusk=clamp(1-Math.abs(sy)/.3,0,1);
-  let zen=v3mix([.012,.02,.06],[.20,.45,.90],day),hor=v3mix([.035,.05,.11],[.64,.80,.96],day);
-  hor=v3mix(hor,[.98,.52,.26],dusk*.7*sstep(-.25,.05,sy));
-  zen=v3mix(zen,[.30,.26,.46],dusk*.4);
+  let zen=v3mix([.025,.035,.11],[.155,.405,.835],day),hor=v3mix([.065,.105,.18],[.78,.876,.97],day);
+  hor=v3mix(hor,[1.,.49,.235],dusk*.88*sstep(-.25,.05,sy));
+  zen=v3mix(zen,[.29,.19,.52],dusk*.68);
   const sunI=sstep(-.02,.2,sy)*.80,moonI=sstep(.05,.3,-sy)*.24,sunC=v3mix([1,.55,.25],[1,.95,.84],sstep(0,.4,sy));
   const up=sy>0,disc=sstep(-.08,.05,sy);
   const env={sun:[sx,sy,sz],lightDir:up?[sx,sy,sz]:[-sx,-sy,-sz],
     lightCol:up?[sunC[0]*sunI,sunC[1]*sunI,sunC[2]*sunI]:[.55*moonI,.66*moonI,moonI],
-    amb:v3mix([.11,.13,.22],[.37,.42,.52],day),zen,hor,fog:hor,fogNear:SET.dist*.5,fogFar:SET.dist,
+    amb:v3mix([.135,.175,.30],[.39,.44,.54],day),zen,hor,fog:hor,fogNear:SET.dist*.32,fogFar:SET.dist,
     night:1-day,cloud:lerp(.14,1,day),sunC:[sunC[0]*disc,sunC[1]*disc,sunC[2]*disc],water:false};
   if(amb.k>.01&&state!=='menu'){                                      /* Biom-Dunst: färbt Nebel und Horizont, verkürzt die Sicht */
     const dl=.12+.88*day,f=[amb.fog[0]*dl,amb.fog[1]*dl,amb.fog[2]*dl];
     env.hor=v3mix(hor,f,amb.k*.75);env.fog=v3mix(hor,f,amb.k);
-    env.fogNear=SET.dist*.5*(1-amb.k*.65);env.fogFar=SET.dist*(1-amb.k*.4);
+    env.fogNear=SET.dist*.32*(1-amb.k*.65);env.fogFar=SET.dist*(1-amb.k*.4);
   }
   if(P.headWater&&state!=='menu'){env.fog=v3mix([.02,.08,.14],[.06,.26,.40],day);env.fogNear=1;env.fogFar=24;env.water=true;}
   return mod('env',env);
@@ -34,22 +34,37 @@ function setCommon(pr,env,mvp){
   if(u.uLightN!==undefined)gl.uniform1i(u.uLightN,lightCount);
   gl.uniform4f(u.uFlash,viewDir[0],viewDir[1],viewDir[2],P.flashlight&&state!=='menu'?1.3:0);
 }
-/* Sichtbare Chunks per 2D-Frustum-Kegel filtern und von nah nach fern sortieren (Early-Z gegen Overdraw) */
-const _visChunks=[];
-function collectVisChunks(fov,aspect){
+/* Die sechs Ebenen des tatsächlichen Sichtvolumens prüfen. Für einen ganzen Chunk
+   zählt jeweils seine äusserste Ecke, auch beim Blick nach unten und bei Kamerarolle. */
+const _visChunks=[],chunkPlanes=new Float64Array(18),viewPlanes=new Float64Array(24);
+/* Dieselben Ebenen für bewegliche Modelle. Eine umschliessende Kugel lässt auch
+   Figuren am Bildrand sichtbar, deren Mittelpunkt bereits ausserhalb liegt. */
+function sphereVisible(x,y,z,radius){
+  for(let k=0;k<24;k+=4){
+    if(viewPlanes[k]*x+viewPlanes[k+1]*y+viewPlanes[k+2]*z+viewPlanes[k+3]<-radius)return false;
+  }
+  return true;
+}
+const enemyRadius=e=>e.hh+e.hw*1.5+.35;
+function collectVisChunks(m){
   _visChunks.length=0;
-  const maxD=SET.dist+CH*1.5,maxD2=maxD*maxD,cull=Math.abs(pitch)<.95;
-  const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
-  const tanX=Math.tan(fov*.5)*aspect*1.08+.12;
-  for(let i=0;i<chunks.length;i++){
-    const c=chunks[i];
+  const half=CH/2,maxD2=(SET.dist+CH*1.5)**2;
+  for(let i=0;i<6;i++){
+    const axis=i>>1,sign=i%2?-1:1;
+    const x=m[3]+sign*m[axis],y=m[7]+sign*m[4+axis],z=m[11]+sign*m[8+axis];
+    const k=4*i,s=1/Math.hypot(x,y,z);
+    viewPlanes[k]=x*s;viewPlanes[k+1]=y*s;viewPlanes[k+2]=z*s;
+    viewPlanes[k+3]=(m[15]+sign*m[12+axis])*s+.001;
+    chunkPlanes[3*i]=x;
+    chunkPlanes[3*i+1]=z;
+    chunkPlanes[3*i+2]=m[15]+sign*m[12+axis]+half*(Math.abs(x)+Math.abs(z))+Math.max(y*WY,-y*.2)+.001;
+  }
+  next:for(const c of chunks){
     if(!c.count&&!c.wcount)continue;
-    const dx=c.cx*CH+8-eyeX,dz=c.cz*CH+8-eyeZ,d2=dx*dx+dz*dz;
+    const x=c.cx*CH+half,z=c.cz*CH+half,d2=(x-eyeX)**2+(z-eyeZ)**2;
     if(d2>maxD2)continue;
-    if(cull){
-      const fwd=dx*fx+dz*fz;
-      if(fwd<-15)continue;
-      if(fwd>14&&Math.abs(dx*rx+dz*rz)>fwd*tanX+15)continue;
+    for(let p=0;p<18;p+=3){
+      if(chunkPlanes[p]*x+chunkPlanes[p+1]*z+chunkPlanes[p+2]<0)continue next;
     }
     c._d2=d2;
     _visChunks.push(c);
@@ -84,13 +99,20 @@ function buildScene(){
     if(e.dead)continue;
     const d=camDist(e.x,e.y,e.z);
     if(d>far)continue;
-    drawEnemy(e);
+    if(sphereVisible(e.x,e.y+e.hh*.5,e.z,enemyRadius(e)))drawEnemy(e,d);
     if(d<50)blobShadow(e.x,e.y,e.z,e.hw*1.4);
   }
-  for(const o of NET.players.values()){drawRemotePlayer(o);blobShadow(o.x,o.y,o.z,.45);}
-  for(const l of loot)if(camDist(l.x,l.y,l.z)<80)drawLootItem(l);
-  for(const p of projs)drawProjectile(p);
-  for(const t of turrets.values())if(camDist(t.x,t.y,t.z)<far)drawTurret(t);
+  for(const o of NET.players.values()){
+    const inside=!isVs()&&Math.abs(o.y+1-eyeY)<1.3&&(o.x-eyeX)**2+(o.z-eyeZ)**2<.36;
+    if(!inside&&sphereVisible(o.x,o.y+1,o.z,2.4))drawRemotePlayer(o);
+    blobShadow(o.x,o.y,o.z,.45);
+  }
+  for(const l of loot){
+    // Seltene Beute hat eine hohe Lichtsäule, die über Mauern hinausragen kann.
+    if(camDist(l.x,l.y,l.z)<80&&sphereVisible(l.x,l.y+2.8,l.z,4))drawLootItem(l);
+  }
+  for(const p of projs)if(p.kind==='supply'||sphereVisible(p.x,p.y,p.z,1.4))drawProjectile(p);
+  for(const t of turrets.values())if(camDist(t.x,t.y,t.z)<far&&sphereVisible(t.x,t.y+.5,t.z,1.7))drawTurret(t);
   fire('draw',far);                                                  /* Module zeichnen eigene Modelle in dieselben Stapel */
   drawThrowArc();
   drawFx();
@@ -101,7 +123,6 @@ function buildScene(){
     segBox(batOpaque,hx,hy,hz,g.x,g.y,g.z,.035,[.12,.12,.14],0);
     boxAA(batGlow,g.x,g.y,g.z,.18,.18,.18,[.3,.8,1],1);
   }
-  swayX*=Math.max(0,1-lastDt*10);swayY*=Math.max(0,1-lastDt*10);
   drawViewModel();
 }
 function render(alpha){
@@ -119,7 +140,7 @@ function render(alpha){
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   /* Welt zuerst (Front-to-Back + Frustum-Culling -> Early-Z spart massiv Overdraw) */
-  collectVisChunks(fov,aspect);
+  collectVisChunks(mvp);
   setCommon(progWorld,env,mvp);
   gl.uniform1f(progWorld.u.uTime,time);gl.uniform1f(progWorld.u.uLamp,tileIndex('lamp'));
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texArray);gl.uniform1i(progWorld.u.uTex,0);

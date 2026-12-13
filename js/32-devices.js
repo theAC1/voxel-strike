@@ -455,14 +455,17 @@ INTERACT.push(()=>{
   DV.rep={i:dev.i,t:.2};
   return true;
 });
-PROMPTS.push(()=>{
+PROMPTS.push(input=>{
   if(!devs.size||!look||look.t>4.6)return '';
   const dev=devs.get(bIdx(look.x,look.y,look.z));
   if(!dev)return '';
   if(dev.w)return DEVICES[dev.k].name+' · Falle des Gewölbes';
   const D=DEVICES[dev.k],mine=dev.o===NET.id||isAuth();
-  return D.name+(D.hp>1?' '+Math.ceil(dev.hp)+' / '+D.hp:'')+(dev.o&&dev.o!==NET.id?' · von '+coopName(dev.o):'')+
-    (D.hp>1&&dev.hp<D.hp?'  ·  E halten: reparieren (1 Metall = '+DEV_FIX+')':'')+(mine?'  ·  Spitzhacke: abbauen, '+Math.round(DEV_REFUND*100)+' % zurück':'');
+  const info=D.name+(D.hp>1?' '+Math.ceil(dev.hp)+' / '+D.hp:'')+(dev.o&&dev.o!==NET.id?' · von '+coopName(dev.o):'');
+  const remove=mine?'  ·  Spitzhacke: abbauen, '+Math.round(DEV_REFUND*100)+' % zurück':'';
+  if(D.hp<=1||dev.hp>=D.hp)return info+remove;
+  const fix='reparieren (1 Metall = '+DEV_FIX+')';
+  return actionPrompt(input,'Reparieren',info+'  ·  E halten: '+fix+remove,info+' · '+fix,'device');
 });
 
 /* ---------- Bauleiste: Preise, Energie und Beschreibung ---------- */
@@ -477,16 +480,15 @@ on('hudSlow',()=>{
     const k=DEV_BY_BLOCK[b],m=mats.children[i];
     if(!k||!m||!m.firstElementChild)return;
     const D=DEVICES[k];
-    m.firstElementChild.textContent=D.item?String(inv.mats[b]|0):devCostText(k);
+    setTxt(m.firstElementChild,D.item?String(inv.mats[b]|0):devCostText(k));
     m.classList.add('dev');
     m.classList.toggle('none',!!devPayErr(k)||used+D.e>max);
     m.dataset.e=D.e?'⚡ '+D.e:'';
   });
-  for(let i=9;i<mats.children.length;i++)mats.children[i].lastChild.textContent=MAT_NAMES[BUILD_LIST[i]]||'';       /* ab Platz 10 gibt es keine Zifferntaste */
   if(!DV.bar)DV.bar=el('div','dv-energy');
   if(DV.bar.parentNode!==bar)bar.insertBefore(DV.bar,bar.lastElementChild);
   const k=devSel();
-  setTxt(DV.bar,'⚡ '+used+' / '+max+' Energie belegt'+(k?'  ·  '+DEVICES[k].name+': '+DEVICES[k].desc:'  ·  Tasten 4–9: Fallen und Türme'));
+  setTxt(DV.bar,'⚡ '+used+' / '+max+' Energie belegt'+(k?'  ·  '+DEVICES[k].name+': '+DEVICES[k].desc:isTouchActive()?'  ·  Für Geräte wischen':'  ·  Tasten 4–9: Fallen und Türme'));
   DV.bar.classList.toggle('full',used>=max);
 });
 on('minimap',dot=>{if(rule('devices'))for(const d of devs.values())if(!d.w)dot(d.x,d.z,DEVICES[d.k].css,3);});

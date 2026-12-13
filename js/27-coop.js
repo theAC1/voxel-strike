@@ -46,7 +46,7 @@ addMod('dmgIn',v=>time<CO.safeT?0:v);                               /* frisch au
 addMod('deadPrompt',v=>{
   if(!CO.down||G.over)return v;
   const h=CO.help.get(NET.id);
-  return h?coopName(h.by)+' hebt dich auf …':'Am Boden · noch '+Math.max(0,Math.ceil(P.downT))+' s · Mittlere Maustaste: Hilfe rufen';
+  return h?coopName(h.by)+' hebt dich auf …':'Am Boden · noch '+Math.max(0,Math.ceil(P.downT))+' s · '+(isTouchActive()?'Ping für Hilfe antippen':'Hilfe mit der mittleren Maustaste');
 });
 addMod('nameTag',(v,o)=>(o.fl&FLAG.DEAD)&&!(o.fl&FLAG.DOWN)?o.name+' (ausgefallen)':v);
 /* Frist abgelaufen: ab hier gilt der Ablauf von playerDied() (Wiedereinstieg, ausgeschieden oder Rundenende) */
@@ -90,11 +90,14 @@ INTERACT.push(()=>{
   sfx('ui');
   return true;
 });
-PROMPTS.push(()=>{
+PROMPTS.push(input=>{
   if(!coopOn())return '';
-  if(CO.rev)return 'Hebe '+coopName(CO.rev.id)+' auf …';
+  if(CO.rev){
+    const text='Hebe '+coopName(CO.rev.id)+' auf …';
+    return actionPrompt(input,'Abbrechen',text,text,'revive');
+  }
   const o=downedNear();
-  return o?'E halten  '+o.name+' aufheben':'';
+  return o?actionPrompt(input,'Aufheben','E halten  '+o.name+' aufheben',o.name+' aufheben','revive'):'';
 });
 {const prev=KEYUP.KeyE;KEYUP.KeyE=e=>{if(prev)prev(e);if(CO.rev)stopRevive('Aufheben abgebrochen');};}
 function updateRevive(dt){
@@ -178,7 +181,7 @@ function pingTarget(){
 }
 function pingPress(){
   if(!coopOn()||G.over)return;
-  const help=time-CO.pingT<.35;                                     /* zweimal schnell = «Hilfe!» am eigenen Standort */
+  const help=CO.down||time-CO.pingT<.35;                                     /* zweimal schnell = «Hilfe!» am eigenen Standort */
   CO.myPings=CO.myPings.filter(t=>time-t<COOP.pingWin&&t<=time);
   if(CO.myPings.length>=COOP.pingN){sfx('empty');return;}
   CO.pingT=help?-9:time;CO.myPings.push(time);
@@ -301,6 +304,7 @@ on('snapApply',x=>{
 });
 on('playerLeave',id=>{CO.st.delete(id);CO.dn.delete(id);CO.help.delete(id);});
 on('respawn',()=>{CO.down=false;P.downT=0;});
+on('rejoin',()=>{CO.rev=null;CO.help.clear();CO.graceT=0;});
 on('reset',()=>{
   Object.assign(CO,{down:false,bleed:false,safeT:-9,graceT:0,rev:null,pingT:-9,myPings:[]});
   P.downT=0;

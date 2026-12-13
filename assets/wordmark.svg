@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 370 146" fill-rule="evenodd">
+  <title>Voxel Strike</title>
+  <defs>
+    <g id="voxel">
+      <path d="M0 0h21v30l10 14 10-14V0h21v36L42 62H20L0 36Z"/>
+      <path d="M79 0h45l10 10v42l-10 10H79L69 52V10Zm12 17v28h21V17Z"/>
+      <path d="M141 0h24l10 18 11-18h24l-21 31 21 31h-25l-10-17-10 17h-24l20-31Z"/>
+      <path id="e" d="M216 0h60v16h-39v7h32v16h-32v7h39v16h-60Z"/>
+      <path d="M284 0h22v45h34v17h-56Z"/>
+    </g>
+    <g id="strike">
+      <path d="M0 10 10 0h48v16H21v7h29l9 9v20L49 62H0V46h38v-7H9l-9-9Z"/>
+      <path d="M65 0h61v17h-20v45H85V17H65Z"/>
+      <path d="M132 0h51l10 10v21l-9 8 13 23h-23l-11-20h-10v20h-21Zm21 16v11h19V16Z"/>
+      <path d="M203 0h21v62h-21Z"/>
+      <path d="M232 0h21v23h6l15-23h24l-22 30 22 32h-25l-14-22h-6v22h-21Z"/>
+      <use href="#e" x="88"/>
+    </g>
+  </defs>
+  <g transform="translate(2 2)">
+    <use href="#voxel" y="6" fill="#67798d"/><use href="#voxel" fill="#f8fbff"/>
+    <use href="#strike" y="78" fill="#568115"/><use href="#strike" y="72" fill="#b9f23a"/>
+  </g>
+</svg>

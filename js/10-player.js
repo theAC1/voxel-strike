@@ -11,8 +11,8 @@ function computeViewBasis(alpha){
   const useA=a<1&&jumpDist<16?a:1;
   eyeX=P.px+(P.x-P.px)*useA;
   eyeZ=P.pz+(P.z-P.pz)*useA;
-  eyeY=P.py+(P.y-P.py)*useA+(P.peye+(P.eye-P.peye)*useA)+bobU-landDip;
-  if(shake>.001){eyeX+=(Math.random()*2-1)*shake;eyeY+=(Math.random()*2-1)*shake;eyeZ+=(Math.random()*2-1)*shake;}
+  eyeY=P.py+(P.y-P.py)*useA+(P.peye+(P.eye-P.peye)*useA)+(SET.steady?0:bobU-landDip);
+  if(!SET.steady&&shake>.001){eyeX+=(Math.random()*2-1)*shake;eyeY+=(Math.random()*2-1)*shake;eyeZ+=(Math.random()*2-1)*shake;}
 }
 function resetPlayer(x,y,z){
   Object.assign(P,{x,y,z,px:x,py:y,pz:z,peye:1.62,vx:0,vy:0,vz:0,hh:1.8,eye:1.62,grounded:false,hp:100,armor:0,dead:false,respawnT:0,
@@ -206,11 +206,13 @@ function updateGrapple(dt,inp){
 }
 let lastStepCycle=0;
 function updateCamera(dt,mr){
+  const settle=SET.steady?0:Math.max(0,1-dt*10);
+  swayX*=settle;swayY*=settle;
   const hs=Math.hypot(P.vx,P.vz);
   P.eye+=((P.dead?.4:(P.hh<1.5?(P.sliding?.72:1.0):1.62))-P.eye)*Math.min(1,dt*14);
   if(P.grounded&&hs>.5&&!P.sliding&&!P.dead){
     walkPhase+=dt*hs*1.75;
-    bobU=mod('viewBob',SET.bob?Math.sin(walkPhase*2)*.04*Math.min(1,hs/5):0);
+    bobU=mod('viewBob',SET.bob&&!SET.steady?Math.sin(walkPhase*2)*.04*Math.min(1,hs/5):0);
     const cyc=Math.floor(walkPhase/Math.PI);
     if(cyc!==lastStepCycle&&hs>1.3){
       lastStepCycle=cyc;
@@ -223,12 +225,12 @@ function updateCamera(dt,mr){
   let rollT=-mr*.022*Math.min(1,hs/5)+(P.sliding?.07:0);
   if(P.wallT>0&&!P.grounded)rollT+=(P.wallNx*Math.cos(yaw)-P.wallNz*Math.sin(yaw))*.08;
   if(P.dead)rollT=.5;
-  camRoll+=(rollT-camRoll)*Math.min(1,dt*9);
+  if(SET.steady)camRoll=0;else camRoll+=(rollT-camRoll)*Math.min(1,dt*9);
   shake=Math.max(0,shake-shake*Math.min(1,6*dt)-dt*.02);
   vig=Math.max(0,vig-dt*1.1);hitDirT-=dt;
   kick-=kick*Math.min(1,9*dt);kickYaw-=kickYaw*Math.min(1,9*dt);
   fovPunch*=Math.max(0,1-dt*5);
-  let target=SET.fov+(P.sprinting?6:0)+(P.sliding?8:0)+clamp((hs-8)*1.2,0,12)+fovPunch;
+  let target=SET.steady?SET.fov:SET.fov+(P.sprinting?6:0)+(P.sliding?8:0)+clamp((hs-8)*1.2,0,12)+fovPunch;
   const ads=adsOf(inv.cur);
   if(ads&&inv.weapons[inv.cur])target=lerp(target,W.zlvl&&ads.fov2?ads.fov2:ads.fov,W.zoom);
   fovCur+=(target-fovCur)*Math.min(1,dt*12);
@@ -236,7 +238,7 @@ function updateCamera(dt,mr){
 
 /* ---------- Schaden, Tod, Wiedereinstieg ---------- */
 function damagePlayer(d,sx,sz,self){
-  if(P.dead||G.over||!(d>0))return;
+  if(NET.headless||P.dead||G.over||!(d>0))return;
   if(P.dashT>0&&!self)return;                                     /* Dash macht kurz unverwundbar */
   if(buffOn('guard'))d*=.6;
   d=mod('dmgIn',d,self);
@@ -259,7 +261,7 @@ function prick(){
 }
 /* Zustände: Brennen, Gift, Verlangsamung. st kommt von Gegnertreffern, Feuerflächen und Lava */
 function applyStatus(st,dur){
-  if(P.dead)return;
+  if(NET.headless||P.dead)return;
   if(st==='burn')P.burnT=Math.max(P.burnT,dur||3);
   else if(st==='slow')P.slowT=Math.max(P.slowT,dur||3);
   else if(st==='poison')P.poisonT=Math.max(P.poisonT,dur||4);

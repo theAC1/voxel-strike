@@ -1,12 +1,60 @@
 /* Modusauswahl, Marken in der Welt, Anzeige je Modus */
-.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0 14px}
-.modeCard{text-align:left;padding:14px 16px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(255,255,255,.04);
-  color:inherit;cursor:pointer;transition:border-color .12s,background .12s,transform .12s}
-.modeCard:hover:not(:disabled){border-color:#b8f23a;background:rgba(184,242,58,.08);transform:translateY(-1px)}
-.modeCard h3{margin:0 0 4px;font-size:17px;letter-spacing:.04em;text-transform:uppercase}
-.modeCard p{margin:0 0 8px;font-size:13px;opacity:.8;line-height:1.35}
-.modeCard small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+[data-screen=mode] .pane.wide{width:min(960px,100%)}
+[data-screen=mode] .card-body{gap:16px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.modeCard{
+  --tone:#b8f23a;display:grid;align-content:start;padding:0;overflow:hidden;text-align:left;
+  border:1px solid #adcbe03b;border-radius:7px;background:#142338;
+  color:inherit;cursor:pointer;transition:border-color .12s,background .12s,transform .12s
+}
+.modeCard:hover:not(:disabled),.modeCard:focus-visible{border-color:var(--tone);background:#203348;transform:translateY(-1px)}
+.modeCard:active:not(:disabled){transform:translateY(1px)}
+.modeCard img{display:block;width:100%;height:clamp(94px,17vh,170px);object-fit:cover;object-position:50% 48%}
+.modeCard[data-mode=hardcore] img{object-position:50% 18%}
+.modeInfo{padding:12px 15px 15px}
+.modeMeta{display:flex;justify-content:space-between;align-items:center;font:700 11px/1.2 monospace;color:var(--tone);gap:3px}
+.modeMeta small{letter-spacing:.1em;opacity:1}
+.modeMeta span{color:#c0d7eb}
+.modeCard h3{margin:4px 0 3px;font-size:20px;font-weight:800;line-height:1.15}
+.modeCard p{margin:0;font-size:13px;color:#bdd1e6;line-height:1.35}
+.modeCard[data-mode=vs]{grid-column:1/-1;grid-template-columns:150px auto;align-items:center}
+.modeCard[data-mode=vs] img{height:100%;min-height:0;max-height:102px}
 .modeCard.soon{opacity:.4;cursor:default}
+@media (max-height:690px),(max-width:800px){
+  [data-screen=mode] .pane .card-body{padding:14px;gap:10px}
+  .modes{gap:9px}
+  .modeCard{grid-template-columns:34% 1fr;align-content:stretch}
+  .modeCard img,.modeCard[data-mode=vs] img{height:100%;min-height:0}
+  .modeCard[data-mode=vs]{grid-template-columns:17% 1fr}
+  .modeInfo{padding:10px;align-self:center}
+  .modeCard h3{font-size:17px}
+  .modeCard p{font-size:12px}
+  .modeMeta,.modeMeta small{font-size:10px}
+  [data-screen=mode] .row.end{margin-top:0}
+}
+@media (max-height:480px) and (orientation:landscape){
+  [data-screen=mode] .pane .card-body{padding:11px;gap:8px}
+  [data-screen=mode] .row.end{position:absolute;top:5px;right:10px}
+  [data-screen=mode] .row.end .btn{height:34px;min-height:0}
+  .modeCard{grid-template-columns:32% 1fr;min-height:clamp(91px,26vh,120px)}
+  .modeCard[data-mode=vs]{min-height:0;grid-template-columns:16% 1fr}
+  .modeCard[data-mode=vs] img{height:60px}
+  .modeCard[data-mode=vs] .modeInfo{display:flex;align-items:center;gap:10px}
+  .modeCard[data-mode=vs] h3{white-space:nowrap}
+  .modeCard h3{font-size:clamp(14px,2.2vw,17px);margin:3px 0}
+  .modeCard p{font-size:clamp(11px,1.47vw,13px);line-height:1.3}
+  .modeInfo{padding:7px 9px}
+  .modeMeta{flex-wrap:wrap}
+}
+@media (max-height:355px) and (orientation:landscape){
+  .modeCard{min-height:0}
+  .modeCard[data-mode=vs] img{height:44px}
+  .modeInfo{padding:6px}
+  .modes{gap:5px}
+}
+@media (max-width:510px){
+  .modes{grid-template-columns:1fr}
+}
 #scoreTabs{margin-bottom:10px;flex-wrap:wrap}
 
 #modeHud{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:4px;align-items:center;
@@ -23,4 +71,3 @@
 .mk small{font-size:10px;opacity:.8}
 .mk.off{opacity:.75}
 .mk.off i{border-radius:50%;transform:none}
-@media (max-width:760px){.modes{grid-template-columns:1fr}}

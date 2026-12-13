@@ -1,7 +1,7 @@
 {
   "name": "VOXEL STRIKE",
   "short_name": "Voxel Strike",
-  "description": "Koop-Voxel-Shooter – vier Modi, bauen, plündern, aufsteigen",
+  "description": "Voxel Strike im Querformat. Erkunde die Biome, tritt im Tageslauf an oder spiele im LAN mit deinem Team.",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "landscape",

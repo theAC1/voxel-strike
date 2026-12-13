@@ -7,7 +7,7 @@ const NET_HZ_STEPS=[30,45,60,90,120];
 const NET={mode:'solo',id:1,ws:null,players:new Map(),names:new Map(),sendT:0,snapT:0,fullT:0,tickN:0,
   headless:false,maxPlayers:6,hzPref:0,hzNow:60,avgFrameMs:16.6,adaptT:0,goodSec:0,lastDrops:0,
   lastSig:'',hbT:0,lastFast:new Map(),hzN:0,hzT:0,hz:0,invite:[],ready:false,
-  lastAddr:'',reconnN:0,reconnTimer:null,reconnEl:null};
+  lastAddr:'',resume:'',round:'',lastRx:0,recovery:null,reconnN:0,reconnTimer:null,reconnEl:null};
 const isAuth=()=>NET.mode!=='client';
 function request(k,d){
   if(isAuth())handleReq(k,d,NET.id);
@@ -34,96 +34,119 @@ function wsUrl(addr){
 const cleanName=n=>((typeof n==='string'?n:'').replace(/[^\p{L}\p{N} _.-]/gu,'').trim().slice(0,14))||'Spieler';
 
 /* Verbindung aufbauen. role = 'host' | 'join'. cb(err, antwort) */
-function netConnect(addr,role,cb){
-  netClose();
-  if(role==='join')NET.lastAddr=String(addr||'');
+function netConnect(addr,role,cb,retry=false){
+  netClose(retry);
+  if(role==='join')NET.lastAddr=wsUrl(addr);
   let ws,done=false;
   try{ws=new WebSocket(wsUrl(addr));}catch(e){cb(new Error('Ungültige Adresse'));return;}
   NET.ws=ws;
-  const fail=msg=>{
-    if(done)return;
+  const fail=(msg,expired=false)=>{
+    if(done||NET.ws!==ws)return;
     done=true;clearTimeout(timer);
     if(NET.ws===ws)NET.ws=null;
     ws.onclose=null;
     try{ws.close();}catch(e){/* bereits zu */}
-    cb(new Error(msg));
+    cb(Object.assign(new Error(msg),{expired}));
   };
   const timer=setTimeout(()=>fail('Zeitüberschreitung – läuft der Server?'),6000);
   ws.onopen=()=>{
+    if(NET.ws!==ws)return;
     const hello={t:role,name:cleanName(SET.name)};
     if(role==='host'){hello.max=NET.maxPlayers;hello.headless=!!NET.headless;}
+    if(retry&&NET.resume)hello.resume=NET.resume;
     ws.send(JSON.stringify(hello));
   };
   ws.onerror=()=>fail('Keine Verbindung zu '+wsUrl(addr)+'. Läuft der Server (start-multiplayer.bat)?');
   ws.onclose=()=>{if(!done)fail('Verbindung wurde geschlossen');else onNetClosed(ws);};
   ws.onmessage=ev=>{
+    if(NET.ws!==ws)return;
     let m;
     try{m=JSON.parse(ev.data);}catch(e){return;}
     if(!m||typeof m!=='object')return;
+    NET.lastRx=performance.now();
     if(done){onNetMessage(m);return;}
-    if(m.t==='error')fail(String(m.msg||'Fehler'));
+    if(m.t==='error')fail(String(m.msg||'Fehler'),!!m.expired);
     else if(m.t==='hosted'||m.t==='joined'){
       done=true;clearTimeout(timer);
+      if(retry&&NET.resume&&(m.resume!==NET.resume||m.id!==NET.recovery?.id)){
+        fail('Die ursprüngliche Partie ist nicht mehr verfügbar.',true);return;
+      }
+      NET.resume=typeof m.resume==='string'?m.resume:'';
       NET.id=m.id|0;NET.invite=Array.isArray(m.urls)?m.urls.map(String):[];
       cb(null,m);
     }
   };
 }
-function netClose(){
+function netClose(retry=false){
+  if(bgWorker){bgWorker.terminate();bgWorker=null;}
   if(NET.reconnTimer){clearTimeout(NET.reconnTimer);NET.reconnTimer=null;}
-  hideReconnOverlay();
+  if(!retry){
+    hideReconnOverlay();NET.recovery=null;NET.resume=NET.round=NET.lastAddr='';NET.reconnN=0;
+  }
   const ws=NET.ws;
   NET.ws=null;NET.players.clear();NET.names.clear();NET.ready=false;
-  NET.tickN=0;NET.fullT=0;NET.lastSig='';NET.hbT=0;NET.lastFast.clear();NET.hzN=0;NET.hz=0;
+  NET.lastRx=0;NET.hzT=0;NET.sendT=0;NET.tickN=0;NET.fullT=0;NET.lastSig='';NET.hbT=0;NET.lastFast.clear();NET.hzN=0;NET.hz=0;
   NET.goodSec=0;NET.adaptT=0;NET.lastDrops=0;
-  if(ws){ws.onclose=null;try{ws.close();}catch(e){/* bereits zu */}}
+  if(ws){ws.onopen=ws.onclose=ws.onmessage=ws.onerror=null;try{ws.close();}catch(e){/* bereits zu */}}
 }
 function showReconnOverlay(tryN,maxN){
   if(!NET.reconnEl){
     NET.reconnEl=el('div','reconn-ov');
     const c=el('div','reconn-card'),h=el('h3','','Verbindung unterbrochen'),p=el('p'),b=el('button','btn btn-sm','Abbrechen');
     b.type='button';
-    b.addEventListener('click',()=>{if(NET.reconnTimer){clearTimeout(NET.reconnTimer);NET.reconnTimer=null;}hideReconnOverlay();onHostGone();});
+    b.addEventListener('click',()=>onHostGone('Du hast die erneute Verbindung abgebrochen.'));
     c.append(h,p,b);NET.reconnEl.append(c);
-    document.body.append(NET.reconnEl);
+    NET.reconnEl.setAttribute('role','alertdialog');h.id='reconnTitle';NET.reconnEl.setAttribute('aria-labelledby',h.id);
+    p.setAttribute('aria-live','polite');document.body.append(NET.reconnEl);b.focus({preventScroll:true});
   }
   NET.reconnEl.querySelector('p').textContent='WLAN-Wackler erkannt – verbinde automatisch neu (Versuch '+tryN+'/'+maxN+') …';
 }
 function hideReconnOverlay(){if(NET.reconnEl){NET.reconnEl.remove();NET.reconnEl=null;}}
 function startAutoReconnect(){
+  netClose(true);
   const maxN=6;
-  NET.reconnN=(NET.reconnN|0)+1;
-  if(NET.reconnN>maxN){hideReconnOverlay();onHostGone();return;}
+  if(++NET.reconnN>maxN){onHostGone('Die Verbindung konnte nicht wiederhergestellt werden.');return;}
   showReconnOverlay(NET.reconnN,maxN);
   NET.reconnTimer=setTimeout(()=>{
     NET.reconnTimer=null;
-    const addr=NET.lastAddr;
-    netConnect(addr,'join',err=>{
-      if(err){startAutoReconnect();return;}
-      NET.mode='client';NET.reconnN=0;hideReconnOverlay();
-      toast('Verbindung wiederhergestellt!');
-    });
+    netConnect(NET.lastAddr,'join',err=>{
+      if(err){if(err.expired)onHostGone(err.message);else startAutoReconnect();return;}
+      // Die Serververbindung allein genügt nicht. Der Host muss die Welt bestätigen.
+      NET.reconnEl.querySelector('p').textContent='Gleiche die Partie mit dem Host ab …';
+      NET.reconnTimer=setTimeout(startAutoReconnect,6000);
+    },true);
   },1500);
 }
 function onNetClosed(ws){
   if(ws!==NET.ws)return;
-  NET.ws=null;
   if(NET.mode==='client'){
-    if(NET.ready&&NET.lastAddr&&state!=='over'){NET.ready=false;NET.reconnN=0;startAutoReconnect();return;}
+    if(NET.recovery){startAutoReconnect();return;}
+    if(NET.ready&&NET.lastAddr&&state!=='over'){
+      NET.recovery={id:NET.id,round:NET.round,seed:worldSeed,mode:G.mode};
+      state='loading';loadCb=null;invOpen=false;RL.open=false;
+      clearKeys();stopGrapple();setScoreboard(false);setHudVisible(false);
+      if(MOB.editing)closeTouchEditor(false);
+      if(isVs())vsHideEndOverlay();
+      showLoading('Warte auf den Host …');
+      if(isPointerLocked())document.exitPointerLock();
+      startAutoReconnect();return;
+    }
     onHostGone();return;
   }
-  NET.mode='solo';NET.players.clear();
+  if(NET.headless){
+    lanShowHeadlessDash(false);NET.headless=false;
+    if(UI.confirmAction.open)UI.confirmAction.close();
+    onHostGone('Der Server ist nicht mehr erreichbar. Die Sitzung wurde beendet.');return;
+  }
+  netClose();lanStopServing();NET.mode='solo';
   toast('Verbindung zum Server verloren – du spielst allein weiter');
 }
-function onHostGone(){
-  const ws=NET.ws;
-  NET.ws=null;
-  if(ws){ws.onclose=null;try{ws.close();}catch(e){/* bereits zu */}}
-  NET.mode='solo';NET.players.clear();
+function onHostGone(reason){
+  netClose();lanStopServing();NET.mode='solo';loadCb=null;
   if(state==='over')return;
-  state='paused';
-  if(document.exitPointerLock)document.exitPointerLock();
-  showMessage('Verbindung beendet','Der Host hat das Spiel verlassen.','Hauptmenü',()=>location.reload());
+  state='paused';clearKeys();
+  if(isPointerLocked())document.exitPointerLock();
+  showMessage('Verbindung beendet',reason||'Der Host hat das Spiel verlassen.','Hauptmenü',returnToTitle);
 }
 function onNetMessage(m){
   if(NET.mode==='host'){
@@ -159,15 +182,41 @@ function rosterList(){
   for(const o of NET.players.values())l.push([o.id,o.name]);
   return l;
 }
+/* Ein freier Platz nahe beim Team. Auch unter Dächern und in Gewölben
+   zuerst die lokale Bodenhöhe prüfen, bevor die Oberfläche infrage kommt. */
+function teamSpawn(){
+  const hx=Math.floor(P.x),hz=Math.floor(P.z);
+  const y0=Math.round(P.y),fallback=[r2(P.x),P.grounded&&!P.dead?r2(P.y):surfaceFeet(hx,hz),r2(P.z)];
+  if(isVs())return fallback; // Die Arena wählt ihren eigenen Einstieg.
+  const taken=[...NET.players.values()];
+  let best=null,cost=Infinity;
+  for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){
+    const ix=hx+dx,iz=hz+dz,x=ix+.5,z=iz+.5;
+    if(ix<1||iz<1||ix>=WX-1||iz>=WZ-1)continue;
+    const dist=Math.hypot(x-P.x,z-P.z);
+    if(!NET.headless&&dist<1.4)continue;
+    for(const dy of [0,-1,1,-2]){
+      const y=y0+dy,t=getB(ix,y-1,iz);
+      if(y<1||y>WY-2||!solid(ix,y-1,iz)||[B.LAVA,B.CACTUS,B.PAD].includes(t)||getB(ix,y,iz)===B.WATER)continue;
+      if(overlaps(x,y,z,.32,2)||!lineOfSight(P.x,P.y+1.1,P.z,x,y+1.1,z))continue;
+      if(taken.some(o=>Math.abs(o.ty-y)<2&&Math.hypot(o.tx-x,o.tz-z)<1.35))continue;
+      const forward=(P.x-x)*Math.sin(yaw)+(P.z-z)*Math.cos(yaw);
+      const score=dist+Math.abs(dy)*2+(NET.headless?0:Math.max(0,forward));
+      if(score<cost){cost=score;best=[x,y,z];}
+    }
+  }
+  return best||fallback;
+}
 function hostOnJoin(m){
   const id=m.from|0;
   if(id<=1||NET.players.has(id)||G.over)return;                     /* nach Game Over: Beitritt läuft beim Gast ins Zeitlimit */
-  const o=newRemote(id,cleanName(m.name));
+  const spawn=teamSpawn(),o=newRemote(id,cleanName(m.name));
+  o.x=o.tx=spawn[0];o.y=o.ty=spawn[1];o.z=o.tz=spawn[2];
   NET.players.set(id,o);
-  /* Einstieg neben dem Host, aber immer auf festem Boden (Host kann gerade fliegen oder am Boden liegen) */
-  const sy=P.grounded&&!P.dead?P.y:surfaceFeet(Math.floor(P.x),Math.floor(P.z));
-  netSend({t:'init',to:id,seed:worldSeed,mode:G.mode,edits:editsToFlat(),g:gameSnap(),spawn:[r2(P.x),r2(sy),r2(P.z)],roster:rosterList(),
-    loot:loot.map(l=>({id:l.id,k:l.k,x:r2(l.x),y:r2(l.y),z:r2(l.z),w:l.w,b:l.b,n:l.n,age:r2(l.age)}))});
+  fire('beforeJoin',id);
+  netSend({t:'init',to:id,round:PF.rid,seed:worldSeed,mode:G.mode,edits:editsToFlat(),g:gameSnap(),spawn,roster:rosterList(),
+    loot:loot.map(l=>({id:l.id,k:l.k,x:r2(l.x),y:r2(l.y),z:r2(l.z),age:r2(l.age),
+      vx:r2(l.vx),vy:r2(l.vy),vz:r2(l.vz),w:l.w,b:l.b,n:l.n,t:l.t,c:l.c,o:l.o,no:l.no,starter:l.starter}))});
   setRoster(rosterList());
   netSend({t:'roster',l:rosterList()});
   fire('playerJoin',id);
@@ -176,7 +225,7 @@ function hostOnJoin(m){
 function hostOnLeave(m){
   const o=NET.players.get(m.from);
   if(!o)return;
-  NET.players.delete(m.from);
+  NET.players.delete(m.from);NET.lastFast.delete(m.from);
   fire('playerLeave',m.from);
   setRoster(rosterList());
   netSend({t:'roster',l:rosterList()});
@@ -187,6 +236,9 @@ function hostOnState(m){
   if(!o||!Array.isArray(d)||d.length<10)return;
   for(let i=0;i<5;i++)if(!Number.isFinite(d[i]))return;
   o.tx=clamp(d[0],0,WX);o.ty=clamp(d[1],-5,WY+30);o.tz=clamp(d[2],0,WZ);o.yaw=o.tyaw=d[3];o.pitch=clamp(d[4],-1.6,1.6);
+  // Die erste echte Position ersetzt den vorläufigen Einstieg sofort.
+  // Insbesondere beim Wiederverbinden gibt es dazwischen keinen gelaufenen Weg.
+  if(!o.positionKnown){o.positionKnown=true;o.x=o.tx;o.y=o.ty;o.z=o.tz;}
   if(has(WEAPONS,d[5]))o.w=d[5];
   o.fl=d[6]|0;o.hp=clamp(+d[7]||0,0,100);o.score=Math.max(0,d[8]|0);o.kills=Math.max(0,d[9]|0);o.lvl=clamp(d[10]|0,1,MAX_LEVEL);
   o.rl=clamp(d[11]|0,0,99);
@@ -195,7 +247,7 @@ function sendSnapshot(){
   const ps=NET.headless?[]:[[NET.id,r2(P.x),r2(P.y),r2(P.z),r2(yaw),r2(pitch),inv.cur,playerFlags(),hpPct(),G.score,G.kills,PR.lvl,relicCount()]];
   for(const o of NET.players.values())ps.push([o.id,r2(o.tx),r2(o.ty),r2(o.tz),r2(o.tyaw),r2(o.pitch),o.w,o.fl,o.hp,o.score,o.kills,o.lvl,o.rl|0]);
   const es=enemies.filter(e=>!e.dead).map(e=>[e.id,ENEMY_TYPES.indexOf(e.type),r2(e.x),r2(e.y),r2(e.z),r2(e.yaw),
-    Math.max(0,Math.round(e.hp/e.maxHp*100)),(e.elite?1:0)|(e.atk>.3?2:0)|(e.fuse>0?4:0)|(e.burnT>0?8:0)|(e.slowT>0?16:0)|((e.v&7)<<5)]);
+    Math.max(0,(e.v===5||e.v===6?Math.ceil:Math.round)(e.hp/e.maxHp*100)),(e.elite?1:0)|(e.atk>.3?2:0)|(e.fuse>0?4:0)|(e.burnT>0?8:0)|(e.slowT>0?16:0)|((e.v&7)<<5)]);
   netSend({t:'s',h:NET.hzNow,p:ps,e:es,g:gameSnap()});
 }
 /* Quantisierter Schnell-Takt (30–120 Hz): flache Ganzzahlen (Zentimeter / 0.01 rad / gepackte Flags),
@@ -242,19 +294,39 @@ function applyGameSnap(g){
 }
 function clientOnInit(m){
   if(NET.ready||!Number.isFinite(m.seed))return;
-  G.mode=has(MODES,m.mode)?m.mode:'waves';
-  newRun(m.seed>>>0);
+  const old=NET.recovery,mode=has(MODES,m.mode)?m.mode:'waves';
+  const same=old&&old.round&&old.round===m.round&&old.id===NET.id&&old.seed===(m.seed>>>0)&&old.mode===mode;
+  if(NET.reconnTimer){clearTimeout(NET.reconnTimer);NET.reconnTimer=null;}
+  NET.recovery=null;NET.reconnN=0;hideReconnOverlay();
+  NET.round=typeof m.round==='string'?m.round:'';
+  G.mode=mode;
+  if(same){
+    // Persönliche Werte und Inventar bleiben lokal. Alles, was während des
+    // Ausfalls überholt sein kann, kommt mit der Welt und dem nächsten Takt.
+    enemies=[];projs=[];particles=[];tracers=[];lights=[];timers=[];fires=[];
+    blockDmg.clear();build.cells.length=0;P.vx=P.vy=P.vz=0;
+  }else{
+    newRun(m.seed>>>0);
+    fire('beforeInit',m);
+  }
   applyEditList(m.edits);
   applyGameSnap(m.g);
   loot=[];onLootAdd({l:m.loot});
-  if(validVec(m.spawn)){
+  if(validVec(m.spawn)&&(!same||overlaps(P.x,P.y,P.z,P.hw,P.hh))){
     P.x=clamp(m.spawn[0],1,WX-1);P.z=clamp(m.spawn[2],1,WZ-1);P.y=clamp(m.spawn[1],1,WY)+.2;
-    P.spawnX=P.x;P.spawnY=P.y;P.spawnZ=P.z;
+    if(same&&isVs())vsPlacePlayer();
+    if(!same){P.spawnX=P.x;P.spawnY=P.y;P.spawnZ=P.z;}
   }
+  P.px=P.x;P.py=P.y;P.pz=P.z;
   setRoster(m.roster);
-  fire('start',false);
-  NET.ready=true;
-  beginLoading('Welt des Hosts wird aufgebaut …',enterPlay);
+  if(same)fire('rejoin');
+  else{
+    const kit=loot.find(q=>q.starter);
+    if(kit&&!isVs())yaw=Math.atan2(P.x-kit.x,P.z-kit.z);
+    fire('start',false);
+  }
+  NET.ready=true;NET.lastRx=performance.now();
+  beginLoading(same?'Partie wird synchronisiert …':'Welt des Hosts wird aufgebaut …',()=>enterPlay(!!same));
 }
 function clientOnFast(m){
   NET.hzN++;
@@ -415,6 +487,8 @@ function netTick(dt){
       }
     }
   }else if(NET.mode==='client'){
+    // Bei einem stillen WLAN-Ausfall kann der Browser den Socket noch lange offen halten.
+    if(NET.ready&&NET.ws&&NET.lastRx&&now-NET.lastRx>8000){onNetClosed(NET.ws);return;}
     const stepDt=1/clamp(NET.hzNow,NET_MIN_HZ,NET_MAX_HZ);
     NET.sendT-=dt;NET.hbT+=dt;
     if(NET.sendT<=0){

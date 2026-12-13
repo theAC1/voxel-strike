@@ -319,7 +319,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     NET.mode='host';NET.id=1;NET.ws=fake;
     onNetMessage({t:'join',from:2,name:'Gast'});must(NET.players.size===1,'kein Gast');
     const st=fl=>onNetMessage({t:'p',from:2,d:[P.x+6,P.y+3,P.z,.4,-.2,'rifle',fl,80,0,0,3]});
-    const boxes=()=>{step(2);render();return batOpaque.n/240;};
+    const boxes=()=>{step(2);render();return batOpaque.n/BOX_STRIDE;};
     st(0);const n0=boxes();st(FLAG.GLIDE);const n1=boxes();st(FLAG.GLIDE|FLAG.DEAD);const n2=boxes();st(FLAG.GLIDE|FLAG.CROUCH);const n3=boxes();
     must(n1>n0&&n3>n1-2,'Flügel fehlen: '+[n0,n1,n2,n3]);
     out=[];NET.snapT=0;step(6);
@@ -349,8 +349,8 @@ window.addEventListener('load',()=>setTimeout(()=>{
       try{onNetMessage({t:'s',p:[row],e:[],g});step(2);render();updateHUD(.03);}catch(e){r.push('WURF bei '+JSON.stringify(row)+': '+e.message);}
     }
     must(!r.length,r.join(' ; '));
-    onNetMessage({t:'s',p:[[1,P.x+5,P.y,P.z,.3,0,'rifle',0,90,0,0,2]],e:[],g});step(2);render();const n0=batOpaque.n/240;
-    onNetMessage({t:'s',p:[[1,P.x+5,P.y,P.z,.3,0,'rifle',FLAG.GLIDE,90,0,0,2]],e:[],g});step(2);render();const n1=batOpaque.n/240;
+    onNetMessage({t:'s',p:[[1,P.x+5,P.y,P.z,.3,0,'rifle',0,90,0,0,2]],e:[],g});step(2);render();const n0=batOpaque.n/BOX_STRIDE;
+    onNetMessage({t:'s',p:[[1,P.x+5,P.y,P.z,.3,0,'rifle',FLAG.GLIDE,90,0,0,2]],e:[],g});step(2);render();const n1=batOpaque.n/BOX_STRIDE;
     must(n1>n0,'Gast sieht die Flügel des Hosts nicht');
     PR.shards=200;inv.gear={};const buy=buyItem('glider');
     NET.mode='solo';NET.id=1;NET.ws=null;NET.players.clear();

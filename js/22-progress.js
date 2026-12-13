@@ -29,7 +29,8 @@ function gainXp(n){
   if(PR.lvl>=MAX_LEVEL)PR.xp=0;
   if(!up)return;
   healPlayer(25);
-  popup('STUFE '+PR.lvl+'  ·  Fähigkeitspunkt – Taste I','lvl');toast('Stufe '+PR.lvl+' erreicht – im Inventar (I) wartet ein Fähigkeitspunkt');
+  popup('STUFE '+PR.lvl+'  ·  Fähigkeitspunkt','lvl');
+  toast(isTouchActive()?'Tippe auf INV und wähle eine Fähigkeit':'Stufe '+PR.lvl+' erreicht – im Inventar (I) wartet ein Fähigkeitspunkt');
   sfx('levelup');
   burst(P.x,P.y+1,P.z,[.72,.95,.23],24,4,[0,1,0],{em:1,grav:2});
 }
@@ -54,14 +55,19 @@ function onBuff(d){
 }
 /* Fortschritt aus einem Spielstand – alle Werte werden geprüft */
 function restoreProgress(pr){
-  if(!pr||typeof pr!=='object')return;
-  PR.lvl=clamp(pr.lvl|0,1,MAX_LEVEL);
-  PR.xp=clamp(+pr.xp||0,0,Math.max(0,xpNeed(PR.lvl)-1));
-  PR.pts=clamp(pr.pts|0,0,200);
+  if(!pr||typeof pr!=='object'||Array.isArray(pr))return;
+  PR.lvl=Math.max(1,saveCount(pr.lvl,MAX_LEVEL));
+  const need=xpNeed(PR.lvl),xp=Math.max(0,saveNumber(pr.xp));
+  PR.xp=PR.lvl===MAX_LEVEL?0:(xp<need?xp:need-1);
+  PR.pts=saveCount(pr.pts,200);
   PR.perks={};
-  if(pr.perks&&typeof pr.perks==='object')for(const k in PERKS)if(has(pr.perks,k))PR.perks[k]=clamp(pr.perks[k]|0,0,PERKS[k].max);
-  PR.shards=clamp(pr.shards|0,0,99999);PR.med=clamp(pr.med|0,0,MAX_MED+3);PR.cell=clamp(pr.cell|0,0,MAX_CELL+3);
+  if(pr.perks&&typeof pr.perks==='object')for(const k in PERKS)if(has(pr.perks,k))PR.perks[k]=saveCount(pr.perks[k],PERKS[k].max);
+  PR.shards=saveCount(pr.shards,99999);PR.med=saveCount(pr.med);PR.cell=saveCount(pr.cell);
   PR.buffs={};
+  if(pr.buffs&&typeof pr.buffs==='object')for(const k of Object.getOwnPropertyNames(BUFFS)){
+    const t=clamp(saveNumber(pr.buffs[k]),0,BUFF_TIME);
+    if(t>0)PR.buffs[k]=t;
+  }
 }
 
 /* ---------- Waffen im Inventar ---------- */

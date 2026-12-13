@@ -56,7 +56,7 @@ const VS_ARENA_ORDER=['yard','fortress','skybridge','wild'];
 function _arSet(x,y,z,t){
   x|=0;y|=0;z|=0;
   if(x<2||x>=WX-2||z<2||z>=WZ-2||y<1||y>=WY-1)return;
-  blocks[bIdx(x,y,z)]=t;
+  gset(x,y,z,t);                                                     /* Lampen, Geräte und abgetragene Weltblöcke nachführen */
 }
 function _arFill(x0,y0,z0,x1,y1,z1,t){
   const ax=Math.min(x0,x1)|0,bx=Math.max(x0,x1)|0;
@@ -95,7 +95,7 @@ function _buildArenaYard(cx,cz){
   /* Klarer Hofboden + Luft drüber */
   _arFill(cx-R-2,y-4,cz-R-2,cx+R+2,y-1,cz+R+2,B.BASALT);
   _arFill(cx-R,y,cz-R,cx+R,y,cz+R,B.STONE);
-  _arFill(cx-R-1,y+1,cz-R-1,cx+R+1,y+20,cz+R+1,B.AIR);
+  _arFill(cx-R-1,y+1,cz-R-1,cx+R+1,WY-1,cz+R+1,B.AIR);
   /* Bodengitter-Markierung (Steinstreifen) */
   _arFill(cx-R,y,cz-1,cx+R,y,cz+1,B.BASALT);
   _arFill(cx-1,y,cz-R,cx+1,y,cz+R,B.BASALT);
@@ -152,7 +152,7 @@ function _buildArenaYard(cx,cz){
       [cx,y+1,cz+16],       /* Medikit Süd */
       [cx,y+1,cz]           /* Armbrust unter der Brücke */
     ],
-    hills:[[cx,y+5,cz],[cx,y+1,cz-14],[cx,y+1,cz+14]]
+    hills:[[cx,y+5,cz],[cx,y+2,cz-14],[cx,y+2,cz+14]]
   };
 }
 
@@ -161,7 +161,7 @@ function _buildArenaFortress(cx,cz){
   const y=20,RX=32,RZ=24;
   _arFill(cx-RX-2,y-4,cz-RZ-2,cx+RX+2,y-1,cz+RZ+2,B.STONE);
   _arFill(cx-RX,y,cz-RZ,cx+RX,y,cz+RZ,B.MOSS);
-  _arFill(cx-RX-1,y+1,cz-RZ-1,cx+RX+1,y+22,cz+RZ+1,B.AIR);
+  _arFill(cx-RX-1,y+1,cz-RZ-1,cx+RX+1,WY-1,cz+RZ+1,B.AIR);
   /* Stein-Hof in der Mitte */
   _arFill(cx-12,y,cz-18,cx+12,y,cz+18,B.BRICK);
   /* Seitenwände Nord/Süd */
@@ -191,7 +191,7 @@ function _buildArenaFortress(cx,cz){
       _arBox(tx-2,y+1,tz-2,tx+2,y+8,tz+2,B.BRICK,B.PLANK);
       _arFill(tx-1,y+6,tz-2,tx+1,y+7,tz+2,B.AIR);
       _arFill(tx-2,y+6,tz-1,tx+2,y+7,tz+1,B.AIR);
-      _arSet(tx,y+9,tz,s<0?B.LAVA:B.CRYSTAL);    /* Rot-orange vs. Blaues Turmsignal */
+      _arSet(tx+s*2,y+9,tz+sz*2,s<0?B.LAMP:B.CRYSTAL);   /* Turmsignal neben dem Aufnahmefeld */
       /* Treppe vom Burghof auf den Wehrgang */
       _arStairX(cx+s*22,y+1,cz+sz*8,cz+sz*10,5,-s,B.PLANK);
       /* Sprungfeld hinter dem Turm */
@@ -231,7 +231,7 @@ function _buildArenaSkybridge(cx,cz){
   /* Lava-Abgrund unten + freier Luftraum */
   _arFill(cx-R-2,y-10,cz-R-2,cx+R+2,y-9,cz+R+2,B.BEDROCK);
   _arFill(cx-R-1,y-8,cz-R-1,cx+R+1,y-8,cz+R+1,B.LAVA);
-  _arFill(cx-R-1,y-7,cz-R-1,cx+R+1,y+18,cz+R+1,B.AIR);
+  _arFill(cx-R-1,y-7,cz-R-1,cx+R+1,WY-1,cz+R+1,B.AIR);
   /* Zentral-Plattform (Hauptebene y) + Stützpfeiler in die Lava */
   _arFill(cx-5,y-1,cz-5,cx+5,y,cz+5,B.BASALT);
   _arFill(cx-2,y-8,cz-2,cx+2,y-2,cz+2,B.BASALT);
@@ -248,7 +248,7 @@ function _buildArenaSkybridge(cx,cz){
     /* Deckung + Lampen auf den Bastionen */
     _arFill(cx+ex-2,y+1,cz+ez-2,cx+ex-2,y+2,cz+ez+2,B.STONE);
     _arFill(cx+ex+2,y+1,cz+ez-2,cx+ex+2,y+2,cz+ez+2,B.STONE);
-    _arSet(cx+ex,y+1,cz+ez,B.LAMP);
+    _arSet(cx+ex+2,y+3,cz+ez-2,B.LAMP);
   }
   /* 4 schwebende Eck-Plattformen auf Ober-Ebene (y+5) + Sprungfelder */
   for(const sx of [-1,1])for(const sz of [-1,1]){
