@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prüft lokale Build-Ergebnisse gegen den Checkout. Verändert keine Pakete."""
 import argparse
+import json
 from pathlib import Path
 import re
 import runpy
@@ -11,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "dist"
 
 
-def verify_archive(path, prefix, expected, android=False):
+def verify_archive(path, prefix, expected, android=False, base=ROOT, extra=None):
+    extra = extra or {}
     with ZipFile(path) as archive:
         bad = archive.testzip()
         if bad is not None:
@@ -20,11 +22,12 @@ def verify_archive(path, prefix, expected, android=False):
         if len(names) != len(set(names)):
             raise ValueError(f"{path.name} enthält doppelte Pfade")
         actual = {name for name in names if not android or name.startswith("assets/")}
-        diff = actual ^ {prefix + name for name in expected}
+        diff = actual ^ {prefix + name for name in expected | extra.keys()}
         if diff:
             raise ValueError(f"Abweichender Inhalt von {path.name} – {sorted(diff)}")
-        for name in sorted(expected):
-            if archive.read(prefix + name) != (ROOT / name).read_bytes():
+        for name in sorted(expected | extra.keys()):
+            content = extra[name] if name in extra else (base / name).read_bytes()
+            if archive.read(prefix + name) != content:
                 raise ValueError(f"{name} in {path.name} ist nicht aktuell")
         if android:
             dex = archive.read("classes.dex")
@@ -59,6 +62,14 @@ def main():
     print(f"OK  {offline.name} · aktuell und alle Skripte und Styles genau einmal eingebettet")
     verify_archive(DIST / "voxel-strike-lan.zip", "voxel-strike/",
                    game | {"server.js", "start-multiplayer.bat", "SPIELANLEITUNG.md"})
+    online = ROOT / "online"
+    if json.loads((online / "package.json").read_text())["version"] != version:
+        raise ValueError("Spiel und Online-Server haben unterschiedliche Versionen")
+    verify_archive(DIST / "voxel-strike-online.zip", "voxel-strike-online/",
+                   {"package.json", "package-lock.json", "relay.cjs", "test.cjs",
+                    "compose.yaml", "compose.local.yaml", ".env.example", "Dockerfile",
+                    ".dockerignore", "Caddyfile", "README.md"}, base=online,
+                   extra={"voxel-strike.html": offline.read_bytes()})
     if args.android:
         verify_archive(DIST / "voxel-strike-preview.apk", "assets/www/", game, android=True)
     if args.apk:

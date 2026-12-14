@@ -225,9 +225,9 @@ function _invWeapons(){
     if(!w){
       const card=el('div','inv-wcard inv-locked');
       const head=el('div','inv-whead'),title=el('div','inv-wtitle');
-      title.append(_invKbd(String(d.slot+1)),equipmentIcon(id),el('span','inv-wname',d.name));
+      title.append(_invKbd(d.special?'✦':String(d.slot+1)),equipmentIcon(id),el('span','inv-wname',d.name));
       head.append(title);
-      card.append(head,el('div','inv-locked-msg','noch nicht gefunden'));
+      card.append(head,el('div','inv-locked-msg',d.special?'Expedition · Fundort ✦ auf der Feldkarte':'noch nicht gefunden'));
       grid.append(card);
       continue;
     }
@@ -240,12 +240,14 @@ function _invWeapons(){
 
     /* Kopf: Taste, Name, Seltenheit, Stufe */
     const head=el('div','inv-whead'),title=el('div','inv-wtitle');
-    title.append(_invKbd(String(d.slot+1)),equipmentIcon(id),el('span','inv-wname',d.name),el('span','inv-wrar',R.name));
+    title.append(_invKbd(d.special?'✦':String(d.slot+1)),equipmentIcon(id),el('span','inv-wname',d.name),el('span','inv-wrar',R.name));
     const lvlEl=el('div','inv-wlvl');
     if(lvl>0)lvlEl.append(el('span','inv-wlvl-txt','+'+lvl));
     lvlEl.append(_invPips(lvl,UPGRADE_COST.length,'inv-pips','inv-pip'));
     head.append(title,lvlEl);
     card.append(head);
+
+    if(d.special)card.append(el('div','inv-hint',d.desc));
 
     /* Zusatz (Affix) */
     if(w.affix&&AFFIX[w.affix]){
@@ -374,7 +376,18 @@ function _invBag(){
     tile.append(left,el('b','',fmt(n)));
     matGrid.append(tile);
   }
+  if(!isVs()){
+    const canCraft=()=>inv.mats[B.PLANK]>=2&&inv.mats[B.BRICK]>=1&&inv.mats[B.LAMP]<=997;
+    const craft=_invBtn('inv-cyan','2 Laternen · 2 Holz + 1 Stein',()=>{
+      if(!canCraft())return;
+      inv.mats[B.PLANK]-=2;inv.mats[B.BRICK]--;addMat(B.LAMP,2);
+      sfx('place');renderInventory();
+    },!canCraft());
+    craft.id='craftLantern';craft.prepend(pixelIcon('fire'));matHead.append(craft);
+  }
   matSec.append(matHead,matGrid);
+  if(rule('missions'))matSec.append(el('div','inv-hint','Laternen verhindern neue Streuner im Umkreis von 10 m. Wände blockieren den Schutz.'));
+
 
   /* Aktive Segen */
   const buffSec=el('section','inv-sec');

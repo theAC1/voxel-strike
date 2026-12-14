@@ -28,6 +28,8 @@ const BOOK_RULES=[
 ];
 const bookFound=v=>!!(COS.stats.variants&(1<<(v-1)));
 function initBook(){
+  UI.bookCall.append(uiIcon('M3 9H7L12 5V19L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19'));
+  UI.bookCall.onclick=()=>{initAudio();sfx('call_'+BOOK.type);};
   for(const type of BOOK_TYPES)UI.bookType.add(new Option(ENEMY[type].name,type));
   UI.skinCreatures.addEventListener('click',()=>{sfx('ui');studioSelect(false,true);});
   const pick=t=>{BOOK.type=t;sfx('ui');bookRender();};
@@ -59,7 +61,8 @@ function bookRender(){
   UI.bookPage.textContent=String(BOOK_TYPES.indexOf(type)+1).padStart(2,'0')+' / '+BOOK_TYPES.length;
   UI.skinShop.style.setProperty('--stage',v?'rgb('+VARIANTS[v].tint.map(k=>Math.round(k*255)).join(',')+')':'#4bcad4');
   UI.bookLabel.textContent=(D.boss?'Boss · Welle ':'Ab Welle ')+wave+'  /  '+fmt(count)+' besiegt';
-  UI.bookInfo.textContent=BOOK_INFO[type];
+  const range=WILD[type];
+  UI.bookInfo.textContent=BOOK_INFO[type]+(range?'  '+(range[0]?range[0]+' m tags · '+range[1]+' m nachts':'Nur nachts · '+range[1]+' m'):'');
   UI.bookRule.textContent=BOOK_RULES[v];
   UI.skinTitle.textContent=enemyLabel(type,v,false);
   UI.skinHint.textContent=v?BIOMES.filter(b=>b.variant===v).map(b=>b.name).join(' · '):'Grundform · '+fmt(D.hp)+' Basisleben';

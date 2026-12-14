@@ -19,12 +19,12 @@ LS.prof='voxelstrike.profile';
 /* ---------- Tabellen ---------- */
 const CLS={key:'KeyZ',cost:40,rank:[0,0,60,120],rankCd:.8,lockWave:4,
   mine:1.5,devCut:.8,headMul:1.15,armor:50,dashGap:.3,medR:5,
-  wallW:3,wallH:2,markT:8,markT3:12,markMul:1.25,markR:90,auraT:6,auraHps:8,auraR:5,auraR3:7,adrT:6,adrRate:1.3,adrMove:1.2};
+  wallW:5,wallH:2,markT:8,markT3:12,markMul:1.25,markR:90,auraT:6,auraHps:8,auraR:5,auraR3:7,adrT:6,adrRate:1.3,adrMove:1.2};
 /* start/perk/abil = Texte für die Karten · abil.cd = Abklingzeit in s · abil.r3 = Verstärkung auf Rang 3 · free = ohne Marken wählbar */
 const CLASSES={
   rekrut:{name:'Rekrut',tag:'RK',css:'#c3ccd6',free:true,start:'Hacke, Pistole und Granaten',perk:'Standardausrüstung ohne Klassenbonus',abil:null},
   pionier:{name:'Pionier',tag:'PI',css:'#ffb347',free:true,start:'1 Geschütz, 1 Baupaket',perk:'baut 50 % schneller ab · Geräte kosten 20 % weniger Splitter',
-    abil:{name:'Sofort-Barrikade',short:'Barrikade',cd:45,desc:'eine Wand 3 × 2 aus Stein vor dir',r3:'die Wand ist aus Metall'}},
+    abil:{name:'Sofort-Barrikade',short:'Barrikade',cd:45,desc:'gezackte Brustwehr mit Seitenflügeln und zwei Laternen',r3:'verstärkte Stahlplatten'}},
   sniper:{name:'Scharfschütze',tag:'SC',css:'#7fd4ff',start:'Präzisionsgewehr',perk:'+15 % Kopfschuss-Schaden · Visier wackelt nicht',
     abil:{name:'Markieren',short:'Markieren',cd:60,desc:'alle Gegner im Blickfeld 8 s durch Wände sichtbar und +25 % verwundbar',r3:'die Markierung hält 12 s'}},
   medic:{name:'Sanitäter',tag:'SA',css:'#7dff8a',start:'2 Medikits',perk:'Medikits heilen auch Mitspieler in 5 m zur Hälfte · hebt doppelt so schnell auf',
@@ -410,24 +410,76 @@ function useAbility(){
   return true;
 }
 {const prev=KEYDOWN[CLS.key];KEYDOWN[CLS.key]=e=>{if(prev)prev(e);useAbility();};}
-/* Zellen der Barrikade: zwei Blöcke vor dem Spieler, quer zur Blickrichtung, jede Säule folgt dem Gelände */
+/* Zweireihige Brustwehr. Der Durchblick in der Mitte bleibt auf Augenhöhe frei. */
+Object.assign(B,{RAMPART:62,ARMOUR:63});
+for(const steel of [false,true]){
+  const tile=steel?'armoured':'rampart';
+  addTile(tile,tileEach((x,y)=>{
+    const seam=x%4,grain=(x*11+(y>>2)*3)%13;
+    if(steel){
+      if(x%8===0)return [41,55,67];
+      if(x%8===1)return [139,165,176];
+      return [76+grain,96+grain,110+grain];
+    }
+    if(!seam)return [62,41,29];
+    const v=grain+(seam===1?23:0)-(x>>2)*4;
+    return [132+v,88+v,45+v];
+  }));
+  defBlock(steel?B.ARMOUR:B.RAMPART,steel?'Stahlwehr':'Brustwehr',tile,steel?'metal':'log_top','metal',
+    {hp:steel?10:5,col:steel?[.42,.56,.62]:[.53,.34,.18]});
+}
+// Beschläge folgen den tatsächlichen Blöcken, auch nach Abbau und Laden.
+const ramparts=new Map();
+on('gen',()=>ramparts.clear());
+on('blockSet',(i,old,t)=>{
+  if(old===B.RAMPART||old===B.ARMOUR)ramparts.delete(i);
+  if(t===B.RAMPART||t===B.ARMOUR)ramparts.set(i,idxToXYZ(i));
+});
+on('draw',far=>{
+  const iron=[.23,.29,.34],bolt=[.78,.71,.53],stripe=[1,.55,.09];
+  for(const [x,y,z] of ramparts.values()){
+    if(camDist(x+.5,y+.5,z+.5)>Math.min(far,52)||!sphereVisible(x+.5,y+.5,z+.5,2))continue;
+    const t=getB(x,y,z),top=getB(x,y+1,z)!==t,base=getB(x,y-1,z)!==t;
+    if(top)boxAA(batOpaque,x+.5,y+.98,z+.5,1.07,.09,1.07,iron);
+    for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+      if(solid(x+dx,y,z+dz))continue;
+      mBegin(batOpaque,x+.5+dx*.53,y+.5,z+.5+dz*.53,Math.atan2(dx,dz),1,0);
+      mBox(0,base?-.39:.35,0,1,.17,.1,iron);
+      if(!base){
+        for(let i=-1;i<=1;i++)mSeg(i*.28-.06,.27,.06,i*.28+.06,.43,.06,.075,stripe,.22);
+        continue;
+      }
+      const slope=(x+z)%2?1:-1,h=top||solid(x+dx,y+1,z+dz) ? .38 : 1.35;
+      mSeg(-.39*slope,-.39,.044,.39*slope,h,.044,.14,iron);
+      for(const d of [-1,1])mBox(.39*d*slope,d<0?-.39:h,.123,.088,.088,.05,bolt);
+    }
+  }
+});
 function barricadeCells(){
-  const sy=-Math.sin(yaw),cy=-Math.cos(yaw),wide=Math.abs(sy)>Math.abs(cy),fx=wide?(sy>0?1:-1):0,fz=wide?0:(cy>0?1:-1),out=[];
-  const bx=Math.floor(P.x)+fx*2,bz=Math.floor(P.z)+fz*2,fy=Math.floor(P.y+.3),half=(CLS.wallW-1)>>1;
-  for(let s=-half;s<=half;s++){
-    const x=bx-fz*s,z=bz+fx*s;
-    let y=fy;
+  const sy=-Math.sin(yaw),cy=-Math.cos(yaw),wide=Math.abs(sy)>Math.abs(cy);
+  const fx=wide?Math.sign(sy):0,fz=wide?0:Math.sign(cy),cells=[];
+  const half=(CLS.wallW-1)>>1,mat=clsRank()>=3?B.ARMOUR:B.RAMPART;
+  const column=(s,depth,height,light)=>{
+    const x=Math.floor(P.x)+fx*depth-fz*s,z=Math.floor(P.z)+fz*depth+fx*s;
+    let y=Math.floor(P.y+.3);
     for(let i=0;i<2&&solid(x,y,z);i++)y++;
     for(let i=0;i<3&&!solid(x,y-1,z);i++)y--;
-    for(let h=0;h<CLS.wallH;h++)if(cellFree(x,y+h,z))out.push([x,y+h,z]);
-  }
-  return out;
+    if(!solid(x,y-1,z)||getB(x,y-1,z)===B.LAVA)return;
+    for(let h=0;h<height+(light?1:0);h++){
+      if(!cellFree(x,y+h,z)||enemies.some(e=>!e.dead&&boxHitsCell(e.x,e.y,e.z,e.hw,e.hh,x,y+h,z)))break;
+      cells.push([x,y+h,z,h===height?B.LAMP:mat]);
+    }
+  };
+  for(let s=-half;s<=half;s++)column(s,2,s?CLS.wallH:1,Math.abs(s)===half);
+  if(!cells.length)return [];
+  for(const side of [-half,half]){column(side,1,2,false);column(side,0,1,false);}
+  return cells;
 }
 const ABIL={
   pionier(){
-    const cells=barricadeCells(),mat=clsRank()>=3?B.METAL:B.BRICK,l=[];
+    const cells=barricadeCells(),l=[];
     if(!cells.length){popup('Kein Platz für die Barrikade','warn');sfx('empty');return false;}
-    for(const c of cells){l.push(bIdx(c[0],c[1],c[2]),mat);burst(c[0]+.5,c[1]+.5,c[2]+.5,BLOCKS[mat].col,4,2.4,null,{grav:6});}
+    for(const [x,y,z,mat] of cells){l.push(bIdx(x,y,z),mat);burst(x+.5,y+.5,z+.5,BLOCKS[mat].col,4,2.4,null,{grav:6});}
     request('edits',{l});
     sfx('place');sfx('thud',.8);addShake(.04,.12);
     return true;
@@ -890,7 +942,7 @@ function profInitUi(){
   cc.append(ct,sub,cl,details,co,cf);cp.append(cc);cs.append(cp);menu.append(cs);
   /* Gäste wählen vor dem Beitritt: dieser Hörer sitzt vor dem von bindMenu() */
   const bj=$('btnJoin');
-  if(bj)bj.addEventListener('click',e=>{e.stopImmediatePropagation();sfx('ui');openClassScreen('join');},true);
+  if(bj)bj.addEventListener('click',e=>{e.stopImmediatePropagation();if(ONLINE.on&&!onlineSession())return;sfx('ui');openClassScreen('join');},true);
   /* Spielstände: Schalter «Profil mitnehmen» für Export und Import */
   const sl=$('saveList');
   if(sl){

@@ -14,12 +14,12 @@ function computeEnv(){
   const up=sy>0,disc=sstep(-.08,.05,sy);
   const env={sun:[sx,sy,sz],lightDir:up?[sx,sy,sz]:[-sx,-sy,-sz],
     lightCol:up?[sunC[0]*sunI,sunC[1]*sunI,sunC[2]*sunI]:[.55*moonI,.66*moonI,moonI],
-    amb:v3mix([.135,.175,.30],[.39,.44,.54],day),zen,hor,fog:hor,fogNear:SET.dist*.32,fogFar:SET.dist,
+    amb:v3mix([.135,.175,.30],[.39,.44,.54],day),zen,hor,fog:hor,fogNear:SET.dist*.44,fogFar:SET.dist,
     night:1-day,cloud:lerp(.14,1,day),sunC:[sunC[0]*disc,sunC[1]*disc,sunC[2]*disc],water:false};
   if(amb.k>.01&&state!=='menu'){                                      /* Biom-Dunst: färbt Nebel und Horizont, verkürzt die Sicht */
     const dl=.12+.88*day,f=[amb.fog[0]*dl,amb.fog[1]*dl,amb.fog[2]*dl];
     env.hor=v3mix(hor,f,amb.k*.75);env.fog=v3mix(hor,f,amb.k);
-    env.fogNear=SET.dist*.32*(1-amb.k*.65);env.fogFar=SET.dist*(1-amb.k*.4);
+    env.fogNear=SET.dist*.44*(1-amb.k*.65);env.fogFar=SET.dist*(1-amb.k*.4);
   }
   if(P.headWater&&state!=='menu'){env.fog=v3mix([.02,.08,.14],[.06,.26,.40],day);env.fogNear=1;env.fogFar=24;env.water=true;}
   return mod('env',env);

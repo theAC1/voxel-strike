@@ -1,0 +1,35 @@
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    environment:
+      BIND: 0.0.0.0
+      TRUST_CADDY: "1"
+      GAME_FILE: /app/voxel-strike.html
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Domain in .env eintragen}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - config:/config
+    depends_on:
+      relay:
+        condition: service_healthy
+volumes:
+  certificates:
+  config:

@@ -304,8 +304,16 @@ function expBegin(o,from){
   emitEv('banner',{a:MISSIONS[m.k].name.toUpperCase(),b:BIOMES[m.bio].name+' · Gefahrenstufe '+m.lv+' · folge der Marke',ms:3200,s:'horn'});
   return true;
 }
+// Überlebende eines Auftrags werden ortstreu und belegen Plätze der Wildpopulation.
+function expStandDown(){
+  for(const e of enemies)if(e.exK&&!e.dead){
+    if(e.homeX===undefined)wildHome(e);
+    e.exK=0;e.exR=1;
+  }
+}
 /* Ziel erreicht: zurück ins Lager, die Belohnung gibt es an der Tafel */
 function expGoal(m,text){
+  expStandDown();
   m.st='back';m.by=0;
   if(m.k==='mast'&&m.dn&&m.d0===G.exp.day&&!expNight())m.dbl=1;
   expSync();
@@ -325,6 +333,7 @@ function expComplete(m){
 }
 /* Zielblöcke und Knoten eines Auftrags wegräumen */
 function expClear(m){
+  expStandDown();
   const ed=[];
   for(let i=0;i+3<m.pts.length;i+=4){
     const x=m.pts[i],y=m.pts[i+1],z=m.pts[i+2];
@@ -351,7 +360,9 @@ function expFail(why){
 function expGroup(m,n,x,y,z,rad){
   for(let i=0;i<n;i++){
     const ty=pickRandom(EXP_BROOD[m.lv-1]);
-    for(let k=0;k<3;k++)if(spawnAround(ty,x,y,z,1,rad+k*2,false)){enemies[enemies.length-1].exK=1;break;}
+    for(let k=0;k<3;k++)if(spawnAround(ty,x,y,z,1,rad+k*2,false)){
+      const e=enemies[enemies.length-1];e.exK=1;wildHome(e);break;
+    }
   }
 }
 /* Gegner 22–38 m von einem Ziel, aber nie im Lager */
@@ -472,7 +483,7 @@ function expTick(m,dt){
         break;
       }
       if(m.lim<=0){expFail('Die Zeit an der Abwurfzone ist abgelaufen');break;}
-      if(EXP.wv>0||enemies.length>=34)break;
+      if(EXP.wv>0||enemies.filter(e=>e.exK&&!e.dead).length>=8)break;
       EXP.wv=EXP_DROP.gap;                                           /* kleine Welle rund um den Platz */
       for(let i=1+m.lv+playerCount();i>0;i--)expSpawn(pickRandom(EXP_BROOD[m.lv-1]),{x:m.x,y:m.y,z:m.z},false,'exK');
       break;
@@ -542,35 +553,6 @@ on('vaultCleared',()=>{
   if(X.rank>r0)emitEv('banner',{a:'RANG '+X.rank,b:'Neu: '+RANKS[X.rank-1].text,ms:3600,s:'rare'});
 });
 
-/* ---------- Taktgeber der umherstreifenden Gegner (Host) ----------
-   Budget je Spieler = (2 + Rang) · (1 + 2 · Glück) · (nachts 2), Glück wie beim Beuteglück aus Abstand zur Kartenmitte und Rang.
-   Gezählt wird, was im Umkreis von 70 m schon lebt (auch Auftragsgegner). Im Lager (25 m) erscheint nichts. */
-function expRoam(dt){
-  EXP.roamT-=dt;
-  if(EXP.roamT>0)return;
-  const night=expNight(),X=G.exp,live=frameTargets.filter(t=>!t.dead);
-  EXP.roamT=night?2.4:3.8;
-  if(!live.length)return;
-  for(const e of enemies){                                           /* abgehängte Streuner verschwinden, statt dem Spieler nachzureisen */
-    if(!e.exR||e.dead)continue;
-    e.exL=live.some(t=>Math.hypot(t.x-e.x,t.z-e.z)<75)?0:(e.exL|0)+1;
-    if(e.exL>=2)e.dead=true;
-  }
-  const types=[];
-  for(let i=0;i<X.rank&&i<EXP_ROAM.length;i++)types.push(...EXP_ROAM[i]);
-  if(night)types.push('phantom');
-  const weights=types.map(t=>(WAVE_WEIGHT[t]||1)*(t==='phantom'?3:1));
-  for(const t of live){
-    if(enemies.length>=34||expCampD(t.x,t.z)<EXP_CAMP_R)continue;
-    const luck=clamp(Math.hypot(t.x-WX/2,t.z-WZ/2)/170+G.wave*.015,0,.6),budget=(2+X.rank)*(1+luck*2)*(night?2:1);
-    let cost=0;
-    for(const e of enemies)if(!e.dead&&e.type!=='nest'&&!ENEMY[e.type].boss&&Math.hypot(e.x-t.x,e.z-t.z)<70)cost+=ENEMY[e.type].cost*(e.elite?2:1);
-    if(cost>=budget)continue;
-    const ty=types[weightedIndex(weights)],D=ENEMY[ty],e=expSpawn(ty,t,!D.pack&&Math.random()<.03*X.rank,'exR');
-    if(!e||!D.pack)continue;
-    for(let k=1;k<D.pack;k++)if(spawnAround(ty,e.x,e.y,e.z,1,1.6,false))enemies[enemies.length-1].exR=1;
-  }
-}
 ENEMY_AI.nest=(e,t,dt)=>{
   e.lostT=-1e9;e.kx=e.kz=e.vx=e.vy=e.vz=0;e.slowT=0;e.phase+=dt*2;      /* ortsfest: weder Rückstoss noch «verirrt» */
   if(e.burnT>0){                                                     /* Feuer macht doppelten Schaden: Brennen und Feuerflächen zählen ein zweites Mal */
@@ -583,10 +565,10 @@ ENEMY_AI.nest=(e,t,dt)=>{
   if(!rule('missions')||!m||m.k!=='nest')return;
   e.t2-=dt;
   if(e.t2>0||Math.hypot(t.x-e.x,t.z-e.z)>36)return;
-  e.t2=9.5-1.5*m.lv;
+  e.t2=17-2*m.lv;
   let kids=0;
   for(const q of enemies)if(q.exK&&!q.dead)kids++;
-  if(kids>=(2+m.lv)*Math.max(1,m.pts.length>>2)||enemies.length>=38)return;
+  if(kids>=(2+m.lv)*Math.max(1,m.pts.length>>2))return;
   e.atk=1;
   emitEv('fx',{k:'spit',x:r2(e.x),y:r2(e.y),z:r2(e.z)});
   expGroup(m,1,e.x,e.y,e.z,2.4);
@@ -614,6 +596,7 @@ on('start',fromSave=>{
   if(!isAuth())return;
   if(!fromSave)expRollOffers();
   G.wave=G.exp.rank;
+  seedWildlife();
   expSync();
 });
 /* Nacht: 50 % mehr Splitter aus Kills · Varianten-Gegner lassen den Rohstoff ihres Bioms fallen (nur Host, nur Expedition) */
@@ -720,12 +703,14 @@ on('shoot',inst=>{
   EXP.shot=inst.ammoT;EXP.shotW=inst.id;
   if(--inst.ammoN<=0){inst.ammoN=0;popup(EXP_AMMO[inst.ammoT].name+' verbraucht','warn');inst.ammoT='';}
 });
+const expShotAmmo=inst=>inst&&(inst.shotAmmo??(inst.id===EXP.shotW?EXP.shot:''));
 on('hit',(e,info)=>{
-  if(!EXP.shot||!info.inst||info.inst.id!==EXP.shotW||info.blocked)return;
-  request('sAmmo',{id:e.id,t:EXP.shot});
-  burst(info.x,info.y,info.z,EXP.shot==='burn'?[1,.5,.1]:(EXP.shot==='slow'?[.6,.9,1]:[.5,.9,.3]),4,2.5,null,{em:1});
+  const ammo=expShotAmmo(info.inst);
+  if(!ammo||info.blocked)return;
+  request('sAmmo',{id:e.id,t:ammo});
+  burst(info.x,info.y,info.z,ammo==='burn'?[1,.5,.1]:(ammo==='slow'?[.6,.9,1]:[.5,.9,.3]),4,2.5,null,{em:1});
 });
-addMod('hitDmg',(v,e,info)=>e.type==='nest'&&info.inst&&(info.inst.id==='flame'||(EXP.shot==='burn'&&info.inst.id===EXP.shotW))?v*2:v);
+addMod('hitDmg',(v,e,info)=>e.type==='nest'&&info.inst&&(info.inst.id==='flame'||expShotAmmo(info.inst)==='burn')?v*2:v);
 /* Wirkung am Gegner entscheidet der Host – mit den Zuständen, die Waffen und Varianten heute schon setzen */
 REQ.sAmmo=(d,from)=>{
   const e=enemies.find(q=>q.id===d.id);
@@ -1002,7 +987,7 @@ INV_EXTRA.exm={
   render(body){
     const X=G.exp,m=X.act,here=expAt(NET.id,'bd'),nx=RANKS[X.rank],pv=RANKS[X.rank-1];
     const s1=el('section','inv-sec'),h1=el('div','inv-sechead'),rk=el('div','exp-rk'),bar=el('div','exp-bar'),fill=el('i'),lad=el('div','exp-ladder');
-    h1.append(el('h3','inv-sectitle','Expedition'),el('div','inv-hint','Tag '+X.day+(expNight()?' · Nacht: doppelt so viele Gegner, dafür 50 % mehr Splitter aus Kills':'')+' · am Morgen hängen drei neue Aufträge aus'));
+    h1.append(el('h3','inv-sectitle','Expedition'),el('div','inv-hint','Tag '+X.day+(expNight()?' · Nacht: mehr Streuner, dafür 50 % mehr Splitter aus Kills':'')+' · am Morgen hängen drei neue Aufträge aus'));
     fill.style.width=(nx?clamp((X.rep-pv.rep)/(nx.rep-pv.rep),0,1)*100:100).toFixed(0)+'%';bar.append(fill);
     rk.append(el('b','','Rang '+X.rank),bar,el('span','','Ruf '+X.rep+(nx?' / '+nx.rep:'')));
     RANKS.forEach((r,i)=>{

@@ -44,7 +44,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     ok(has(PROJ,'xbolt')&&PROJ.xbolt.grav>0&&!PROJ.xbolt.r&&PLAYER_PROJ.includes('xbolt'),'Projektil xbolt');
     for(const s of ['flame','saw','xbow','tcharge','tzap'])ok(typeof SFX[s]==='function','Ton fehlt: '+s);
     for(const k of ['flame','chain','saw'])ok(typeof FIRE_KIND[k]==='function','Feuerart fehlt: '+k);
-    ok(WEAPON_ORDER.length===11&&WEAPON_ORDER[7]==='flame'&&WEAPON_ORDER[8]==='xbow'&&WEAPON_ORDER[9]==='tesla','Plätze 8, 9, 0');
+    ok(WEAPON_ORDER.length===11+DISCOVERY_IDS.length&&WEAPON_ORDER[7]==='flame'&&WEAPON_ORDER[8]==='xbow'&&WEAPON_ORDER[9]==='tesla','Plätze 8, 9, 0');
     return 'order='+WEAPON_ORDER.join(',');
   });
   T('sieben alte Waffen: Tabellen unverändert',()=>{
@@ -111,7 +111,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     openInventory('weapons');const txt=document.querySelector('#inv').textContent;closeInventory();
     for(const id of NEW)ok(txt.includes(WEAPONS[id].name),'Inventar zeigt '+id+' nicht');
     const kb=[...document.querySelectorAll('#inv .inv-wcard')].map(c=>c.querySelector('kbd').textContent).join('');
-    ok(kb==='12345678901','Tasten auf den Inventarkarten: '+kb);
+    ok(kb==='12345678901'+'✦'.repeat(DISCOVERY_IDS.length),'Tasten auf den Inventarkarten: '+kb);
     const d=JSON.parse(JSON.stringify(snapshotGame()));ok(validSave(d),'Spielstand ungültig');
     return r.join(' ')+' inventar-tasten='+kb+' spielstand-waffen='+d.inv.weapons.length;
   });
@@ -120,6 +120,8 @@ window.addEventListener('load',()=>setTimeout(()=>{
     const seq=[['Digit8','flame'],['Digit9','xbow'],['Digit0','tesla'],['Digit1','pick'],['Digit1','saw'],['Digit1','pick'],['Digit1','saw'],['Digit3','rifle'],['Digit1','pick']],r=[];
     for(const [c,want] of seq){key(c);ok(inv.cur===want,c+' wählt '+inv.cur+' statt '+want);r.push(c.slice(5)+'→'+inv.cur);step(10);}
     build.on=true;build.mat=3;key('Digit0');ok(build.mat===3,'0 im Baumodus');key('Digit9');ok(build.mat===3,'9 im Baumodus');key('Digit2');ok(build.mat===1,'2 im Baumodus');build.on=false;
+    cycleWeapon(-1);ok(inv.cur==='prism','Letzter Fund');
+    for(const id of DISCOVERY_IDS)delete inv.weapons[id];inv.cur='pick';
     cycleWeapon(-1);ok(inv.cur==='saw','Mausrad zurück von der Hacke: '+inv.cur);step(10);
     clearKeys();
     return r.join(' ');

@@ -37,6 +37,7 @@ function uiIcon(path){
   p.setAttribute('d',path);icon.append(p);return icon;
 }
 function equipmentIcon(id){
+  if(WEAPONS[id]?.special)return discoveryIcon(id);
   const icon=el('i','equipment-icon'),pos=WEAPON_ORDER.indexOf(id);
   icon.setAttribute('aria-hidden','true');
   icon.style.backgroundPosition=pos%4*100/3+'% '+Math.floor(pos/4)*100/3+'%';
@@ -60,7 +61,8 @@ function initUI(){
   document.querySelectorAll('[id]').forEach(e=>{UI[e.id]=e;});
   WEAPON_ORDER.forEach((id,i)=>{
     const s=el('div','slot');
-    s.append(el('b','',String(i+1)),equipmentIcon(id),el('span','',WEAPONS[id].short));
+    if(WEAPONS[id].special)s.classList.add('ars','discovery');
+    s.append(el('b','',WEAPONS[id].special?'✦':String(i+1)),equipmentIcon(id),el('span','',WEAPONS[id].short));
     UI.slots.append(s);
   });
   document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{sfx('ui');showScreen(b.dataset.go);}));
@@ -188,7 +190,7 @@ function refreshMain(){
   document.title='Voxel Strike · '+release;
   UI.buildLabel.textContent=release;
   UI.profileCount.textContent=MARK_SIGN+' '+fmt(PROF.marks);
-  const platform=lanHasNative()?'Android  /  Offline & LAN':location.protocol==='file:'?'Offline':'LAN  /  '+location.host;
+  const platform=lanHasNative()?'Android · Crossplay':location.protocol==='file:'?'PC · Crossplay':(location.protocol==='https:'?'Online':'LAN')+'  /  '+location.host;
   UI.mainFoot.replaceChildren(el('span','compact-version',release+' · '),platform);
   gameUpdates.footer();
 }
@@ -202,10 +204,7 @@ function refreshPause(){
   UI.pauseTitle.textContent=mp?'Menü – das Spiel läuft weiter':'Pause';
   UI.inviteBox.classList.toggle('hidden',NET.mode!=='host');
   if(NET.mode!=='host')return;
-  UI.inviteBox.replaceChildren(el('div','','Mitspieler öffnen im Browser (gleiches Netzwerk):'));
-  const urls=NET.invite.length?NET.invite:['http://<IP dieses PCs>:8080'];
-  for(const u of urls)UI.inviteBox.append(el('code','',u),el('br'));
-  UI.inviteBox.append(el('div','muted',(1+NET.players.size)+' Spieler verbunden'));
+  lanRenderInvite(UI.inviteBox);
 }
 
 /* ---------- Einstellungen ---------- */
@@ -426,7 +425,7 @@ function updateHUD(dt){
   fpsN++;
   if(now-fpsAcc>=500){
     const fps=Math.round(fpsN*1000/(now-fpsAcc));
-    setTxt(UI.fps,fps+' FPS'+(NET.mode!=='solo'?' · '+NET.hz+' Hz':''));
+    setTxt(UI.fps,fps+' FPS'+(NET.mode!=='solo'?' · '+NET.hz+' Hz'+(NET.online&&NET.ping!=null?' · '+NET.ping+' ms':''):''));
     fpsAcc=now;fpsN=0;
   }
   if(state==='menu'||state==='loading'||state==='over')return;
@@ -437,7 +436,7 @@ function updateHUD(dt){
   setTxt(UI.hWave,G.wave?String(G.wave):'–');setTxt(UI.hScore,fmt(G.score));setTxt(UI.hKills,String(G.kills));
   setTxt(UI.hWaveSub,mod('waveSub',!rule('waves')?'':(G.waveState==='inter'
     ?'Nächste Welle in '+Math.max(0,Math.ceil(G.interT))+' s'+(isAuth()&&!isTouchActive()?' · Enter = sofort':'')
-    :(enemies.length+G.queue.length)+' Gegner übrig')));
+    :(waveAlive()+G.queue.length)+' Gegner übrig')));
   UI.hCombo.classList.toggle('on',G.combo>=2);
   setTxt(UI.hComboX,'×'+comboMult().toFixed(2)+'  ·  '+G.combo+' Kills');setW(UI.hComboBar,G.comboT/5*100);
   setW(UI.hpFill,P.hp/maxHp()*100);setTxt(UI.hpText,Math.ceil(P.hp)+' / '+maxHp());
@@ -541,7 +540,7 @@ function hudSlots(){
     UI.buildBar.classList.toggle('dv',!!rule('devices'));
     renderBuildBar();
   }
-  if(isTouchActive()&&!MOB.editing){
+  if(!MOB.editing&&(!build.on||isTouchActive())){
     const bar=build.on?UI.buildBar.querySelector('.mats'):UI.slots;
     const id=build.on?build.mat:inv.cur;
     if(bar&&bar._active!==id){

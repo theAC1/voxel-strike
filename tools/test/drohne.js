@@ -386,7 +386,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
 
   /* ---------- Anzeige, Modell, Ton ---------- */
   T('anzeige und modell',()=>{
-    fresh(null);step(5);render();const n0=batOpaque.n/BOX_STRIDE,g0=batGlow.n/BOX_STRIDE;
+    fresh(null);step(60);pitch=1.2;yaw=-.6;step(30);render();const n0=batOpaque.n/BOX_STRIDE,g0=batGlow.n/BOX_STRIDE;
     fresh({guard:2,scout:1});step(60);pitch=1.2;yaw=-.6;step(30);render();updateHUD(.03);const n1=batOpaque.n/BOX_STRIDE,g1=batGlow.n/BOX_STRIDE;
     const ab=document.getElementById('abDrone'),t1=ab.textContent,dot=ab.querySelector('b').style.background;
     must(n1>=n0+15&&g1>g0&&!ab.classList.contains('hidden')&&t1==='Drohne 60','Modell/Chip: '+[n0,n1,g0,g1,t1]);

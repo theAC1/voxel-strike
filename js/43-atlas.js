@@ -156,6 +156,9 @@ function atlasPoints(){
   if(coreOn())list.push({x:CR.x+.5,z:CR.z+.5,colour:'#4fe3ff',symbol:'R'});
   list.push({x:EXP.camp.x,z:EXP.camp.z,colour:'#c1fa4e',symbol:'L'});
   if(echoActive())ATLAS.sites.forEach((q,i)=>list.push({...q,symbol:echoDone(i)?'✓':String(i+1),colour:echoDone(i)?'#9baea8':ECHO.colour}));
+  for(const site of FRONTIER.finds.values())if(blocks[site.i]===B.CACHE)
+    list.push({x:site.x+.5,z:site.z+.5,symbol:'✦',colour:'#ffba51'});
+  for(const m of FRONTIER.mines)list.push({x:m.x+.5,z:m.z+.5,symbol:'↓',colour:'#76e6ff'});
   return list;
 }
 function atlasRoute(){
@@ -186,7 +189,7 @@ function drawAtlas(){
   const tooFar=q&&Math.hypot(q.x-P.x,q.z-P.z,atlasGround(q.x,q.z)-P.y)>COOP.pingRange;
   UI.atlasPing.disabled=!q||jam||!!tooFar||P.dead;
   UI.atlasPing.textContent=tooFar?'Über '+COOP.pingRange+' m':'Team-Ping';
-  setTxt(UI.atlasStatus,(NET.mode==='solo'?'Pausiert':'LAN läuft weiter')+'   /   '+MODES[G.mode].name);
+  setTxt(UI.atlasStatus,(NET.mode==='solo'?'Pausiert':NET.online?'Online · Spiel läuft':'LAN läuft weiter')+'   /   '+MODES[G.mode].name);
   setTxt(UI.atlasCoord,jam?'Signal gestört':atlasCell(P.x,P.z)+'  ·  '+BIOMES[biomeAt(P.x,P.z)].name);
   setTxt(UI.atlasReadout,jam?'Sandsturm · Karte vorübergehend gestört':q?'Ziel '+atlasCell(q.x,q.z)+' · '+BIOMES[biomeAt(q.x,q.z)].name+' · '+atlasDistance(q)+' m':'Wähle ein Ziel auf der Karte');
   atlasRoute();
@@ -194,10 +197,11 @@ function drawAtlas(){
   c.imageSmoothingEnabled=false;c.drawImage(mapBase,0,0,S,S);
   c.fillStyle='rgba(3,14,28,.20)';c.fillRect(0,0,S,S);
   c.textAlign='center';c.textBaseline='middle';c.font='bold 16px monospace';
-  for(let i=0;i<8;i++){
-    const p=i*S/8;
+  const cell=S*32/WX;
+  for(let i=0;i<WX/32;i++){
+    const p=i*cell;
     c.fillStyle='#e6fbff42';c.fillRect(p,0,1,S);c.fillRect(0,p,S,1);
-    c.fillStyle='#fff';c.fillText(String.fromCharCode(65+i),p+S/16,16);c.fillText(i+1,14,p+S/16);
+    c.fillStyle='#fff';c.fillText(String.fromCharCode(65+i),p+cell/2,16);c.fillText(i+1,14,p+cell/2);
   }
   if(q){
     c.save();c.setLineDash([11,8]);c.strokeStyle=ECHO.colour;c.lineWidth=4;c.beginPath();
@@ -226,6 +230,7 @@ function openAtlas(){
   showScreen('atlas');sfx('ui');
   UI.atlasHint.textContent=isTouchActive()?'Tippe auf die Karte oder auf einen Ort.':'Klick setzt das Ziel. Mit Pfeiltasten und Enter geht es auch. M schliesst die Karte.';
   const legend=[['L','Lager','#c1fa4e'],['A','Automat','#42ecff'],['S','Schrein','#d092ff'],['G','Gewölbe','#ffc453'],['!','Ziel','#fff']];
+  if(FRONTIER.finds.size)legend.push(['✦','Fundort','#ffba51'],['↓','Mine','#76e6ff']);
   if(coreOn())legend.push(['R','Reaktor','#4fe3ff']);
   UI.atlasLegend.replaceChildren(...legend.map(([symbol,label,col])=>{
     const item=el('span'),mark=el('b','',symbol);

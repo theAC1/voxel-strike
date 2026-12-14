@@ -98,8 +98,10 @@ function updateEnemies(dt){
       e.burnT-=dt;e.burnTick-=dt;
       if(e.burnTick<=0){e.burnTick=.5;damageEnemy(e,5+e.maxHp*.004,false,0,0,e.burnBy,0);if(e.dead)continue;}
     }
+    enemyCalls(e,dt);
+    if(e.homeX!==undefined){updateRoamer(e,dt);continue;}
     const t=pickTarget(e,dt);
-    if(t){ENEMY_AI[e.type](e,t,dt);rescueLost(e,t,dt);}
+    if(t){ENEMY_AI[e.type](e,t,dt);if(!e.vr)rescueLost(e,t,dt);}
     else{e.vx=0;e.vz=0;if(!ENEMY[e.type].fly){e.vy-=gravNow()*dt;moveEntity(e,dt);}}
     if(e.y<-8)e.dead=true;
   }
@@ -157,8 +159,6 @@ function groundMove(e,t,dt,keep){
     e.lastD=d;
     if(e.stuckT>=.8&&!enemyDig(e,dx/d,dz/d)){e.strafe=Math.random()<.5?-1:1;e.strafeT=1.3;}
   }
-  e.groanT-=dt;
-  if(e.groanT<=0){e.groanT=3+Math.random()*6;if(Math.random()<.4)emitEv('fx',{k:'groan',x:r2(e.x),y:r2(e.y),z:r2(e.z)});}
   return d;
 }
 /* Block vor dem Gegner beschädigen. Weiche Blöcke kann jeder einreissen, harte nur Brocken und Koloss –

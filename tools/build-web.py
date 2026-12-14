@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Baut die einzelne Offline-Datei und das entpackbare LAN-Paket ohne externe Module."""
+"""Baut die einzelne Offline-Datei sowie LAN- und Online-Paket ohne externe Module."""
 import base64
 from pathlib import Path
 import re
@@ -54,6 +54,19 @@ def offline_html(source):
     return html
 
 
+def build_online(html):
+    directory = ROOT / "online"
+    archive = OUT.with_name("voxel-strike-online.zip")
+    names = ("package.json", "package-lock.json", "relay.cjs", "compose.yaml",
+             "Dockerfile", ".dockerignore", "Caddyfile", "README.md",
+             ".env.example", "compose.local.yaml", "test.cjs")
+    with ZipFile(archive, "w", compression=ZIP_DEFLATED) as package:
+        for name in names:
+            package.write(directory / name, "voxel-strike-online/" + name)
+        package.writestr("voxel-strike-online/voxel-strike.html", html)
+    print(f"{archive} ({archive.stat().st_size:,} Bytes)")
+
+
 def build():
     source = (ROOT / "index.html").read_text(encoding="utf-8")
     html = offline_html(source)
@@ -61,6 +74,7 @@ def build():
     OUT.write_text(html, encoding="utf-8")
     print(f"{OUT} ({OUT.stat().st_size:,} Bytes)")
     build_lan(source)
+    build_online(html)
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ function giveStartKit(){
   inv.weapons={pick:newWeapon('pick',0),pistol:newWeapon('pistol',0)};
   inv.cur='pistol';inv.last='pick';inv.throw={frag:2,molotov:1,frost:0};inv.thr='frag';inv.mats={};
   for(const b of BUILD_LIST)inv.mats[b]=0;
-  inv.mats[B.PLANK]=24;inv.mats[B.BRICK]=12;inv.mats[B.PAD]=2;
+  inv.mats[B.PLANK]=24;inv.mats[B.BRICK]=12;inv.mats[B.PAD]=2;inv.mats[B.LAMP]=6;
   fire('startKit');
 }
 function addMat(b,n){inv.mats[b]=Math.min(999,(inv.mats[b]||0)+n);}
@@ -70,7 +70,7 @@ function updateWeapons(dt){
   fireBufT-=dt;aimBufT-=dt;
   if(build.on||state!=='playing'||W.cd>0||W.switchT>0||W.aimThrow)return;
   if(has(FIRE_KIND,d.kind)){FIRE_KIND[d.kind](inst,d,dt);return;}
-  if(d.kind==='melee'){if(firing||(fireEdge&&fireBufT>0)){fireEdge=false;meleeSwing(inst,d);}return;}
+  if(d.kind==='melee'){if(firing||(fireEdge&&fireBufT>0)){fireEdge=false;if(d.special)fireDiscovery(inst.id);else meleeSwing(inst,d);}return;}
   if(W.reloading)return;
   /* Dauerfeuer: Taste halten oder kurzer Tipp (Touchpad) · Einzelfeuer: ein Klick, kurz gepuffert */
   if(d.auto?!(firing||(fireEdge&&fireBufT>0)):!(fireEdge&&(firing||fireBufT>0)))return;
@@ -85,6 +85,8 @@ function spreadDir(s){
   return [d[0]/l,d[1]/l,d[2]/l];
 }
 function fireWeapon(inst,d){
+  // Kartenfunde bestimmen Verbrauch, Takt und Effekte selbst.
+  if(typeof d.special==='string'&&d.special)return fireDiscovery(inst.id);
   computeViewBasis();
   const st=wstat(inst),hs=Math.hypot(P.vx,P.vz);
   if(!buffOn('ammo'))inst.mag--;
@@ -113,45 +115,13 @@ function fireWeapon(inst,d){
     launchProj(d.proj,[eyeX+dir[0]*.7+rightV[0]*.14-upV[0]*.1,eyeY+dir[1]*.7-upV[1]*.1,eyeZ+dir[2]*.7+rightV[2]*.14-upV[2]*.1],
       [dir[0]*sp,dir[1]*sp,dir[2]*sp],{dmg:st.dmg*(d.proj==='rocket'?boomMul():1),r:d.radius,bp:d.bp});
   }else{
-    const segs=[];let best=0;
-    // Alle Projektile einer Salve teilen sich einen Sprengsatz am ersten Einschlag.
-    const salvo=d.pellets>1&&inst.affix==='boom'?{exploded:false}:null;
-    for(let i=0;i<d.pellets;i++)best=Math.max(best,hitscan(spreadDir(spread),inst,d,st,segs,salvo));
-    if(best>0){G.stats.hits++;showHitmarker(best>1);}
-    request('shot',{l:segs});
+    const segs=[],salvo={exploded:false,best:0};
+    // Magazin und Sondermunition gehören zum Feuerzeitpunkt, auch nach einem Wechsel.
+    const shot={...inst,shotAmmo:typeof EXP!=='undefined'?EXP.shot:''};
+    for(let i=0;i<d.pellets;i++)hitscan(spreadDir(spread),shot,d,st,segs,salvo);
+    request('shot',{l:segs,f:inst.id});
   }
   if(inst.mag<=0)startReload();
-}
-/* Trefferabfrage für eine Kugel. Rückgabe: 0 = nichts, 1 = Treffer, 2 = Kopftreffer */
-function hitscan(dir,inst,d,st,segs,salvo){
-  const ox=eyeX,oy=eyeY,oz=eyeZ;
-  const bh=rayVoxel(ox,oy,oz,dir[0],dir[1],dir[2],d.range),wallT=bh?bh.t:d.range;
-  const hits=[];
-  for(const e of enemies){
-    if(e.dead)continue;
-    const t=rayEnemy(e,ox,oy,oz,dir[0],dir[1],dir[2],.05);
-    if(t>=0&&t<wallT)hits.push([t,e]);
-  }
-  hits.sort((a,b)=>a[0]-b[0]);
-  const maxHits=d.pierce||1;
-  let end=wallT,res=0;
-  for(let i=0;i<hits.length&&i<maxHits;i++){
-    const t=hits[i][0],e=hits[i][1],hy=oy+dir[1]*t,D=ENEMY[e.type];
-    const head=!D.nohead&&hy>e.y+e.hh*.8;
-    const fall=t<=d.fall[0]?1:(t>=d.fall[1]?.5:lerp(1,.5,(t-d.fall[0])/(d.fall[1]-d.fall[0])));
-    /* Schildträger: Treffer von vorn prallen ab – Kopf treffen oder von der Seite angreifen */
-    const blocked=!!D.shield&&!head&&dir[0]*Math.sin(e.yaw)+dir[2]*Math.cos(e.yaw)<-.3;
-    hitEnemy(e,st.dmg*fall*(head?mod('headMul',d.head*(1+.12*perk('crit')),inst):1)*(blocked?.15:1),head,dir,ox+dir[0]*t,hy,oz+dir[2]*t,inst,blocked,salvo);
-    res=Math.max(res,head?2:1);
-  }
-  if(hits.length>=maxHits)end=hits[maxHits-1][0];
-  const ex=ox+dir[0]*end,ey=oy+dir[1]*end,ez=oz+dir[2]*end;
-  res=Math.max(res,mod('hitscanPvp',0,{ox,oy,oz,dir,inst,d,st,wallT:end}));
-  if(end===wallT&&bh)bulletHitBlock(bh,ex,ey,ez,inst,salvo);
-  const m=W.zoom>.85&&d.ads&&d.ads.style!=='iron'?[ox+dir[0]*.6-upV[0]*.08,oy+dir[1]*.6-upV[1]*.08,oz+dir[2]*.6-upV[2]*.08]:W.muzzle;
-  addTracer(m[0],m[1],m[2],ex,ey,ez,d.pierce?[.6,.9,1]:[1,.9,.5],d.pierce?.06:.03,d.pierce?.25:.07);
-  segs.push(r2(m[0]),r2(m[1]),r2(m[2]),r2(ex),r2(ey),r2(ez));
-  return res;
 }
 const BLOOD={walker:[.5,.12,.14],runner:[.6,.1,.1],spitter:[.5,.8,.2],bomber:[1,.5,.1],drone:[.6,.62,.7],brute:[.45,.1,.2],boss:[.7,.15,.5],
   crawler:[.4,.7,.2],shield:[.5,.12,.14],phantom:[.3,.9,.9],shaman:[.4,.8,.3],queen:[.5,.85,.2],warden:[.6,.62,.7]};
@@ -296,6 +266,7 @@ function enemyProj(kind,pos,vel,dmg,st){
   emitEv('proj',{k:kind,p:pos.map(r2),v:vel.map(r2),by:0});
 }
 function updateProjs(dt){
+  updateFlights(dt);
   for(const p of projs){
     const D=PROJ[p.kind];
     p.life-=dt;

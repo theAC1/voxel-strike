@@ -14,11 +14,11 @@ function loadSettings(){
   const s=lsGet(LS.set);
   if(!s||typeof s!=='object'){
     /* Auf Smartphones beim ersten Start 120-FPS-freundliche Vorgaben mit dynamischer Auflösung wählen */
-    if(typeof isTouchDevice==='function'&&isTouchDevice()){SET.scale=.9;SET.drs=true;SET.dist=120;SET.bloom=false;}
+    if(typeof isTouchDevice==='function'&&isTouchDevice()){SET.scale=.9;SET.drs=true;SET.dist=150;SET.bloom=false;}
     return;
   }
   const num=(k,a,b)=>{if(Number.isFinite(s[k]))SET[k]=clamp(s[k],a,b);};
-  num('sens',.2,3);num('touchSens',.3,6);num('fov',60,110);num('vol',0,1);num('mus',0,1);num('dist',80,220);num('scale',.5,1);
+  num('sens',.2,3);num('touchSens',.3,6);num('fov',60,110);num('vol',0,1);num('mus',0,1);num('dist',80,320);num('scale',.5,1);
   for(const k of ['bloom','drs','bob','steady','autosave','adsToggle','leftFire','vibrate','adsFire','aimAssist'])if(typeof s[k]==='boolean')SET[k]=s[k];
   if(s.touchMode==='auto'||s.touchMode==='on'||s.touchMode==='off')SET.touchMode=s.touchMode;
   if(s.gyro==='off'||s.gyro==='ads'||s.gyro==='on')SET.gyro=s.gyro;
@@ -32,7 +32,7 @@ function snapshotGame(){
   fire('save',ext);                                                 /* Module legen ihren Teil unter eigenem Schlüssel ab */
   const shrines=[];
   for(const [i,until] of shrineCd)if(until>time)shrines.push([i,until-time]);
-  return {v:2,gen:GEN_VERSION,mode:G.mode,ext,ts:Date.now(),seed:worldSeed,edits:editsToFlat(),dayT:G.dayT,
+  return {v:2,gen:GEN_VERSION,size:WX,wideVaults,mode:G.mode,ext,ts:Date.now(),seed:worldSeed,edits:editsToFlat(),dayT:G.dayT,
     wave:G.waveState==='combat'?G.wave-1:G.wave,                    /* laufende Welle beginnt nach dem Laden neu */
     score:G.score,kills:G.kills,maxCombo:G.maxCombo,stats:Object.assign({},G.stats),shrines,
     player:{x:P.x,y:P.y,z:P.z,yaw,pitch,hp:P.hp,armor:P.armor,flashlight:P.flashlight,dash:Math.max(0,P.dashCd)},
@@ -47,13 +47,15 @@ function validSave(d){
   if(!obj(d)||(d.v!==1&&d.v!==2)||!Number.isInteger(d.seed)||d.seed<0||d.seed>0xffffffff||
     !num(d.ts)||d.ts<0||d.ts>8.64e15||!num(d.wave)||!num(d.score))return false;
   if(d.mode!==undefined&&(!has(MODES,d.mode)||MODES[d.mode].saves==='none'))return false;
-  if(!obj(d.player)||!num(d.player.hp)||!obj(d.inv)||!Array.isArray(d.inv.weapons)||d.inv.weapons.length>16||
+  if(!obj(d.player)||!num(d.player.hp)||!obj(d.inv)||!Array.isArray(d.inv.weapons)||d.inv.weapons.length>WEAPON_ORDER.length||
     !d.inv.weapons.some(w=>obj(w)&&has(WEAPONS,w.id)))return false;
+  const size=worldSize(d.mode,d.size);
+  if(d.size!==undefined&&d.size!==size)return false;
   const l=d.edits;
   if(!Array.isArray(l)||l.length>4e6||l.length%2)return false;
   /* In alten Welten werden Änderungen ohnehin verworfen. Ihre Blöcke können andere Nummern tragen. */
   if(d.v===2&&d.gen===GEN_VERSION)for(let k=0;k<l.length;k+=2){
-    if(!Number.isInteger(l[k])||l[k]<0||l[k]>=blocks.length||!validBlock(l[k+1]))return false;
+    if(!Number.isInteger(l[k])||l[k]<0||l[k]>=size*size*worldHeight(size)||!validBlock(l[k+1]))return false;
   }
   return true;
 }

@@ -264,7 +264,8 @@ addMod('hitscanPvp',(v,info)=>{
   if(!best)return v;
   const hy=oy+dir[1]*bt,hh=(best.fl&FLAG.CROUCH)?1.18:1.82;
   const head=hy>best.y+hh*.78;
-  const fall=bt<=d.fall[0]?1:(bt>=d.fall[1]?.5:lerp(1,.5,(bt-d.fall[0])/(d.fall[1]-d.fall[0])));
+  info.stop=bt;
+  const fall=flightFall(d,info.distance+bt);
   const bal=vsBalance(inst.id);
   const dmg=st.dmg*fall*(head?bal.headMul:1)*bal.pvpMul;
   vsSendHit(best,dmg,head,ox+dir[0]*bt,hy,oz+dir[2]*bt,inst.id);
@@ -667,7 +668,7 @@ function renderVsLobby(inMatch){
   if(UI.vsTeamWrap)UI.vsTeamWrap.classList.toggle('hidden',VS_CFG.sub==='ffa');
   if(UI.vsTeamSel)UI.vsTeamSel.value=String(VS_CFG.myTeam);
   if(UI.vsStartBtn){
-    UI.vsStartBtn.textContent=inMatch?'Runde mit diesen Regeln starten':(VS_CFG.lobbyKind==='host'?'LAN-Match starten':'Training starten');
+    UI.vsStartBtn.textContent=inMatch?'Runde mit diesen Regeln starten':(VS_CFG.lobbyKind==='host'?(ONLINE.on?'Online-Match starten':'LAN-Match starten'):'Training starten');
     UI.vsStartBtn.onclick=()=>{
       sfx('ui');
       VS_CFG.useCountdown=true;

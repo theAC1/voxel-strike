@@ -164,3 +164,32 @@ body.touch-ui #dailyHud span{display:none}
 #updateHint{font-size:14px;color:var(--secondary);line-height:1.4;margin:8px 0 16px}
 .update-body .field{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);gap:12px}
 .update-body .toggle{flex:none}
+#bookCall{float:right;display:grid;place-items:center;width:38px;height:34px;color:var(--accent);background:transparent;cursor:pointer}
+#bookCall svg{width:23px;height:23px;stroke:currentColor;stroke-width:2;fill:none}
+#craftLantern{display:inline-flex;align-items:center;gap:6px;--icon-size:16px}
+
+/* Gemeinsame Lobby für Touch und Maus */
+.net-tabs{display:flex;align-items:center;gap:8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.net-tabs .menu-tab[aria-pressed="true"]{box-shadow:inset 0 -2px currentColor}
+#crossBadge{margin-left:auto;letter-spacing:1.5px;color:var(--cyan);font-weight:800;font-size:11px}
+#relayBar{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px}
+#relayAddress{flex:1;min-width:0;width:100%;font-size:14px}
+#visibilityRow{justify-content:space-between;cursor:pointer;min-height:32px}
+#mpCode,.invite-code{font:bold 22px monospace;letter-spacing:.2em;color:var(--accent);text-transform:uppercase}
+#mpCode{width:100%;text-align:center}
+.invite-code{display:block;font-size:clamp(20px,4vh,32px);user-select:all;-webkit-user-select:all}
+#publicPanel{margin:14px 2px 6px}
+#publicPanel h3{font-size:14px;margin-bottom:6px}
+#onlineRooms{font-size:13px;color:#b2c9db}
+.public-room{background:none;color:inherit;border:0;border-top:1px solid var(--line);width:100%;display:flex;align-items:center;gap:14px;padding:8px;text-align:left;cursor:pointer}
+.public-room span:first-of-type{flex:1;color:white}
+.public-room small{display:block;color:#b2c9db;font-size:12px}
+.public-room>b{color:var(--accent)}
+.public-room:hover,.public-room:focus-visible{background:#17334a}
+.public-room:disabled{opacity:.55;cursor:default}
+@media(max-height:460px){
+  .net-tabs{gap:4px;margin-bottom:3px}
+  #relayBar{margin-bottom:5px;font-size:12px;gap:6px}
+  #relayBar .input,#mpCode{min-height:32px;height:34px}
+  #publicPanel{margin-top:8px}
+}

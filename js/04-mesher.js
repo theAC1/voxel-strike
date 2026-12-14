@@ -23,7 +23,7 @@ const FACE=(function(){
 let chunks=[];
 const dirtyChunks=new Set(),meshList=[];
 let meshBuf=new Uint8Array(1<<19),waterBuf=new Uint8Array(1<<15);
-const meshLight=[0,0,0,0],_greedyMask=new Int32Array(CH*WY);
+const meshLight=[0,0,0,0],_greedyMask=new Int32Array(CH*MAX_HEIGHT);
 
 function initChunks(){
   for(const c of chunks){gl.deleteBuffer(c.vbo);gl.deleteBuffer(c.wvbo);gl.deleteVertexArray(c.vao);gl.deleteVertexArray(c.wvao);}
@@ -61,7 +61,7 @@ function occ(x,y,z){
   if(y<0)return 1;
   if(y>=WY||x<0||x>=WX||z<0||z>=WZ)return 0;
   const t=blocks[x+z*WX+y*WX*WZ];
-  return (t!==0&&t!==B.WATER&&t!==B.GLASS)?1:0;
+  return (t!==0&&t!==B.WATER&&t!==B.GLASS&&t!==B.LAMP)?1:0;
 }
 function skyAt(x,y,z){
   if(x<0||x>=WX||z<0||z>=WZ)return 1;
@@ -74,7 +74,7 @@ function faceVisible(t,x,y,z){
   if(x<0||x>=WX||z<0||z>=WZ)return false;
   const nb=blocks[x+z*WX+y*WX*WZ];
   if(t===B.WATER)return nb===B.AIR;
-  return nb===B.AIR||nb===B.WATER||(nb===B.GLASS&&t!==B.GLASS);
+  return nb===B.AIR||nb===B.LAMP||nb===B.WATER||(nb===B.GLASS&&t!==B.GLASS);
 }
 function cornerLight(F,ax,ay,az){
   let flip0=0,flip1=0;
@@ -111,7 +111,7 @@ function meshChunk(c){
         for(let u=0;u<uLen;u++){
           const lx=da===0?d:(ua===0?u:v),y=da===1?d:(ua===1?u:v),lz=da===2?d:(ua===2?u:v);
           const x=x0+lx,z=z0+lz,t=blocks[x+z*WX+y*WX*WZ];
-          if(!t||!faceVisible(t,x+fn0,y+fn1,z+fn2)){_greedyMask[row+u]=0;continue;}
+          if(!t||t===B.LAMP||!faceVisible(t,x+fn0,y+fn1,z+fn2)){_greedyMask[row+u]=0;continue;}
           const water=t===B.WATER,tile=BLOCKS[t].tiles[tileSlot];
           if(water){
             const l=3|(skyAt(x+fn0,y+fn1,z+fn2)*4<<2);

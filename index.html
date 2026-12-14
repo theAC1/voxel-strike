@@ -171,6 +171,16 @@
       </header>
       <div class="alert hidden" id="mpStatus" role="status"></div>
       <div class="lan-body">
+        <nav class="net-tabs" aria-label="Verbindung">
+          <button class="menu-tab" id="mpLocal" aria-pressed="true">LAN &amp; Hotspot</button>
+          <button class="menu-tab" id="mpOnline" aria-pressed="false">Online</button>
+          <small id="crossBadge" class="hidden">PC + ANDROID</small>
+        </nav>
+        <div id="relayBar" class="hidden">
+          <label for="relayAddress">Online-Server</label>
+          <input class="input" id="relayAddress" placeholder="Adresse oder Einladungslink" spellcheck="false" autocapitalize="none" inputmode="url" autocomplete="off">
+          <button id="relayRefresh" class="btn btn-sm">Räume suchen</button>
+        </div>
         <div class="cols lan-actions">
           <div class="box">
             <h3>Partie erstellen</h3>
@@ -179,16 +189,23 @@
               <button class="btn btn-secondary" id="btnHostVs">Arena hosten</button>
               <button class="btn" id="btnHostLoad">Spielstand hosten</button>
             </div>
+            <label class="field inline hidden" id="visibilityRow"><span>Öffentlich auflisten</span><input type="checkbox" class="toggle toggle-primary" id="mpPublic"></label>
+            <p class="muted hidden" id="onlineHint"></p>
             <p class="muted" id="mpHostHint">Starte am PC <b>start-multiplayer.bat</b>. Im selben WLAN können andere über die Adresse oder den QR-Code beitreten.</p>
           </div>
           <div class="box">
             <h3>Partie finden</h3>
-            <label class="field"><span>Adresse des Hosts</span>
+            <label class="field hidden" id="codeRow"><span>Einladungscode</span>
+              <input class="input" id="mpCode" placeholder="ABC234" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+            <label class="field" id="localRow"><span>Adresse des Hosts</span>
               <input class="input" id="mpAddr" placeholder="192.168.43.1:8080" autocomplete="off" inputmode="url" autocapitalize="none" spellcheck="false"></label>
             <button class="btn btn-primary" id="btnJoin">Beitreten</button>
             <div id="lanRooms" aria-live="polite"></div>
           </div>
         </div>
+        <section id="publicPanel" class="hidden">
+          <h3>Öffentliche Partien</h3><div id="onlineRooms" aria-live="polite"></div>
+        </section>
         <details id="lanExtra">
           <summary>Servereinstellungen <span id="lanSummary"></span></summary>
           <div class="lan-opts">
@@ -247,7 +264,7 @@
         <label class="field"><span>Sichtfeld <b id="vFov"></b></span><input type="range" class="range range-primary range-sm" id="setFov" min="60" max="110" step="1"></label>
         <label class="field"><span>Effekte <b id="vVol"></b></span><input type="range" class="range range-primary range-sm" id="setVol" min="0" max="1" step="0.05"></label>
         <label class="field"><span>Musik <b id="vMus"></b></span><input type="range" class="range range-primary range-sm" id="setMus" min="0" max="1" step="0.05"></label>
-        <label class="field"><span>Sichtweite <b id="vDist"></b></span><input type="range" class="range range-primary range-sm" id="setDist" min="80" max="220" step="10"></label>
+        <label class="field"><span>Sichtweite <b id="vDist"></b></span><input type="range" class="range range-primary range-sm" id="setDist" min="80" max="320" step="10"></label>
         <label class="field"><span>Auflösung</span>
           <select class="select" id="setScale"><option value="1">Hoch (100 %)</option><option value="0.9">Sehr gut (90 %)</option><option value="0.75">Mittel (75 %)</option><option value="0.5">Niedrig (50 %)</option></select></label>
         <label class="field inline"><span>Auflösung bei hoher Last automatisch anpassen</span><input type="checkbox" class="toggle toggle-primary" id="setDrs"></label>
@@ -477,7 +494,7 @@
               <button type="button" id="bookNext" aria-label="Nächster Gegner"></button>
             </div>
             <div class="book-copy" aria-live="polite">
-              <small id="bookLabel"></small>
+              <button type="button" id="bookCall" aria-label="Gegnerruf abspielen" title="Ruf abspielen"></button><small id="bookLabel"></small>
               <p id="bookInfo"></p>
             </div>
             <div id="bookVariants" role="group" aria-label="Biom-Varianten"></div>
@@ -555,5 +572,13 @@
 <script src="js/45-guide.js"></script>
 <script src="js/46-bestiary.js"></script>
 <script src="js/47-updates.js"></script>
+<script src="js/48-wildlife.js"></script>
+<script src="js/49-online.js"></script>
+<script src="js/50-soundscape.js"></script>
+<script src="js/51-flight.js"></script>
+<script src="js/52-art.js"></script>
+<script src="js/52-discoveries.js"></script>
+<script src="js/53-architecture.js"></script>
+<script src="js/54-frontier.js"></script>
 </body>
 </html>

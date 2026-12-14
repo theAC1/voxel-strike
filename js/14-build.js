@@ -63,6 +63,7 @@ function placeBlocks(){
   inv.mats[mat]=have-cells.length;G.stats.built+=cells.length;
   request('edits',{l});
   sfx('place');
+  fire('blockPlaced',cells[0],mat);
 }
 /* Authority: Bau-/Abbauwünsche prüfen, bevor sie für alle gelten */
 function reqEdits(flat){
@@ -73,7 +74,7 @@ function reqEdits(flat){
     if(!Number.isInteger(i)||i<0||i>=max)continue;
     const old=blocks[i];
     if(t===0){if(old&&!FIXED_BLOCKS.has(old))out.push(i,0);}
-    else if(BUILD_LIST.includes(t)&&(old===B.AIR||old===B.WATER))out.push(i,t);
+    else if((BUILD_LIST.includes(t)||t===B.RAMPART||t===B.ARMOUR)&&(old===B.AIR||old===B.WATER))out.push(i,t);
   }
   if(out.length)emitEv('edits',{l:out});
 }

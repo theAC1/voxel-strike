@@ -1,8 +1,8 @@
 'use strict';
 /* ---------------- Voxel-Welt: Speicher, Generierung, Änderungen ---------------- */
-const blocks=new Uint8Array(WX*WY*WZ);
-const hTop=new Uint8Array(WX*WZ);      /* höchster Block je Spalte (ohne Wasser) – für Himmelslicht */
-const biomeMap=new Uint8Array(WX*WZ);  /* Biom je Spalte (BIOME.*) */
+let blocks=new Uint8Array(WX*WY*WZ);
+let hTop=new Uint8Array(WX*WZ);      /* höchster Block je Spalte (ohne Wasser) – für Himmelslicht */
+let biomeMap=new Uint8Array(WX*WZ);  /* Biom je Spalte (BIOME.*) */
 const edits=new Map();                 /* idx -> Blocktyp: Abweichungen von der generierten Welt */
 const lamps=new Map();                 /* idx -> [x,y,z,Blocktyp] Lichtquellen (Blockmitte) */
 const turrets=new Map();               /* idx -> {x,y,z,cd,yaw} Geschütze (Blockmitte) */
@@ -65,8 +65,24 @@ function groundFeet(x,z){
 }
 
 /* ---------- Generierung ---------- */
+// Die Kantenlänge bestimmt sämtliche Blockindizes, auch in Bauwerken und Spielständen.
+function worldSize(mode,size){
+  return mode==='expedition'&&(size===EXP_SIZE||size===LEGACY_EXP_SIZE)?size:CLASSIC_SIZE;
+}
+const worldHeight=size=>size===EXP_SIZE?MAX_HEIGHT:64;
+function resizeWorld(size){
+  if(WX===size)return false;
+  WY=worldHeight(size);SEA=size===EXP_SIZE?25:13;
+  WX=WZ=size;NCX=NCZ=size/CH;
+  blocks=new Uint8Array(size*size*WY);
+  hTop=new Uint8Array(size*size);biomeMap=new Uint8Array(size*size);
+  if(mapBase){mapBase.width=mapBase.height=size;}
+  initChunks();
+  return true;
+}
 function genWorld(seed){
   worldSeed=seed>>>0;
+  frontierReset();
   blocks.fill(0);edits.clear();lamps.clear();turrets.clear();
   const rnd=mulberry32(worldSeed^0x9e3779b9);
   biomeSeeds=genBiomeSeeds(mulberry32(worldSeed^0x51ed270b),worldSeed);
@@ -85,7 +101,8 @@ function rndShuffle(a,rnd){
 function rawHeight(x,z,s){
   const e=fbm(x/90,z/90,s,4);
   const m=sstep(.52,.80,fbm(x/140+31,z/140-17,s+7,3));
-  return {h:SEA-8+e*32+m*m*27,m};
+  const ridge=WX===EXP_SIZE?m*m*18:0;
+  return {h:SEA-8+e*32+m*m*27+ridge,m};
 }
 /* Rohhöhe mit Küstenabfall, aber ohne Biom-Formung – zum Beurteilen von Keimpunkten */
 function coastHeight(x,z,s){
@@ -102,7 +119,7 @@ function genBiomeSeeds(rnd,s){
       if(pts.some(p=>Math.hypot(p[0]-x,p[1]-z)<minD))continue;
       if(pass<2){                                       /* bevorzugt begehbares Land, weder Meer noch Hochgebirge */
         let ok=0;
-        for(const [dx,dz] of [[0,0],[14,0],[-14,0],[0,14],[0,-14]]){const h=coastHeight(x+dx,z+dz,s);if(h>SEA+1&&h<32)ok++;}
+        for(const [dx,dz] of [[0,0],[14,0],[-14,0],[0,14],[0,-14]]){const h=coastHeight(x+dx,z+dz,s);if(h>SEA+1&&h<SEA+19)ok++;}
         if(ok<4)continue;
       }
       pts.push([x,z,BIOME.MEADOW]);
@@ -115,7 +132,7 @@ function genBiomeSeeds(rnd,s){
 }
 function genTerrain(s){
   const cx=WX/2,cz=WZ/2,S=biomeSeeds,n=S.length;
-  const spawnH=clamp(rawHeight(cx,cz,s).h,SEA+4,32);
+  const spawnH=clamp(rawHeight(cx,cz,s).h,SEA+4,SEA+19);
   for(let z=0;z<WZ;z++)for(let x=0;x<WX;x++){
     let h=rawHeight(x,z,s).h,lava=false;
     const rc=Math.hypot(x-cx,z-cz);
@@ -136,12 +153,12 @@ function genTerrain(s){
     }else if(reg===BIOME.DESERT)h+=Math.sin((x*.8+z*.5)/3+fbm(x/30,z/30,s+65,2)*9)*1.5*w; /* Dünen */
     const edge=Math.max(Math.abs(x/WX*2-1),Math.abs(z/WZ*2-1))+(fbm(x/28,z/28,s+3,2)-.5)*.14;
     h=lerp(h,SEA-6,sstep(.78,.97,edge));                              /* Insel: Küste fällt ins Meer ab */
-    h=Math.min(h,32.4+Math.max(0,rc-28)*1.2);                         /* kein Fels und kein Gipfel auf der Startwiese */
+    h=Math.min(h,SEA+19.4+Math.max(0,rc-28)*1.2);                         /* kein Fels und kein Gipfel auf der Startwiese */
     h=lerp(h,spawnH,1-sstep(7,24,rc));                                /* Plateau am Startpunkt */
     h=clamp(Math.round(h),2,WY-10);
     let bio=reg;                                                       /* Gipfel und Fels entstehen aus der Höhe */
-    if(h>=41)bio=BIOME.SNOW;
-    else if(h>=34&&reg!==BIOME.SNOW)bio=BIOME.ROCK;
+    if(h>=SEA+28)bio=BIOME.SNOW;
+    else if(h>=SEA+21&&reg!==BIOME.SNOW)bio=BIOME.ROCK;
     biomeMap[x+z*WX]=bio;
     fillColumn(x,z,h,bio,reg,s,lava&&bio===BIOME.ASH&&h>SEA+1);
   }
@@ -153,7 +170,7 @@ function fillColumn(x,z,h,bio,reg,s,lava){
   else if(bio===BIOME.SWAMP){sub=B.MUD;top=h>=SEA+2&&fbm(x/9,z/9,s+43,2)>.52?B.GRASS:B.MUD;}
   else if(bio===BIOME.ASH){sub=B.BASALT;top=lava?B.LAVA:(h<SEA||vnoise(x/4,z/4,s+9)>.7?B.BASALT:B.ASH);}
   else if(beach||bio===BIOME.DESERT)top=sub=B.SAND;
-  else if(bio===BIOME.SNOW){top=B.SNOW;sub=h>=38?B.STONE:B.DIRT;}
+  else if(bio===BIOME.SNOW){top=B.SNOW;sub=h>=SEA+25?B.STONE:B.DIRT;}
   else if(bio===BIOME.SHROOM)top=B.MYCEL;
   for(let y=0;y<=h;y++){
     let t;
@@ -172,7 +189,7 @@ function fillColumn(x,z,h,bio,reg,s,lava){
    Gibt Punkte entlang der Gänge zurück – dort wachsen später Kristalle */
 function genCaves(rnd){
   const pts=[];
-  for(let i=0;i<30;i++){
+  for(let i=0;i<(WX===EXP_SIZE?58:30);i++){
     let x=20+rnd()*(WX-40),z=20+rnd()*(WZ-40);
     const top=surfaceFeet(x|0,z|0);
     if(top<SEA+9)continue;
@@ -187,12 +204,13 @@ function genCaves(rnd){
       if(x<8||x>WX-8||z<8||z>WZ-8)break;
     }
   }
+  if(WX===EXP_SIZE)deepCaves(pts);
   return pts;
 }
-function carveSphere(cx,cy,cz,r){
+function carveSphere(cx,cy,cz,r,minY=SEA+2){
   const r2s=r*r;
   for(let y=Math.floor(cy-r);y<=cy+r;y++){
-    if(y<SEA+2||y>=WY)continue;
+    if(y<minY||y>=WY)continue;
     for(let z=Math.floor(cz-r);z<=cz+r;z++)for(let x=Math.floor(cx-r);x<=cx+r;x++){
       if(!inWorld(x,y,z))continue;
       const dx=x+.5-cx,dy=y+.5-cy,dz=z+.5-cz,t=blocks[bIdx(x,y,z)];
@@ -412,6 +430,7 @@ function genStructures(rnd,camp){
   const sites=[];
   let s;
   buildCamp(camp);
+  if(WX===EXP_SIZE)planMines(sites);
   for(let i=0;i<7;i++){s=findSite(rnd,sites,9,7,34);if(s)buildBunker(rnd,s);}
   /* Schreine: je einer in Sumpf, Aschland, Pilzwald, Wüste, Schneeland und Herbstwald, der Rest irgendwo */
   let shrines=0;
@@ -451,6 +470,7 @@ function buildCamp(c){
   put(0,1,0,B.VENDOR);put(1,1,0,B.CRATE);
   put(3,-1,0,B.LOG);put(3,-1,1,B.LOG);put(3,-1,2,B.LAMP);
   fire('camp',at,y,put);
+  if(WX===EXP_SIZE)detailSite('camp',{at,y,put});
 }
 /* Schrein: Sockel 5×5, Podest 3×3, darauf der Schreinblock; an den Ecken 2–4 niedrige Säulen */
 function buildShrine(rnd,s){
@@ -491,6 +511,7 @@ function buildHut(rnd,s){
     if(top<g)break;
     for(let yy=top;yy>0&&!solid(x0+2,yy,z0-k);yy--)gset(x0+2,yy,z0-k,B.PLANK);
   }
+  if(WX===EXP_SIZE)detailSite('hut',s);
 }
 function buildRuin(rnd,s){
   const {x0,z0,y}=s;
@@ -524,6 +545,10 @@ function buildBunker(rnd,s){
   if(rnd()<.6)gset(x0+7,y,z0+1,B.CRATE);
   gset(x0+1,y,z0+2,B.VENDOR);                                          /* Automat an der Innenwand */
   gset(x0+6,y,z0-1,B.BARREL);gset(x0+1,y,z0-1,B.BARREL);
+  if(WX===EXP_SIZE){
+    detailSite('bunker',s);
+    FRONTIER.sites.push([x0+6,y,z0+4]);
+  }
 }
 function buildTower(rnd,s){
   const {x0,z0,y}=s,py=y+6;
@@ -539,6 +564,10 @@ function buildTower(rnd,s){
   gset(x0+1,py+1,z0+1,B.CRATE);
   gset(x0,py+2,z0,B.LAMP);
   if(rnd()<.5)gset(x0+5,py+1,z0+5,B.BARREL);
+  if(WX===EXP_SIZE){
+    detailSite('tower',s);
+    FRONTIER.sites.push([x0+5,y+7,z0+2]);
+  }
 }
 function buildDepot(rnd,s){
   const {x0,z0}=s;

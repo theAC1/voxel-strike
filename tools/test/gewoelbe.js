@@ -266,41 +266,38 @@ window.addEventListener('load',()=>setTimeout(()=>{
     return 'Weltgeräte je Modus: '+r.join(' · ')+' · Energie 0';
   });
 
-  T('kampfraum: türen zu, zwei schübe, türen auf',()=>{
+  T('Kampfraum mit offenem Rückweg und einer Gruppe',()=>{
     gStart('waves',SEED);
     const i=gFull(),V=vaults[i],S=G.vaults[i],r=gRoom(V,'combat'),R=V.rooms[r];
     gInto(V,r,R.doors[0].u[0]*(R.doors[0].u[0]?R.hx:0),R.doors[0].u[1]*(R.doors[0].u[1]?R.hz:0));stepHp(12);
     ok(S.a<0&&gShut(V,r)==='0/0'&&!enemies.length,'Kampf beginnt schon an der Tür');
     gInto(V,r);stepHp(12);
-    ok(S.a===r&&gShut(V,r)==='9/9','Türen schliessen nicht: a='+S.a+' türen='+gShut(V,r));
+    ok(S.a===r&&gShut(V,r)==='0/15','Türen schliessen nicht: a='+S.a+' türen='+gShut(V,r));
     stepHp(40);
     const n1=enemies.filter(e=>!e.dead&&e.vr).length;
     ok(n1>=3&&S.bs[r]===1&&enemies.every(e=>vaultRoomAt(V,e.x,e.y+.4,e.z)===r),'erster Schub: '+n1+' Gegner, bs='+S.bs[r]);
-    stepHp(60);ok(S.bs[r]===1&&S.a===r,'zweiter Schub kommt zu früh');
-    gKillAll();stepHp(45);
-    const n2=enemies.filter(e=>!e.dead&&e.vr).length;
-    ok(n2>=3&&S.bs[r]===2&&S.a===r&&gShut(V,r)==='9/9','zweiter Schub: '+n2+' Gegner, bs='+S.bs[r]);
+    stepHp(120);ok(S.bs[r]===1&&S.a===r&&n1===3&&enemies.length===n1,'Kein Nachschub im Kampf');
     gKillAll();stepHp(45);
     ok(S.a<0&&vaultDone(S,r)&&gShut(V,r)==='0/0','Raum nicht geräumt: a='+S.a+' c='+S.c+' türen='+gShut(V,r));
     gInto(V,r);stepHp(40);
     ok(S.a<0&&!enemies.filter(e=>!e.dead).length,'geräumter Raum beginnt von vorn');
-    return 'schub 1: '+n1+' · schub 2: '+n2+' · türen 9/9 → 0/0';
+    return 'schub 1: '+n1 +' · türen 0/15 → 0/0';
   });
 
   T('kampfraum öffnet, wenn der letzte spieler stirbt oder geht',()=>{
     gStart('core',SEED);                                              /* Kernverteidigung: der Tod beendet die Runde nicht */
     const i=gFull(),V=vaults[i],S=G.vaults[i],r=gRoom(V,'combat');
     gInto(V,r);step(50);
-    ok(S.a===r&&gShut(V,r)==='9/9'&&enemies.length>0,'Kampf läuft nicht');
+    ok(S.a===r&&gShut(V,r)==='0/15'&&enemies.length>0,'Kampf läuft nicht');
     P.hp=1;P.armor=0;damagePlayer(9999,P.x+1,P.z);step(40);
     ok(P.dead&&S.a<0&&!vaultDone(S,r)&&gShut(V,r)==='0/0','nach dem Tod: a='+S.a+' türen='+gShut(V,r));
-    enemies=[];
+    const ids=enemies.map(e=>e.id).join();
     step(Math.ceil(11/.033));ok(!P.dead,'kein Wiedereinstieg');
     gInto(V,r);step(50);
-    ok(S.a===r&&gShut(V,r)==='9/9'&&S.bs[r]===2,'Kampf geht nicht weiter: a='+S.a+' bs='+S.bs[r]);
+    ok(S.a===r&&gShut(V,r)==='0/15'&&S.bs[r]===1&&ids===enemies.map(e=>e.id).join(),'Kampf geht nicht weiter: a='+S.a+' bs='+S.bs[r]);
     gOut();step(40);
     ok(S.a<0&&!vaultDone(S,r)&&gShut(V,r)==='0/0','nach dem Abgang: a='+S.a+' türen='+gShut(V,r));
-    return 'tod → offen · zurück → schub 2 · abgang → offen';
+    return 'tod → offen · zurück → dieselbe Gruppe · abgang → offen';
   });
 
   T('dunkler gang: keine lampen, kriecher aus den nischen',()=>{
@@ -308,10 +305,10 @@ window.addEventListener('load',()=>setTimeout(()=>{
     const i=gFull(),V=vaults[i],S=G.vaults[i],r=gRoom(V,'dark');
     gInto(V,r);P.hp=maxHp();stepHp(130);
     const n=enemies.length;
-    ok(n>=6&&n<=8&&enemies.every(e=>e.type==='crawler')&&vaultDone(S,r),'Hinterhalt: '+n+' '+enemies.map(e=>e.type).join(','));
+    ok(n===2&&enemies.every(e=>e.type==='crawler')&&vaultDone(S,r),'Hinterhalt: '+n+' '+enemies.map(e=>e.type).join(','));
     enemies=[];gOut();stepHp(10);gInto(V,r);stepHp(130);
     ok(!enemies.length,'Hinterhalt kommt ein zweites Mal');
-    return n+' Kriecher in zwei Schüben';
+    return n+' Kriecher in einem Hinterhalt';
   });
 
   T('vorratskammer: zwei kisten, automat',()=>{
@@ -335,13 +332,13 @@ window.addEventListener('load',()=>setTimeout(()=>{
     let gd=enemies.filter(e=>e.vg);
     ok(S.a===g&&gd.length===1&&gd[0].elite&&gd[0].type===V.gt&&(V.gt==='brute'||V.gt==='shield'),'Wächter: '+gd.length+' '+(gd[0]&&gd[0].type));
     ok(gd[0].v===((BIOMES[V.bio]||{}).variant||0)&&G.bossId===gd[0].id,'Variante '+gd[0].v+' / Balken '+G.bossId);
-    ok(gShut(V,g)==='9/9'&&gShut(V,g+1)==='9','Türen im Wächterraum: '+gShut(V,g)+' '+gShut(V,g+1));
+    ok(gShut(V,g)==='0/15'&&gShut(V,g+1)==='15','Türen im Wächterraum: '+gShut(V,g)+' '+gShut(V,g+1));
     const e=gd[0];e.speed=0;e.hp=e.maxHp=1e7;
     const far=()=>{P.x=R.cx+.5+4;P.z=R.cz+.5;P.y=R.y0;P.vx=P.vy=P.vz=0;e.x=R.cx+.5-4;e.z=R.cz+.5;e.y=R.y0;e.vc=0;e.va=0;e.kx=e.kz=0;P.hp=maxHp();P.slowT=0;P.poisonT=0;};
     const TESTS={
       pool:()=>{VT.pools=[];far();step(3);ok(VT.pools.length===1,'keine Pfütze');P.x=e.x;P.z=e.z;P.y=e.y+3;P.vy=0;e.x+=4;step(25);ok(P.poisonT>0,'Pfütze vergiftet nicht');return 'Pfütze vergiftet';},
       ember:()=>{projs=[];far();step(3);const n=projs.filter(p=>p.kind==='ember').length;ok(n===3,n+' Glutbrocken');projs=[];fires=[];return '3 Glutbrocken';},
-      brood:()=>{far();const n0=enemies.length;step(3);const n=enemies.length-n0;ok(n>=3&&enemies.slice(-n).every(q=>q.type==='crawler'),n+' Kriecher');enemies=enemies.filter(q=>q===e);return n+' Kriecher';},
+      brood:()=>{far();const n0=enemies.length;step(3);const n=enemies.length-n0;ok(n===1&&enemies.slice(-n).every(q=>q.type==='crawler'),n+' Kriecher');enemies=enemies.filter(q=>q===e);return n+' Kriecher';},
       burrow:()=>{far();const x0=e.x;step(60);ok(Math.hypot(e.x-P.x,e.z-P.z)<3.2&&e.x!==x0&&vaultRoomAt(V,e.x,e.y+.4,e.z)===g,'taucht nicht beim Spieler auf: '+Math.hypot(e.x-P.x,e.z-P.z).toFixed(1));return 'taucht '+Math.hypot(e.x-P.x,e.z-P.z).toFixed(1)+' m neben dem Spieler auf';},
       frost:()=>{far();P.x=e.x+4;P.z=e.z;step(3);ok(P.slowT>0,'Frostpuls verlangsamt nicht');return 'Frostpuls verlangsamt';},
       charge:()=>{far();const hp=P.hp;P.armor=0;step(3);ok(e.vc>0,'kein Sturmlauf');step(40);ok(P.hp<hp,'Sturmlauf trifft nicht');return 'Sturmlauf trifft ('+Math.round(hp-P.hp)+')';}
@@ -445,11 +442,17 @@ window.addEventListener('load',()=>setTimeout(()=>{
     const b=findSpawnSpot('boss',frameTargets);
     ok(Math.hypot(b[0]-V.ent[0],b[2]-V.ent[2])<1&&!inVault(b[0],b[1]+3,b[2]),'Boss erscheint nicht am Eingang');
     r.push('spawns treppenfuss/raum '+foot+'/'+room);
-    /* im laufenden Kampfraum erscheinen Wellengegner bei den Spielern, nicht hinter der Tür */
+    /* Laufender Kampf: kein Nachschub im Raum, Rückzug darf die Welle nicht blockieren. */
     const g=vaultGuardRoom(V);
     gInto(V,g);G.waveState='inter';step(12);ok(S.a===g,'Wächterkampf läuft nicht');
     G.waveState='combat';refreshTargets();
-    for(let k=0;k<20;k++){const s=findSpawnSpot('walker',frameTargets);ok(vaultRoomAt(V,s[0],s[1]+.4,s[2])===g,'Wellengegner erscheint vor der verschlossenen Tür');}
+    const s=findSpawnSpot('walker',frameTargets);
+    ok(!inVault(s[0],s[1]+.4,s[2]),'Verstärkung im Raumkampf');
+    G.spawnT=0;G.queue=['walker'];updateWaves(.1);
+    ok(G.queue.length===1,'Welle schickt Nachschub');
+    G.queue=[];const local=makeEnemy('walker',P.x,P.y,P.z,false,0);
+    local.vr=i*8+g+1;enemies=[local];gOut();refreshTargets();updateWaves(.1);
+    ok(G.waveState==='inter'&&enemies.includes(local),'Rückzug blockiert Wellenende');
     /* ein Gegner von der Oberfläche findet den Weg nach unten */
     gStart('waves',SEED);
     gInto(V,0);G.interT=9999;step(5);
@@ -486,7 +489,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     ok(pa>0&&particles.length===0,'Wetterpartikel oben/unten: '+pa+'/'+particles.length);
     const lum=c=>c[0]+c[1]+c[2];
     ok(lum(b.lightCol)===0&&lum(b.sunC)===0&&b.night===0&&b.cloud===0,'Himmelslicht unter Tage: '+b.lightCol);
-    ok(lum(b.fog)<.06&&lum(b.amb)<.2&&b.fogFar>=50&&b.fogNear>=6,'Nebel unter Tage: '+b.fog.map(v=>v.toFixed(2))+' '+b.fogNear+'–'+b.fogFar);
+    ok(lum(b.fog)<.06&&lum(b.amb)>.35&&lum(b.amb)<.40&&b.fogFar>=50&&b.fogNear>=6,'Nebel unter Tage: '+b.fog.map(v=>v.toFixed(2))+' '+b.fogNear+'–'+b.fogFar);
     ok(mod('ambience',BIOMES[V.bio])!==BIOMES[V.bio]&&!mod('ambience',BIOMES[V.bio]).wx,'Biom-Stimmung bleibt unter Tage');
     wx.id='';G.event='';G.eventT=0;
     const c=computeEnv();
@@ -517,7 +520,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     gStart('waves',SEED);
     const i=gFull(),V=vaults[i],S=G.vaults[i],r=gRoom(V,'combat');
     gClear(i,r);gInto(V,r);stepHp(50);
-    ok(S.a===r&&gShut(V,r)==='9/9'&&enemies.length>0,'Kampf läuft nicht');
+    ok(S.a===r&&gShut(V,r)==='0/15'&&enemies.length>0,'Kampf läuft nicht');
     const c0=S.c,s0=S.s;
     const sv=JSON.parse(JSON.stringify(snapshotGame()));
     ok(validSave(sv)&&sv.ext.vaults&&sv.ext.vaults.l.length===4&&sv.gen===3,'Spielstand unvollständig: '+JSON.stringify(sv.ext.vaults));
@@ -526,11 +529,11 @@ window.addEventListener('load',()=>setTimeout(()=>{
     gStart('waves',sv.seed>>>0,sv);
     const V2=vaults[i],S2=G.vaults[i];
     ok(gPlan().length>100&&S2.c===c0&&S2.s===s0&&S2.a===-1&&S2.e===1,'Stand nach dem Laden: '+JSON.stringify(S2));
-    ok(vaultRoomAt(V2,P.x,P.y+.4,P.z)===r&&gShut(V2,r)==='9/9','Spieler steht nicht im Raum oder Türen fehlen im Stand: '+gShut(V2,r));
+    ok(vaultRoomAt(V2,P.x,P.y+.4,P.z)===r&&gShut(V2,r)==='0/15','Spieler steht nicht im Raum oder Türen fehlen im Stand: '+gShut(V2,r));
     gOut();stepHp(12);
     ok(gShut(V2,r)==='0/0'&&S2.a<0,'Türen bleiben nach dem Laden zu: '+gShut(V2,r));
     gInto(V2,r);stepHp(50);
-    ok(S2.a===r&&gShut(V2,r)==='9/9'&&enemies.length>0,'der Kampfraum beginnt nach dem Laden nicht neu');
+    ok(S2.a===r&&gShut(V2,r)==='0/15'&&enemies.length>0,'der Kampfraum beginnt nach dem Laden nicht neu');
     gClear(i);gInto(V2,V2.rooms.length-1);
     const pts=PR.pts;fired=[];
     request('vtOpen',{i:V2.chest});stepHp(2);
@@ -547,7 +550,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     const old=JSON.parse(JSON.stringify(sv2));old.gen=2;
     gStart('waves',old.seed>>>0,old);
     ok(G.vaults.every(q=>!q.c&&!q.o&&!q.rw)&&blocks[vaults[i].chest]===B.VCHEST,'Stand eines älteren Generators wird übernommen');
-    return 'kampf: türen aus dem stand 9/9 → offen → neuer kampf · truhe offen bleibt offen · alter stand (gen 2) beginnt neu';
+    return 'kampf: türen aus dem stand 0/15 → offen → neuer kampf · truhe offen bleibt offen · alter stand (gen 2) beginnt neu';
   });
 
   /* ---------- Mehrspieler: Host aufzeichnen, als Gast einspielen ---------- */
@@ -566,13 +569,14 @@ window.addEventListener('load',()=>setTimeout(()=>{
     onNetMessage({t:'join',from:2,name:'Gast'});
     gOut();
     for(let k=0;k<r;k++){gastIn(V,k);nstep(12);for(let n=0;S.a===k&&n<200;n++){nstep(8);gastIn(V,k);gKillAll();}enemies=[];}
-    gastIn(V,r);nstep(40);
-    ok(S.a===r&&gShut(V,r)==='9/9'&&enemies.length>0,'Kampf des Gasts läuft nicht');
+    gastIn(V,r);nstep(64);
+    ok(S.a===r&&gShut(V,r)==='0/15'&&enemies.length>0,'Kampf des Gasts läuft nicht');
     onNetMessage({t:'leave',from:2});nstep(40);
     ok(!NET.players.size&&S.a<0&&!vaultDone(S,r)&&gShut(V,r)==='0/0','nach dem Verlassen: a='+S.a+' türen='+gShut(V,r));
-    gKillAll();enemies=[];
+    const oldSquad=enemies.map(e=>e.id);
     for(let n=0;n<8;n++){gInto(V,r);P.hp=maxHp();nstep(5);}
-    ok(S.a===r&&gShut(V,r)==='9/9','der Host kann den Raum danach nicht zu Ende spielen: a='+S.a+' türen='+gShut(V,r)+' tot='+P.dead+' hp='+P.hp+' gegner='+enemies.map(e=>e.type+'@'+vaultRoomAt(V,e.x,e.y+.4,e.z)).join(','));
+    ok(oldSquad.length>0&&enemies.length===oldSquad.length&&enemies.every(e=>oldSquad.includes(e.id)),"Zusätzliche oder neue Gegner nach Rückkehr");
+    ok(S.a===r&&gShut(V,r)==='0/15','der Host kann den Raum danach nicht zu Ende spielen: a='+S.a+' türen='+gShut(V,r)+' tot='+P.dead+' hp='+P.hp+' gegner='+enemies.map(e=>e.type+'@'+vaultRoomAt(V,e.x,e.y+.4,e.z)).join(','));
     for(let n=0;S.a===r&&n<200;n++){nstep(8);gInto(V,r);P.hp=maxHp();gKillAll();}
     nstep(12);
     ok(vaultDone(S,r)&&gShut(V,r)==='0/0','Raum bleibt nach dem Kampf zu: a='+S.a+' türen='+gShut(V,r));
@@ -592,7 +596,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     /* Gast allein im Kampfraum: Türen zu; Host oben, Gast am Boden -> Türen auf */
     for(let k=0;k<r;k++){gastIn(V,k);nstep(12);for(let n=0;S.a===k&&n<200;n++){nstep(8);gastIn(V,k);gKillAll();}enemies=[];}
     gastIn(V,r);nstep(14);
-    ok(S.a===r&&gShut(V,r)==='9/9','Gast löst den Kampfraum nicht aus: a='+S.a);
+    ok(S.a===r&&gShut(V,r)==='0/15','Gast löst den Kampfraum nicht aus: a='+S.a);
     ok(out.some(m=>m.t==='e'&&m.k==='vroom'&&m.d.s===1)&&out.some(m=>m.t==='e'&&m.k==='edits'),'Meldungen fehlen: '+kinds(out));
     const snap=out.filter(m=>m.t==='s'&&m.g[6].vt).pop();
     ok(snap&&Array.isArray(snap.g[6].vt)&&snap.g[6].vt.length===12&&snap.g[6].vt[vi*3+1]===r+1,'Schnappschuss: '+JSON.stringify(snap&&snap.g[6]));
@@ -605,7 +609,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     /* beide im Raum, einer stirbt: der Kampf läuft weiter */
     gInto(V,r);gastIn(V,r);nstep(14);ok(S.a===r,'Kampf mit zwei Spielern');
     gast(V.rooms[r].cx+.5,V.rooms[r].y0,V.rooms[r].cz+.5,FLAG.DEAD);nstep(30);
-    ok(S.a===r&&gShut(V,r)==='9/9','ein Toter öffnet den Raum, obwohl noch jemand kämpft');
+    ok(S.a===r&&gShut(V,r)==='0/15','ein Toter öffnet den Raum, obwohl noch jemand kämpft');
     gastIn(V,r);
     for(let n=0;S.a===r&&n<200;n++){nstep(8);gInto(V,r);gastIn(V,r);P.hp=maxHp();gKillAll();}
     ok(vaultDone(S,r),'Raum nicht geräumt');

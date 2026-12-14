@@ -30,7 +30,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     UI.atlasClear.click();ok(!ATLAS.pin&&!markers.has('atlas'),'Löschen');
     const rect=UI.atlasMap.getBoundingClientRect();
     UI.atlasMap.dispatchEvent(new MouseEvent('click',{clientX:rect.x+rect.width*.05,clientY:rect.y+rect.height*.95}));
-    ok(ATLAS.pin.x<18&&ATLAS.pin.z>235,'Klick umgerechnet');
+    ok(Math.abs(ATLAS.pin.x-WX*.05)<2&&Math.abs(ATLAS.pin.z-WZ*.95)<2,'Klick umgerechnet');
     UI.atlasHome.click();ok(ATLAS.pin.x===EXP.camp.x,'Lager');
     key('KeyM');ok(state==='playing','M beendet Karte');
     pauseGame();UI.btnAtlas.click();key('Escape');

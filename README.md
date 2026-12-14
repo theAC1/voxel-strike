@@ -1,9 +1,9 @@
-<h1 align="center"><img src="docs/images/polarlicht.png" width="100%" alt="Voxel Strike · Polarlicht · Beta 0.4.8"></h1>
+<h1 align="center"><img src="docs/images/polarlicht.png" width="100%" alt="Voxel Strike · Polarlicht · Beta 0.5.0"></h1>
 
-<p align="center"><strong>Ein Voxel-Shooter für Android und PC. Allein, zu sechst im Koop oder gegeneinander im WLAN.</strong></p>
+<p align="center"><strong>Ein Voxel-Shooter für Android und PC. Allein, zu sechst im Koop oder gegeneinander im WLAN und online.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/theAC1/voxel-strike/releases/tag/v0.4.8"><strong>Beta 0.4.8</strong></a> ·
+  <a href="https://github.com/theAC1/voxel-strike/releases/tag/v0.5.0"><strong>Beta 0.5.0</strong></a> ·
   <a href="SPIELANLEITUNG.md#steuerung">Steuerung</a> ·
   <a href="SPIELANLEITUNG.md#zusammen-spielen">Eine Partie hosten</a> ·
   <a href="https://github.com/theAC1/voxel-strike/issues">Feedback</a>
@@ -13,13 +13,18 @@
 
 | Download | So startest du |
 | :-- | :-- |
-| **[Android · APK](https://github.com/theAC1/voxel-strike/releases/download/v0.4.8/voxel-strike.apk)** | Installieren und das Handy quer halten. Du kannst direkt auf dem Handy eine Partie für dein WLAN eröffnen. |
-| **[PC · Offline-HTML](https://github.com/theAC1/voxel-strike/releases/download/v0.4.8/voxel-strike.html)** | Herunterladen und im Browser öffnen. Alles steckt in einer Datei. Du brauchst WebGL2. |
-| **[LAN-Server · ZIP](https://github.com/theAC1/voxel-strike/releases/download/v0.4.8/voxel-strike-lan.zip)** | Entpacken und mit [Node.js ab 18](https://nodejs.org/) starten. Unter Windows genügt ein Doppelklick auf `start-multiplayer.bat`. Auf Linux und macOS läuft `node server.js`. |
+| **[Android · APK](https://github.com/theAC1/voxel-strike/releases/download/v0.5.0/voxel-strike.apk)** | Installieren und das Handy quer halten. Du kannst direkt auf dem Handy eine Partie für dein WLAN eröffnen. |
+| **[PC · Offline-HTML](https://github.com/theAC1/voxel-strike/releases/download/v0.5.0/voxel-strike.html)** | Herunterladen und im Browser öffnen. Alles steckt in einer Datei. Du brauchst WebGL2. |
+| **[LAN-Server · ZIP](https://github.com/theAC1/voxel-strike/releases/download/v0.5.0/voxel-strike-lan.zip)** | Entpacken und mit [Node.js ab 18](https://nodejs.org/) starten. Unter Windows genügt ein Doppelklick auf `start-multiplayer.bat`. Auf Linux und macOS läuft `node server.js`. |
+| **[Online-Server · ZIP](https://github.com/theAC1/voxel-strike/releases/download/v0.5.0/voxel-strike-online.zip)** | Für Freunde in verschiedenen Netzen. Mit Docker Compose und eigener Domain [selbst hosten](online/README.md). |
 
-**Neu in 0.4.8** · Wechsle beim Sprinten mit dem zweiten Daumen die Ausrüstung. Maus und Touch starten bei 2,00 und lassen sich getrennt einstellen. Die Schrotflinte mit «Sprengsatz» löst pro Salve nur noch eine Explosion aus.
+**Neu in 0.5.0** · Folge dem goldenen Stern auf der Karte. Vielleicht führt er dich auf einen Wachturm. Vielleicht musst du den Grubenlift nehmen. In jeder neuen Expedition warten elf besondere Fundstücke, vom Kristallfächer **Splitterchor** bis zum **Gezeitenhammer**.
 
-**Spielupdates** · Lade 0.4.8 einmal hier herunter. Danach melden die PC-Datei und die Android-App neue Versionen direkt im Hauptmenü. Unter **Einstellungen → Allgemein → Spielupdates** kannst du selbst prüfen oder die Automatik abschalten. [So funktioniert das Update](SPIELANLEITUNG.md#spielupdates-ab-048)
+![Am Ende des Holzstegs schwebt ein Fundstück zwischen leuchtenden Kristallen.](docs/images/stollen.png)
+
+Auf dem Rückweg hörst du, ob die Schritte hinter dir über Holz oder Stein kommen. Türen dämpfen den Klang. Verlierst du deine Verfolger aus dem Blick, kannst du ihnen entkommen. Bei Nacht halten Laternen neue Streuner auf Abstand.
+
+**Spielupdates** · Ab Beta 0.4.8 melden die PC-Datei und die Android-App neue Versionen direkt im Hauptmenü. Unter **Einstellungen → Allgemein → Spielupdates** kannst du selbst prüfen oder die Automatik abschalten. [So funktioniert das Update](SPIELANLEITUNG.md#spielupdates-ab-048)
 
 **Schon gespielt?** Lass die bisherige Android-App installiert und öffne die signierte APK als Update. Beim Wechsel zwischen Geräten oder von der Vorschau kannst du unter **Spielstände** dein Profil und deine Sammlung mitnehmen. [So geht der Umzug](SPIELANLEITUNG.md#losspielen)
 
@@ -27,11 +32,15 @@
 
 ## Wer geht mit auf die Insel?
 
-**Rekrut** und **Pionier** sind von Anfang an dabei. Als Pionier kannst du mitten im Ansturm eine Steinwand hochziehen. Im Koop verschafft das eurem **Sanitäter** Zeit, einen Freund wieder auf die Beine zu bringen. Der **Scharfschütze** markiert Gegner für alle, der **Sturmsoldat** hat einen zweiten Dash.
+**Rekrut** und **Pionier** sind von Anfang an dabei. Als Pionier kannst du mitten im Ansturm eine Brustwehr mit geschützten Flanken und zwei Laternen errichten. Im Koop verschafft das eurem **Sanitäter** Zeit, einen Freund wieder auf die Beine zu bringen. Der **Scharfschütze** markiert Gegner für alle, der **Sturmsoldat** hat einen zweiten Dash.
 
 ![Die fünf Klassen in der Auswahl. Der Pionier startet mit Geschütz und Baupaket und kann eine Sofort-Barrikade setzen.](docs/images/klassen.png)
 
 Tippe auf ein Porträt, um Startausrüstung und Fähigkeiten zu vergleichen. Das geht auch bei gesperrten Klassen. Die Marken zum Freischalten verdienst du unter anderem mit Aufträgen und überstandenen Wellen.
+
+## Online-Crossplay
+
+PC und Android können gemeinsam auf Expedition gehen oder in der Arena gegeneinander antreten. Unter **Mehrspieler → Online** könnt ihr eine private Partie per Code teilen oder eine öffentliche Runde auf eurem Server finden. Dafür braucht ihr einen [gemeinsamen Online-Server](online/README.md). Ein öffentlicher Dienst ist nicht eingerichtet. Im selben WLAN oder Hotspot könnt ihr wie bisher direkt losspielen.
 
 ## Dein erster Ausflug
 

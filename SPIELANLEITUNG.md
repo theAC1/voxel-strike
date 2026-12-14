@@ -1,4 +1,4 @@
-# Voxel Strike · Spielanleitung zur Beta 0.4.8
+# Voxel Strike · Spielanleitung zur Beta 0.5.0
 
 Erkunde eine Voxelinsel, verteidige den Reaktor oder tritt in der Arena an. Du kannst alleine spielen, Bots hinzufügen oder im eigenen WLAN eine Partie eröffnen. Auf Smartphones läuft das Spiel im **Querformat**. Alle Modelle, Grafiken und Klänge sind lokal verfügbar.
 
@@ -37,6 +37,16 @@ Im Quellcode-Checkout kannst du die Pakete unter `dist/` [selbst bauen](#pakete-
 
 ## Zusammen spielen
 
+### Online-Crossplay ab Beta 0.5.0
+
+- Öffne **Mehrspieler → Online** und trage die gemeinsame HTTPS-Adresse ein. PC und Android brauchen dieselbe Spielversion. Im Paket ist noch kein öffentlicher Dienst voreingestellt. Den Server kannst du mit dem Online-Archiv betreiben.
+- Wähle **Koop hosten**, **Arena hosten** oder **Spielstand hosten**. Standardmässig ist der Raum privat. Über **Öffentlich auflisten** sehen andere auf demselben Server deinen Spielnamen, den Modus und die Belegung.
+- Im Pausenmenü stehen Einladungscode und Link. Wer den Code kennt, kann beitreten. Öffne den Link im Browser oder füge ihn auf dem Handy unter **Online** ein. Alternativ kannst du die sechs Zeichen eingeben und **Beitreten** wählen.
+- **Räume suchen** lädt die aktuelle öffentliche Liste. Die Millisekunden im Spiel messen die Hin- und Rücklaufzeit zum Vermittlungsserver. Bei einem Verbindungsabbruch versucht ein Gast automatisch zurückzukehren. Verlässt der Host die Partie, endet der Raum.
+- Der Vermittlungsserver leitet Spieldaten weiter. Die Welt läuft auf dem Host, bei **Nur Server** ohne eigene Figur. Für die Beta empfehlen wir einen vertrauten Spielerkreis.
+
+### LAN und Hotspot
+
 1. Verbindet alle Geräte mit demselben WLAN oder Handy-Hotspot. Die Android-App kann das Spiel und die Webseite direkt bereitstellen. Auf dem PC öffnet der Host nach dem Serverstart `http://localhost:8080`.
 2. Wähle **Mehrspieler → Koop hosten**, **Arena hosten** oder **Spielstand hosten**. Die Spielstand-Option nimmt den neuesten geeigneten Stand. Tagesläufe bleiben Einzelspielerpartien.
 3. Gäste wählen in der App einen gefundenen Raum. Im Browser öffnen sie die Adresse aus dem Pausenmenü des Hosts und wählen **Mehrspieler → Beitreten**. Wenn die automatische Suche ausbleibt, kannst du die Adresse auch direkt eintragen.
@@ -44,7 +54,7 @@ Im Quellcode-Checkout kannst du die Pakete unter `dist/` [selbst bauen](#pakete-
 
 Koop bietet bis zu sechs Plätze. In der Arena stellst du unter **Servereinstellungen** das Limit zwischen acht und 16 Plätzen ein. Wer hostet und mitspielt, zählt mit. **Nur Server** nutzt das Gerät für die Simulation ohne eigene Figur. Die Welt wartet, solange niemand verbunden ist. Die Spielerliste scrollt unabhängig vom QR-Code.
 
-Das Spiel ist für ein vertrautes lokales Netzwerk gedacht. Nutze bei einer Firewall-Freigabe das private Netzwerkprofil. Ein anderes Port-Beispiel für Linux und macOS ist `PORT=9000 node server.js`. Mit `VOXEL_BIND=127.0.0.1` bindet der Server nur lokal. `Strg+C` beendet ihn.
+Der LAN-Server ist für ein vertrautes lokales Netzwerk gedacht. Nutze bei einer Firewall-Freigabe das private Netzwerkprofil. Ein anderes Port-Beispiel für Linux und macOS ist `PORT=9000 node server.js`. Mit `VOXEL_BIND=127.0.0.1` bindet der Server nur lokal. `Strg+C` beendet ihn.
 
 ## Spielmodi
 
@@ -70,7 +80,12 @@ Nach «Neues Spiel» wählst du zuerst den Modus, dann die Klasse. Jeder Modus h
 **Expedition im Detail**
 - Die Tafel bietet jeden Morgen drei neue Aufträge: Nest ausräuchern, Kopfgeld, Kristall bergen, Abwurfzone halten, Funkmasten.
   Erfüllte Aufträge geben Ruf; der Ruf bestimmt den Rang (1 bis 5) und damit, was freigeschaltet ist.
-- Nachts streifen doppelt so viele Gegner umher, dafür gibt es mehr Splitter. Im Umkreis des Lagers erscheinen keine Gegner.
+- Öffne die Karte mit `M` oder tippe auf die Minikarte. **✦** markiert einen noch verfügbaren Fund, **↓** den Zugang zu einer Mine. Richte den Blick auf den blauen Schalter am Lift und drücke `E` oder tippe auf die eingeblendete Aktion. Am Ende des Holzstegs wartet ein Fund. Derselbe Lift bringt dich wieder nach oben.
+- Die übrigen Funde liegen in Bunkern und auf Türmen. Öffne Türen und bediene Lichtschalter mit `E` oder der Touch-Aktion. Im Turm trägt dich das Sprungfeld auf die Plattform. Ein Fund gehört im Koop dem ersten Spieler, der ihn vom Sockel nimmt. Über das Inventar kannst du ihn für andere ablegen.
+- Beim Start sind schon Streuner auf der Insel. Sie ruhen, patrouillieren und reagieren je nach Art auf unterschiedliche Distanzen. In der Sammlung unter **Gegner** kannst du ihre Rufe anhören.
+- **Flucht** gelingt hinter einer Ecke oder über Distanz. Nach zwei bis vier Sekunden ohne Sichtkontakt geben Streuner die Suche auf. Auch am Rand ihres Reviers drehen sie um. Das Lager ist ein Rückzugsort.
+- Tagsüber kann alle 38 Sekunden eine Gruppe von höchstens zwei Streunern hinzukommen, nachts alle 24 Sekunden. Sie erscheinen mindestens 48 Meter von lebenden Spielern entfernt. Nachts steigt die Obergrenze und Kills bringen 50 % mehr Splitter. Wilde Phantome erscheinen nur nachts und brennen bei Tag unter freiem Himmel.
+- **Laternen** findest du im Baumodus (`B`). Du startest mit sechs Stück. Im Rucksack kannst du zwei weitere aus zwei Holz und einem Stein bauen. In zehn Metern Umkreis verhindern sie neue Streuner, sofern keine Wand das Licht abschirmt. Vorhandene Gegner können den Lichtkreis betreten.
 - Sechs Rohstoffe aus den Biomen (Kristallstaub, Glutstein, Frostkern, Giftdrüse, Kaktusfaser, Harz) werden an der Werkbank zu
   Brand-, Frost- und Giftmunition, Heiltrank, Feuer- und Kälteschutz, Molotow-Cocktail und Frostgranate.
 - Ab Rang 2 bringt jeder dritte Auftrag einen Bauplan statt Splittern: Gleiter, Drohne, Flammenwerfer, Armbrust, Tesla-Kanone, Kettensäge.
@@ -149,7 +164,10 @@ Unter **Einstellungen** findest du auch Empfindlichkeit, Zielhilfe, Gyroskop, Vi
   Dazu Flammenwerfer (zündet Gegner, Holz und Fässer an), Armbrust (nagelt fest, Bolzen lassen sich wieder einsammeln),
   Tesla-Kanone (Blitz springt auf bis zu fünf Gegner, im Wasser stärker) und Kettensäge (fällt Bäume fünfmal so schnell).
   Vier Seltenheitsstufen und Zusätze (Vampir, Sprengsatz, Schnelllader, Grossmagazin).
-- **Visiere:** Jede Schusswaffe zielt mit der rechten Maustaste: Kimme und Korn (Pistole, Schrotflinte), Leuchtpunkt (Sturmgewehr),
+- **Elf Kartenfunde** haben eigene Modelle und Symbole. Schalte per Mausrad, Inventar oder Touch-Leiste um. Splitterchor baut Resonanz auf, Irrlicht sucht Ziele und Orbitalbogen springt ab. Erzstrom macht dich in der Hand langsamer. Glutkern und Sonnenfächer erzeugen Plasma, Klettstern haftet am Einschlagort. Der Gezeitenhammer erzeugt eine Schockwelle, Dreiklang sendet drei Impulse und Störfunke verlangsamt Gegner. Prismenecho reagiert verzögert am Treffpunkt.
+- **Flugbahnen** sind direkt vor dir unmittelbar. In der Ferne siehst du die Leuchtspur auf ihrem Bogen bis zum Treffer. Die Spielwerte hängen vom gewählten Gegenstand ab.
+- **Klang** verändert sich je nach Entfernung, Untergrund und Hindernissen. Die Musik reagiert auf den Spielverlauf.
+- **Visiere** funktionieren per rechter Maustaste oder Zieltaste. Es gibt unter anderem Kimme und Korn (Pistole, Schrotflinte), Leuchtpunkt (Sturmgewehr),
   Holo-Visier (Plasmawerfer, Tesla-Kanone), Entfernungsmarken (Raketenwerfer, Armbrust), Zielfernrohr mit zwei Zoomstufen (Präzisionsgewehr).
   Im Visier streut die Waffe weniger, dafür läuft man langsamer.
 - **Wurfgegenstände:** Splittergranate (grosse Explosion, reisst Blöcke weg), Molotow-Cocktail (Feuerfläche für 7 Sekunden,
@@ -184,17 +202,18 @@ Unter **Einstellungen** findest du auch Empfindlichkeit, Zielhilfe, Gyroskop, Vi
   Kristallgegner im Felsgebirge nehmen oberhalb der halben Lebensleiste 25 % weniger Schaden. Goldlaubgegner im Herbstwald werden bei 50 % Leben um 25 % schneller.
   Ab Welle 4 kann auch auf der Wiese die Variante der jeweiligen Welle erscheinen.
 - **Bosse:** jede 5. Welle im Wechsel Koloss, Brutmutter (brütet Kriecher) und Sturmvogt (fliegt, Bolzensalven und Brandbomben).
-- **Welt:** 256 × 256 Blöcke grosse Insel mit acht Biomen: Wiese, Wüste (Kakteen stechen, Pyramiden), Schneeland (Eis ist rutschig),
+- **Welt:** Neue Expeditionen haben 416 × 416 × 96 Blöcke. Bestehende Welten behalten ihre Abmessungen von 256 × 256 × 64 oder 352 × 352 × 64. Die Insel hat acht Biome. Wiese, Wüste (Kakteen stechen, Pyramiden), Schneeland (Eis ist rutschig),
   Felsgebirge, Sumpf (Schlamm bremst, Pfahlhütten), Aschland (Lava brennt), Pilzwald (Pilzhüte federn, Kristalle leuchten)
   und Herbstwald. Jedes Biom hat eigenen Nebel und eigenes Wetter. Dazu Höhlen, Gewölbe, Ruinen, Bunker, Türme, Depots und ein Startlager.
-  Tag-Nacht-Wechsel, Wasser, Lampen. Fast alles ist zerstörbar.
+  Ein voller Tag mit Nacht dauert 20 Minuten. Fast alles ist zerstörbar.
 - **Gewölbe:** Jede Welt hat vier unterirdische Anlagen unter den Sonderbiomen. Den Eingang erkennst du am Torbau mit Runensteinen;
-  einmal gesehen, steht er auf der Minikarte. Unten warten fünf bis sieben Räume: Kampfräume (Türen zu, bis alle Gegner tot sind),
+  einmal gesehen, steht er auf der Minikarte. Unten warten fünf bis sieben Räume: Kampfräume mit einem Trupp von bis zu drei Gegnern im Solospiel,
   Fallenräume, dunkle Gänge (Taschenlampe!), eine Vorratskammer, der Wächter und dahinter die Schatzkammer.
   Die Truhe gibt jedem eine epische oder legendäre Waffe, Splitter und die Belohnung des Modus: einen Fähigkeitspunkt,
   im Hardcore ein legendäres Relikt, in der Expedition Ruf und einen Bauplan. Wände und Türen sind unzerstörbar.
-  Solange alle unter Tage sind, hält die Pause zwischen den Wellen an; eine laufende Welle folgt nach unten.
-- **Bauen:** 8 Materialien (Holz, Stein, Metall, Glas, Lampe, Sprungfeld, Sprengfass, Geschütz) in 4 Formen.
+  Goldene Markierungen führen zurück zum Eingang. Der Rückweg bleibt im Kampf offen. Beim Rückzug bleiben die Überlebenden im Raum. Innerhalb derselben Runde kommt bei der Rückkehr kein zweiter Trupp.
+  Solange alle unter Tage sind, hält die Pause zwischen den Wellen an. Bereits aktive Wellengegner können dir folgen.
+- **Bauen:** 8 Materialien (Holz, Stein, Metall, Glas, Laterne, Sprungfeld, Sprengfass, Geschütz) in 4 Formen.
   Das Geschütz schiesst selbst auf Gegner. Material gibt es durch Abbauen, aus Beute und am Automaten.
   In der Kernverteidigung kommen Fallen und Türme dazu.
 - **Beute:** Gegner, Kisten und die Versorgungskiste nach jeder Welle lassen Waffen, Munition, Heilung, Schild, Wurfgegenstände,
@@ -211,19 +230,19 @@ Unter **Einstellungen** findest du auch Empfindlichkeit, Zielhilfe, Gyroskop, Vi
   Stufe, Splitter und Fähigkeiten gehören jedem Spieler einzeln; die der Mitspieler gelten nur für die laufende Runde.
   Marken verdient jeder in seinem eigenen Browser, auch als Gast.
 - Spielstände aus Version 2 und 3 lassen sich laden: Ausrüstung und Welle bleiben, die Welt wird neu erzeugt.
-- Der Server ist für das Heimnetz gedacht. Mitspielern wird vertraut (keine Cheat-Abwehr) – nicht ins Internet freigeben.
+- Der LAN-Server ist für das Heimnetz gedacht. Mitspielern wird vertraut (keine Cheat-Abwehr) – nicht ins Internet freigeben.
   Auch Profil und Tagesliste lassen sich im Browser verändern; der Ergebnis-Code schützt vor Tippfehlern, nicht vor Fälschung.
 - Bei schwacher Grafikkarte: Einstellungen → Auflösung und Sichtweite senken, Bloom ausschalten.
 
 ## Pakete erstellen
 
-- `python3 tools/build-web.py` erzeugt die eigenständige HTML-Datei und das LAN-Archiv. Dafür reicht Python ab 3.9.
+- `python3 tools/build-web.py` erzeugt die eigenständige HTML-Datei, das LAN-Archiv und das Online-Archiv. Dafür reicht Python ab 3.9.
 - `PREVIEW=1 bash android/build-apk.sh` erzeugt und prüft die Vorschau. Voraussetzung sind ein JDK, die Android-SDK-Plattform ab 34, die Build-Tools mit `aapt2`, `d8`, `zipalign` und `apksigner` sowie `zip`. Setze `ANDROID_HOME` auf das SDK-Verzeichnis.
 - Beim ersten Vorschau-Build erzeugt OpenSSL ein zufälliges Passwort. Der Schlüssel `local.p12` und die zugehörige Datei `local.pass` bleiben im ignorierten Ordner `android/.preview/`. Bewahre beide zusammen auf, damit du die Vorschau später aktualisieren kannst. Für eine bestehende Vorschau ohne Passwortdatei hinterlegst du einmalig das bisherige Vorschaupasswort als einzige Zeile in `local.pass` mit Dateirechten `600`. Verwende dafür ausschliesslich das Passwort der Vorschau.
 - Für eine reguläre APK benötigt `bash android/build-apk.sh` den vorhandenen Signaturschlüssel. Setze `KEYSTORE` auf den Dateipfad und übergib `KEYSTORE_PASS` und `KEY_ALIAS` über die Umgebung. Fehlt eine Angabe, bricht der Build ab. Mit `EXPECTED_CERT_SHA256` lässt sich der erwartete Zertifikatsfingerabdruck prüfen. Der GitHub-Build prüft ihn vor der Ausgabe von `dist/voxel-strike.apk` gegen die signierte Beta 0.4.7.
 - Für einen Wechsel zwischen Installationen kannst du unter **Spielstände** einen Stand mit der Option «Profil und Sammlung» exportieren. Importiere ihn im Ziel in einen freien Platz. Zum Übernehmen des Profils aktiviere die Option auch beim Import. Sichere vorher das dortige Profil, wenn du es behalten willst.
 
-Für die Updateprüfung muss ein veröffentlichter GitHub-Release einen Tag wie `v0.4.9` tragen. Auch als Vorabversion markierte Releases zählen. Verwende `voxel-strike.html` und `voxel-strike.apk` als Dateinamen. Erhöhe für jede Version `VERSION`, `versionName` und den Android-`versionCode`. Die App prüft den SHA-256-Wert aus den Release-Daten, den Paketnamen, die Version und das Signaturzertifikat.
+Für die Updateprüfung muss ein veröffentlichter GitHub-Release einen Tag wie `v0.5.0` tragen. Auch als Vorabversion markierte Releases zählen. Verwende `voxel-strike.html` und `voxel-strike.apk` als Dateinamen. Erhöhe für jede Version `VERSION`, `versionName` und den Android-`versionCode`. Die App prüft den SHA-256-Wert aus den Release-Daten, den Paketnamen, die Version und das Signaturzertifikat.
 
 Die [Prüfanleitung](https://github.com/theAC1/voxel-strike/blob/main/tools/test/README.md) beschreibt die automatisierten Tests.
 
@@ -260,6 +279,16 @@ js/38-mobile.js       Touch, Querformat, Gyroskop und Layout-Editor
 js/39 … 42            Arena, Android-LAN, Karten, Kosmetik und Funk
 js/43-atlas.js        Feldkarte, Echo-Stationen und Wegpunkte
 js/44 … 46            3D-Sammlung, interaktive Steuerungshilfe und Bestiarium
+js/47-updates.js      Versionsprüfung
+js/48-wildlife.js     Streuner, Reviere, Licht und Verfolgung
+js/49-online.js       Crossplay, Raumliste und Einladungen
+js/50-soundscape.js   Schritte, Interaktionen und Umgebung
+js/51-flight.js       Flugbahnen und Leuchtspuren
+js/52-art.js          Voxelmodelle und Symbole der Fundstücke
+js/52-discoveries.js  Spielmechaniken der Fundstücke
+js/53-architecture.js Türen, Lichtschalter und Einrichtung
+js/54-frontier.js     Tiefenhöhlen, Grubenlifte und Fundorte
+online/               Online-Vermittlungsserver und Betrieb mit Docker Compose
 android/              Android-WebView, Dateiaustausch und eingebetteter LAN-Server
 tools/build-web.py    Offline-Datei und LAN-Archiv
 server.js             LAN-Server ohne Abhängigkeiten (HTTP + WebSocket-Relay)

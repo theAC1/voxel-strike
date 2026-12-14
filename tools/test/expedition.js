@@ -85,47 +85,29 @@ window.addEventListener('load',()=>setTimeout(()=>{
     step(Math.round(60/H));hud();render();
     const lab=UI.hWave.previousElementSibling.textContent,sub=UI.hWaveSub.textContent,mh=UI.modeHud.textContent;
     must(!combat&&G.waveState!=='combat'&&G.wave===1,'Welle läuft: '+combat+' '+G.waveState+' '+G.wave);
-    must(!enemies.length,'Gegner im Lager: '+enemies.length);
+    must(enemies.length>10&&enemies.every(e=>e.exR&&!e.tgt&&expCampD(e.x,e.z)>=EXP_CAMP_R),'Reviere ausserhalb des Lagers');
     must(!projs.some(q=>q.kind==='supply')&&cnt(B.CRATE)===b,'Versorgungskiste ohne Welle');
     must(lab==='Rang'&&UI.hWave.textContent==='1'&&sub.startsWith('Tag 1')&&mh.includes('Rang 1 · Ruf 0 / 3'),'Anzeige: '+[lab,UI.hWave.textContent,sub,mh]);
     must(!has(EVENTS,G.event)||!G.event,'Wetter-Ereignis ohne Welle: '+G.event);
     return '60 s im Lager: Wellenschritte='+combat+', Gegner='+enemies.length+', Kisten vom Himmel=0 · oben links «'+lab+' '+UI.hWave.textContent+'», darunter «'+sub+'» · Mitte «'+mh+'»';
   });
-  const roam=(sec)=>{
-    calm();enemies=[];tp(FAR[0],FAR[1]);EXP.roamT=0;
-    let peak=0,ph=0;
-    for(let i=0;i<sec;i++){
-      step(Math.round(1/H));tp(FAR[0],FAR[1]);
-      let c=0;for(const e of enemies)if(!e.dead&&Math.hypot(e.x-P.x,e.z-P.z)<70){c+=ENEMY[e.type].cost*(e.elite?2:1);if(e.type==='phantom')ph++;}
-      peak=Math.max(peak,c);
+  T('Streuner sind schon vor der ersten Bewegung da, auch in der Ferne',()=>{
+    for(let a=0;a<6.3&&!FAR[0];a+=.3){
+      const x=Math.round(EXP.camp.x+Math.cos(a)*85),z=Math.round(EXP.camp.z+Math.sin(a)*85);
+      if(x>20&&z>20&&x<WX-20&&z<WZ-20&&groundFeet(x,z)>SEA+1)FAR=[x,z];
     }
-    return {peak,ph,n:enemies.length};
-  };
-  T('streuner: tag, nacht, lager bleibt frei',()=>{
-    /* Ort 80–100 m vom Lager auf festem Boden */
-    for(let a=0;a<6.3&&!FAR[0];a+=.3){const x=Math.round(EXP.camp.x+Math.cos(a)*85),z=Math.round(EXP.camp.z+Math.sin(a)*85);if(x>20&&z>20&&x<WX-20&&z<WZ-20&&groundFeet(x,z)>SEA+1)FAR=[x,z];}
     must(FAR[0],'kein Ort ausserhalb des Lagers');
-    const luck=clamp(Math.hypot(FAR[0]-WX/2,FAR[1]-WZ/2)/170+G.wave*.015,0,.6),bud=r=>(2+r)*(1+luck*2);
-    day();const d1=roam(40);
-    night();const n1=roam(40);
-    X().rep=12;X().rank=4;day();const d4=roam(40);
-    X().rep=0;X().rank=1;G.wave=1;
-    must(d1.peak>0&&n1.peak>d1.peak*1.4&&d4.peak>d1.peak,'Budget: Tag '+d1.peak+' Nacht '+n1.peak+' Rang 4 '+d4.peak);
-    must(d1.ph===0&&n1.ph>0,'Phantome: Tag '+d1.ph+' Nacht '+n1.ph);
-    must(minCamp>=EXP_CAMP_R,'Gegner erscheint '+f1(minCamp)+' m vom Lager');
-    /* Spieler am Lagerrand: Streuner erscheinen trotzdem nie im Umkreis von 25 m */
-    calm();enemies=[];night();
-    for(let i=0;i<30;i++){tp(EXP.camp.x+27,EXP.camp.z);EXP.roamT=0;step(15);}
-    const edge=enemies.length;
-    must(minCamp>=EXP_CAMP_R,'am Lagerrand erscheint ein Gegner '+f1(minCamp)+' m vom Lager');
-    calm();enemies=[];board();night();step(Math.round(20/H));
-    must(!enemies.length,'nachts erscheinen Gegner, obwohl der Spieler im Lager steht');
-    day();
-    return 'Budget am Ort (Glück '+luck.toFixed(2)+'): Tag '+f1(bud(1))+', Nacht '+f1(bud(1)*2)+', Rang 4 '+f1(bud(4))+' · gemessene Spitze der Gegnerkosten: Tag '+f1(d1.peak)+', Nacht '+f1(n1.peak)+', Rang 4 '+f1(d4.peak)+
-      ' · Phantome Tag/Nacht '+d1.ph+'/'+n1.ph+' · am Lagerrand '+edge+' Gegner, nächster Erscheinungsort '+f1(minCamp)+' m vom Lager · im Lager nachts 0';
+    const live=enemies.slice(),pos=live.map(e=>[e.x,e.z]);
+    must(live.some(e=>expCampD(e.x,e.z)>95)&&!live.some(e=>e.type==='phantom'),'Tagesbesetzung');
+    step(Math.round(6/H));
+    must(live.some((e,i)=>Math.hypot(e.x-pos[i][0],e.z-pos[i][1])>.2),'keine Bewegung im Leerlauf');
+    must(live.every(e=>enemies.includes(e)&&!e.tgt&&expCampD(e.x,e.z)>=25),'Reviere verschwinden oder verfolgen Spieler im Lager');
+    const dayCap=wildLimit();
+    night();must(wildLimit()>dayCap,'Nachtbudget');
+    enemies=[];EXP.roamT=24;expRoam(23);must(!enemies.length,'sofortiger Ersatz');
+    expRoam(2);must(enemies.length>0&&enemies.length<=2,'Nachschub nicht begrenzt');
+    day();calm();
   });
-
-  /* ---------- Tafel und die fünf Auftragsarten ---------- */
   T('tafel: taste E, reiter, annehmen nur an der tafel',()=>{
     const b=EXP.camp.bd;
     calm();enemies=[];day();offer('nest',1);
@@ -572,7 +554,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     const m2=take('nest',1),q=m2.pts.slice();near(q[0],q[2],7);step(10);
     damageEnemy(enemies.find(e=>e.type==='nest'),1e9,false,0,0,NET.id);step(4);must(m2.prog===1,'erster Knoten');
     calm();enemies=[];board();const d2=clone(snapshotGame());
-    load(d2);const a2=X().act;must(a2&&a2.k==='nest'&&a2.prog===1&&!enemies.length,'Nest nach dem Laden: '+JSON.stringify(a2));
+    load(d2);const a2=X().act;must(a2&&a2.k==='nest'&&a2.prog===1&&enemies.every(e=>e.exR),'Nest nach dem Laden: '+JSON.stringify(a2));
     const left=[0,1,2].filter(i=>!a2.pts[i*4+3]);
     must(left.length===2&&left.every(i=>getB(a2.pts[i*4],a2.pts[i*4+1],a2.pts[i*4+2])===B.NEST),'Knotenblöcke nach dem Laden');
     near(a2.pts[left[0]*4],a2.pts[left[0]*4+2],7);step(10);const ne=enemies.filter(e=>e.type==='nest').length;must(ne===2,'Knoten neu besetzt: '+ne);
@@ -580,7 +562,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     /* Kopfgeld im Kampf und getragener Kristall */
     const m3=take('bounty',1);near(m3.x,m3.z,20);step(5);must(m3.st==='fight','Elite da');const nm=m3.nm;
     board();const d3=clone(snapshotGame());load(d3);
-    const a3=X().act;must(a3.st==='go'&&a3.nm===nm&&Math.abs(a3.x-a3.pts[0]-.5)<.01&&!enemies.length&&!G.bossId,'Kopfgeld nach dem Laden: '+JSON.stringify(a3));
+    const a3=X().act;must(a3.st==='go'&&a3.nm===nm&&Math.abs(a3.x-a3.pts[0]-.5)<.01&&enemies.every(e=>e.exR)&&!G.bossId,'Kopfgeld nach dem Laden: '+JSON.stringify(a3));
     near(a3.x,a3.z,20);step(5);must(a3.st==='fight'&&EXP.el&&EXP.el.type===a3.ty,'Elite erscheint nach dem Laden nicht');
     damageEnemy(EXP.el,1e9,false,0,0,NET.id);step(3);collect();
     const m4=take('geode',1),g=m4.pts.slice(0,3);useBlock(g[0],g[1],g[2]);must(m4.st==='carry','Kristall');calm();enemies=[];
@@ -597,7 +579,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     const rb=[];
     for(const b of bad){const dd=clone(d);dd.ext.exp=b;load(dd);step(5);hud();render();openInventory('exm');openInventory('exb');closeInventory();rb.push(JSON.stringify([X().rep,X().rank,X().bp,X().offers.length,X().act&&[X().act.k,X().act.pts,X().act.prog,X().act.st,X().act.nm,X().act.ty,X().act.tr],inv.res]));}
     must(rb[0]==='[0,1,["glider"],1,null,{"dust":99}]','kaputter Stand 1: '+rb[0]);
-    must(rb[2].startsWith('[0,1,[],0,["nest",[255,0,0,1,2,3,4,1,6,7,8,1],3,"back","bxbbxbbxbbxbbxbbxbbxbbxbbxbb","brute",["heal","call"]]'),'kaputter Stand 3: '+rb[2]);
+    must(rb[2].startsWith('[0,1,[],0,["nest",['+(WX-1)+',0,0,1,2,3,4,1,6,7,8,1],3,"back","bxbbxbbxbbxbbxbbxbbxbbxbbxbb","brute",["heal","call"]]'),'kaputter Stand 3: '+rb[2]);
     if(X().act)request('mQuit',{});
     load(d5);
     return 'gespeichert über '+(viaLs?'saveGame/readSave':'snapshotGame')+' ('+JSON.stringify(d.ext.exp).length+' Zeichen für die Expedition) · nach dem Laden: Rang 3, Ruf 9, Tag '+day0+', Mast 1 sendet, Mast 2 und 3 stehen, 3 Kristallstaub, 2 Glutstein, 40 Schuss Brandmunition · '+xp+
@@ -779,8 +761,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     const bn=t=>BLOCKS[t]?BLOCKS[t].name:'Luft';
     start('expedition');const we=blocks.slice();
     start('waves');const ww=blocks.slice();
-    let diff=[];for(let i=0;i<ww.length;i++)if(ww[i]!==we[i])diff.push(bn(we[i])+' statt '+bn(ww[i]));
-    must(diff.length===3&&cnt(B.BOARD)===0&&cnt(B.BENCH)===0&&!EXP.genMis,'Weltunterschied: '+diff.length+' '+diff.slice(0,6));
+    must(we.length===EXP_SIZE*EXP_SIZE*worldHeight(EXP_SIZE)&&ww.length===CLASSIC_SIZE*CLASSIC_SIZE*WY&&we.length>ww.length&&cnt(B.BOARD)===0&&cnt(B.BENCH)===0&&!EXP.genMis,'Falsche Welt nach Moduswechsel');
     step(5);hud();
     openInventory('exm');const t1=invTab;openInventory('exb');const t2=invTab,tabs=document.querySelector('#inv .inv-tabs').textContent;closeInventory();
     must(t1!=='exm'&&t2!=='exb'&&!tabs.includes('Aufträge')&&!tabs.includes('Werkbank'),'Reiter in «Wellen» sichtbar: '+tabs);
@@ -795,7 +776,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     must(d2===0&&cnt(B.BOARD)===1,'Expedition nach «Wellen»: '+d2+' Blöcke anders');
     start('waves');let d3=0;for(let i=0;i<ww.length;i++)if(blocks[i]!==ww[i])d3++;
     must(d3===0,'«Wellen» nach Expedition: '+d3+' Blöcke anders');
-    return 'gleicher Seed: Expedition und «Wellen» unterscheiden sich in genau 3 Blöcken ('+diff.join(', ')+') · Wechsel hin und zurück erzeugt die Welt jeweils passend neu · in «Wellen»: keine Reiter, keine Rohstoffe, Anzeige «'+lab+'», Welle '+(w0+1)+' startet';
+    return 'gleicher Seed: grössere Expedition · Wechsel hin und zurück erzeugt die Welt jeweils passend neu · in «Wellen»: keine Reiter, keine Rohstoffe, Anzeige «'+lab+'», Welle '+(w0+1)+' startet';
   });
 
   o.textContent=L.join('\n')+'\nJS-FEHLER:\n'+__err.join('\n');

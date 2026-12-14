@@ -388,21 +388,30 @@ const ENEMY_DRAW={
     if(!near){mBox(-.34,4.35,0,.14,.5,.14,plate,.3);mBox(.34,4.35,0,.14,.5,.14,plate,.3);}
     mBox(-.2,3.92,.54,.16,.1,.03,[1,.2,.5],0,1);mBox(.2,3.92,.54,.16,.1,.03,[1,.2,.5],0,1);
   },
-  crawler(e){
-    const body=[.22,.16,.24],ab=[.30,.19,.26],leg=[.17,.13,.19],lu=(e.atk||0),hop=lu*.10;
-    mBox(0,.27+hop,.12,.34,.20,.30,body,-lu*.35);
-    mBox(0,.33+hop,-.18,.44,.28,.38,ab,.12-lu*.2);
-    mBox(0,.44+hop,-.18,.26,.09,.28,leg,.12);
-    mBox(-.09,.20+hop,.31,.06,.07,.13,[.44,.38,.34],-.2-lu*.5);
-    mBox(.09,.20+hop,.31,.06,.07,.13,[.44,.38,.34],-.2-lu*.5);
-    mBox(-.08,.31+hop,.28,.08,.07,.04,COL.red,0,1);mBox(.08,.31+hop,.28,.08,.07,.04,COL.red,0,1);
-    mBox(-.15,.28+hop,.25,.05,.05,.04,COL.red,0,1);mBox(.15,.28+hop,.25,.05,.05,.04,COL.red,0,1);
-    for(let s=-1;s<=1;s+=2)for(let i=0;i<3;i++){
-      const sz0=.15-i*.16,ph=e.phase*1.6+(i+(s>0?1:0))*Math.PI;
-      const lift=Math.max(0,Math.sin(ph))*.11+(i===0?lu*.12:0),sw=Math.cos(ph)*.10;
-      const kx=s*.34,ky=.37+lift+hop*.4,kz=sz0+(1-i)*.12+sw;
-      mSeg(s*.14,.25+hop,sz0,kx,ky,kz,.065,leg);
-      mSeg(kx,ky,kz,s*.42,.02+lift*.6,sz0+(1-i)*.20+sw*1.3,.048,body);
+  crawler(e,D,near){
+    const shell=[.16,.095,.17],leg=[.26,.145,.18],fang=[.84,.67,.42],blood=[.59,.065,.05];
+    const lunge=e.atk||0,h=.29+lunge*.11+.018*Math.sin(e.phase*2);
+    mBox(0,h,.12,.39,.24,.34,shell,-lunge*.35);
+    mBox(0,h+.08,-.21,.47,.34,.44,leg,.23);
+    mBox(0,h+.205,-.21,.31,.12,.36,shell,.23);
+    for(const side of [-1,1]){
+      mBox(side*.082,h+.055,.307,.09,.073,.052,[1,.08,.02],0,1);
+      if(near){
+        mBox(side*.162,h+.013,.298,.04,.052,.037,COL.red,0,1);
+        mBox(side*.11,h+.122,.278,.051,.045,.062,COL.red,0,1);
+        mSeg(side*.13,h-.03,.25,side*.165,h-.08,.435,.078,blood);
+        mSeg(side*.165,h-.08,.435,side*.07,h-.22,.49,.045,fang);
+        mSeg(side*.198,h+.19,-.08,side*.08,h+.25,-.27,.054,blood,.25);
+        mSeg(side*.18,h+.16,-.3,side*.22,h+.28,-.47,.047,leg);
+      }
+      for(let i=0;i<4;i++){
+        const q=1.5-i,ph=e.phase*1.36+(i+(side>0?1:0))*Math.PI;
+        const lift=Math.max(0,Math.sin(ph))*.115+(i===0?lunge*.16:0),stride=Math.cos(ph)*.095;
+        const x=side*(.56-.065*Math.abs(q)),y=h+.205+lift-.025*i,z=q*.29+stride;
+        mSeg(side*.15,h,q*.105,x,y,z,.062,leg);
+        if(near)mBox(x,y,z,.083,.09,.083,blood);
+        mSeg(x,y,z,side*(.79-.075*Math.abs(q)),.024+lift,q*.46+stride,.046,shell);
+      }
     }
   },
   shield(e,D,near){
@@ -804,3 +813,30 @@ function blobShadow(x,y,z,r){
     }
   }
 }
+
+// Die Lichtquelle sitzt im Käfig. In der Ferne genügt das leuchtende Glas.
+const lanternFlicker=(x,z)=>1+.045*Math.sin(7*time+x)+.03*Math.sin(13*time+z);
+on('draw',far=>{
+  for(const [x,y,z,t] of lamps.values()){
+    if(t!==B.LAMP||!sphereVisible(x,y,z,1))continue;
+    const d=camDist(x,y,z);
+    if(d>far)continue;
+    const iron=[.16,.19,.23],brass=[.72,.41,.14];
+    mBegin(batOpaque,x,y,z,0,1,0);
+    mBox(0,-.055,0,.52,.56,.52,[1,.76,.31],0,lanternFlicker(x,z));
+    if(d>48)continue;
+    for(const h of [-.36,.25]){
+      mBox(0,h,0,.72,.09,.72,iron);
+      mBox(0,h-.045,0,.62,.04,.62,brass);
+    }
+    mBox(0,-.455,0,.56,.09,.56,iron);
+    mBox(0,.337,0,.46,.09,.46,brass);
+    for(const s of [-1,1]){
+      mBox(0,-.12,s*.277,.56,.042,.04,iron);
+      mBox(s*.277,-.12,0,.04,.042,.56,iron);
+      for(const r of [-1,1])mBox(s*.27,-.045,r*.27,.055,.56,.055,iron);
+      mBox(s*.125,.425,0,.04,.12,.04,iron);
+    }
+    mBox(0,.478,0,.28,.043,.04,iron);
+  }
+});

@@ -31,7 +31,7 @@ function beginRun(seed,save,mode){
   initAudio();
   nextMenuSeed=null;
   G.mode=save?(has(MODES,save.mode)?save.mode:'waves'):(has(MODES,mode)?mode:'waves');
-  newRun(seed);
+  newRun(seed,save?save.size??CLASSIC_SIZE:EXP_SIZE,!save||save.wideVaults===true);
   if(save){
     restoreGame(save);
     if(rule('saves')==='suspend')consumeSuspend(save);                 /* unterbrochene Runde lässt sich nur einmal fortsetzen */
@@ -97,29 +97,33 @@ function hostGame(useSave,mode,opts){
   const save=useSave?latestSave(true):null;
   if(useSave&&!save){setMpStatus('Kein LAN-Spielstand vorhanden. Tagesläufe sind nur solo spielbar.',true);return;}
   const gm=save?(has(MODES,save.mode)?save.mode:'waves'):(has(MODES,mode)?mode:'waves');
+  const room=onlineSession(gm);
+  if(ONLINE.on&&!room)return;
   const hl=!!(opts&&opts.headless);
   const maxP=gm==='vs'?clamp((opts&&opts.maxPlayers)||12,NET_PVP_MIN,NET_PVP_MAX):NET_COOP_MAX;
   NET.headless=hl;NET.maxPlayers=maxP;
   NET.hzNow=NET.hzPref>0?clamp(NET.hzPref,NET_MIN_HZ,NET_MAX_HZ):60;
   let addr='';
-  if(typeof lanPrepareHost==='function'){
+  if(!room&&typeof lanPrepareHost==='function'){
     const r=lanPrepareHost(gm,maxP,hl);
     if(r&&r.err){NET.headless=false;setMpStatus(r.err,true);return;}
     if(r&&r.addr)addr=r.addr;
   }
   setMpStatus(hl?'Starte dedizierten Server …':'Verbinde mit dem Server …');
   netConnect(addr,'host',err=>{
-    if(err){lanStopServing();NET.headless=false;setMpStatus(err.message+(typeof lanHasNative==='function'&&lanHasNative()?'':' Starte start-multiplayer.bat auf diesem PC und öffne das Spiel über http://localhost:8080.'),true);return;}
+    if(err){lanStopServing();NET.headless=false;setMpStatus(err.message+(room||typeof lanHasNative==='function'&&lanHasNative()?'':' Starte start-multiplayer.bat auf diesem PC und öffne das Spiel über http://localhost:8080.'),true);return;}
     NET.mode='host';
     setMpStatus('');
     beginRun(save?save.seed>>>0:menuSeed(),save,gm);
-    if(!hl)toast(typeof lanHasNative==='function'&&lanHasNative()
+    if(!hl)toast(room?'Online · Code '+room.code+' · Einladung im Pausenmenü':typeof lanHasNative==='function'&&lanHasNative()
       ?'Hotspot-Spiel aktiv – QR-Code & Adresse im Menü (II)'
       :'Spiel gehostet – die Einladungsadresse steht im Menü (Esc)');
-  });
+  },false,room);
 }
 function joinGame(){
   initAudio();
+  const room=onlineSession();
+  if(ONLINE.on&&!room)return;
   setMpStatus('Verbinde …');
   netConnect(UI.mpAddr.value,'join',err=>{
     if(err){setMpStatus(err.message,true);return;}
@@ -131,7 +135,7 @@ function joinGame(){
     setTimeout(()=>{
       if(NET.ws===waiting&&NET.mode==='client'&&!NET.ready){netClose();NET.mode='solo';state='menu';showScreen('multi');setMpStatus('Der Host antwortet nicht.',true);}
     },9000);
-  });
+  },false,room);
 }
 function lanLaunchHostVs(){hostGame(false,'vs',typeof lanHostOpts==='function'?lanHostOpts('vs'):null);}
 function bindMenu(){

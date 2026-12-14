@@ -3,8 +3,10 @@
    VOXEL STRIKE – Konstanten und Datentabellen
    (Blöcke, Waffen, Gegner, Seltenheiten, Beute)
    ============================================================ */
-const VERSION='0.4.8';
-const WX=256,WY=64,WZ=256,CH=16,NCX=WX/CH,NCZ=WZ/CH,SEA=13,GRAV=26;
+const VERSION='0.5.0';
+const CLASSIC_SIZE=256,LEGACY_EXP_SIZE=352,EXP_SIZE=416,MAX_HEIGHT=96,CH=16,GRAV=26;
+let WY=64,SEA=13;
+let WX=CLASSIC_SIZE,WZ=WX,NCX=WX/CH,NCZ=NCX;
 
 const B={AIR:0,GRASS:1,DIRT:2,STONE:3,LOG:4,LEAF:5,SAND:6,BEDROCK:7,WATER:8,SNOW:9,PLANK:10,BRICK:11,
   METAL:12,GLASS:13,LAMP:14,CRATE:15,BARREL:16,ORE:17,PAD:18,MOSS:19,CACTUS:20,PINE:21,
@@ -43,7 +45,7 @@ defBlock(B.PLANK,'Holz','plank',null,null,{hp:2,col:[.72,.55,.33],give:[B.PLANK,
 defBlock(B.BRICK,'Stein','brick',null,null,{hp:4,col:[.56,.56,.58],give:[B.BRICK,1]});
 defBlock(B.METAL,'Metall','metal',null,null,{hp:6,col:[.55,.60,.66],give:[B.METAL,1]});
 defBlock(B.GLASS,'Glas','glass',null,null,{hp:1,col:[.75,.90,.95],give:[B.GLASS,1],soft:true});
-defBlock(B.LAMP,'Lampe','lamp',null,null,{hp:1,col:[1,.85,.5],give:[B.LAMP,1],soft:true});
+defBlock(B.LAMP,'Laterne','lamp',null,null,{hp:1,col:[1,.85,.5],give:[B.LAMP,1],soft:true});
 defBlock(B.CRATE,'Beutekiste','crate_side','crate_top','crate_top',{hp:1,col:[.62,.45,.22],soft:true});
 defBlock(B.BARREL,'Sprengfass','barrel_side','barrel_top','barrel_top',{hp:1,col:[.75,.18,.14],give:[B.BARREL,1],soft:true});
 defBlock(B.ORE,'Erz','ore',null,null,{hp:4,col:[.75,.55,.30],give:[B.METAL,2],shards:1});
@@ -200,7 +202,7 @@ const LOOT_RARITY={enemy:[70,24,5,1],elite:[0,58,33,9],crate:[42,38,16,4],supply
 const LOOT_WEAPONS=[['rifle',5],['shotgun',4],['sniper',3],['rocket',2],['plasma',1.6],['pistol',1.2]];
 const LOOT_LIFE=120;
 
-const MAT_NAMES={[B.PLANK]:'Holz',[B.BRICK]:'Stein',[B.METAL]:'Metall',[B.GLASS]:'Glas',[B.LAMP]:'Lampe',[B.PAD]:'Sprungfeld',
+const MAT_NAMES={[B.PLANK]:'Holz',[B.BRICK]:'Stein',[B.METAL]:'Metall',[B.GLASS]:'Glas',[B.LAMP]:'Laterne',[B.PAD]:'Sprungfeld',
   [B.BARREL]:'Sprengfass',[B.TURRET]:'Geschütz'};
 const TURRET={range:17,cd:.3,dmg:9};
 
@@ -262,5 +264,5 @@ const MODES={
 };
 const MODE_ORDER=['waves','core','expedition','hardcore'];
 const rule=k=>{const m=MODES[G.mode]||MODES.waves;return mod('rule',Object.prototype.hasOwnProperty.call(m,k)?m[k]:MODES.waves[k],k);};
-const DAY_LENGTH=420;              /* Sekunden für einen ganzen Tag */
+const DAY_LENGTH=1200;              /* Sekunden für einen ganzen Tag */
 const SAVE_SLOTS=3;

@@ -188,6 +188,7 @@ function qrCanvas(text,px){
 
 /* ---------- Einladungs-Anzeige (Pausenmenü + QR-Code) ---------- */
 function lanGetUrls(){
+  if(NET.online)return [onlineInvitation()];
   let urls=NET.invite.slice();
   if(lanHasNative()){
     try{const fresh=JSON.parse(AndroidLan.getUrls());if(Array.isArray(fresh)&&fresh.length)urls=fresh;}catch(e){}
@@ -202,7 +203,15 @@ function lanRenderInvite(box){
   const wrap=el('div','lan-inv');
   const info=el('div','lan-inv-info');
   info.append(el('b','','Mitspieler einladen'));
-  if(primary){
+  if(NET.online){
+    info.append(onlineCode(),el('div','muted',NET.online.visible?'Öffentlicher Raum':'Privat · Wer den Code kennt, kann beitreten.'));
+    const copy=el('button','btn btn-sm','Link kopieren');
+    copy.onclick=async()=>{
+      try{await navigator.clipboard.writeText(primary);copy.textContent='Kopiert';}
+      catch{copy.replaceWith(el('code','',primary));}
+    };
+    info.append(copy);
+  }else if(primary){
     info.append(el('div','muted','QR-Code scannen oder Adresse im Browser oder in der App öffnen.'));
     for(const u of urls)info.append(el('code','',u));
   }else{
@@ -232,7 +241,7 @@ function lanBuildHeadlessDash(){
   const qrBox=el('div','hl-qr-box');qrBox.id='hlQrBox';
   const urlBox=el('div','hl-urls');urlBox.id='hlUrls';
   left.append(el('h3','','Beitreten'),qrBox,urlBox,
-    el('p','muted','Im selben WLAN den Code scannen oder die Adresse öffnen.'));
+    el('p','muted'));
 
   const right=el('div','hl-card hl-main');
   const stats=el('div','hl-stats');stats.id='hlStats';
@@ -302,6 +311,7 @@ function lanRefreshHeadlessDash(){
   if(!LAN.dash||LAN.dash.classList.contains('hidden'))return;
   const urls=lanGetUrls(),primary=urls[0]||'';
   const qrBox=$('hlQrBox'),urlBox=$('hlUrls');
+  urlBox.nextElementSibling.textContent=NET.online?'Code unter Mehrspieler → Online eingeben.':'Im selben WLAN den Code scannen oder die Adresse öffnen.';
   if(qrBox&&qrBox._url!==primary){
     qrBox._url=primary;qrBox.replaceChildren();
     if(primary){const cv=qrCanvas(primary,184);if(cv)qrBox.append(cv);}
@@ -311,6 +321,7 @@ function lanRefreshHeadlessDash(){
     const sig=urls.join('|');
     if(urlBox._sig!==sig){
       urlBox._sig=sig;urlBox.replaceChildren();
+      if(NET.online)urlBox.append(onlineCode());
       for(const u of urls)urlBox.append(el('code','',u));
       if(!urls.length)urlBox.append(el('span','muted','Keine Netzwerk-IP gefunden'));
     }
@@ -389,7 +400,7 @@ function lanStartScan(){
   UI.btnHostLoad.title=UI.btnHostLoad.disabled?'Noch kein LAN-Spielstand verfügbar':'Letzte gespeicherte Welt hosten';
   lanRenderRooms([]);
   lanRenderCheck(true);
-  if(!lanHasNative())return;
+  if(ONLINE.on||!lanHasNative())return;
   try{AndroidLan.startScan();}catch(e){}
   if(LAN.scanTimer)clearInterval(LAN.scanTimer);
   LAN.scanTimer=setInterval(()=>{
@@ -426,7 +437,7 @@ function lanEnhanceUI(){
 
 on('start',()=>{
   lanStopScan();
-  if(NET.mode==='host'&&lanHasNative()){
+  if(NET.mode==='host'&&!NET.online&&lanHasNative()){
     try{
       if(typeof AndroidLan.setRoomConfig==='function')AndroidLan.setRoomConfig(cleanName(SET.name),G.mode,NET.maxPlayers,NET.headless);
       else AndroidLan.setRoomInfo(cleanName(SET.name),G.mode);
@@ -440,15 +451,11 @@ window.addEventListener('load',()=>{
   if(typeof origShow==='function'){
     window.showScreen=function(name){
       origShow(name);
-      if(name==='multi')lanStartScan();
-      else lanStopScan();
-    };
-  }
-  const origPause=window.refreshPause;
-  if(typeof origPause==='function'){
-    window.refreshPause=function(){
-      origPause();
-      if(NET.mode==='host')lanRenderInvite(UI.inviteBox);
+      if(name==='multi'){
+        lanStartScan();
+        if(ONLINE.on)selectNetwork(true);
+      }
+      else{lanStopScan();stopRoomList();}
     };
   }
 });

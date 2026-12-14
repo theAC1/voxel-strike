@@ -6,7 +6,9 @@ Führe die Befehle im Projektstamm aus. Die Spieltests laden den aktuellen Check
 
 | Befehl | Umfang |
 |---|---|
-| `tools/test/alle.sh` | Alle 26 Testskripte. Unvollständige Ergebnisse, JavaScript-Fehler und fehlgeschlagene Schritte führen zu einem Fehlerstatus. |
+| `tools/test/alle.sh` | Alle 32 Testskripte. Unvollständige Ergebnisse, JavaScript-Fehler und fehlgeschlagene Schritte führen zu einem Fehlerstatus. |
+| `tools/test/alle.sh frontier fundstuecke bauten wildnis` | Fundorte, Grubenlifte, neue Ausrüstung, Türen, Beleuchtung, ältere Welten und Streuner |
+| `tools/test/alle.sh klang musik flugbahn` | Raumklang, Musik und Flugbahnen |
 | `tools/test/alle.sh mobil komfort technik` | Querformat, Gesten, Pausen, Menüführung, Simulationstakt, Sichtfeld und Licht auf allen sechs Blockseiten |
 | `tools/test/alle.sh atlas bestiarium inventar` | Echo-Route, Varianten, Fortschritt, Vergleich und Verbesserungen |
 | `tools/test/alle.sh speicher profil tageslauf` | Spielstände, Einmal-Fortsetzung, ungültige Daten, Profil und Tagesaufgabe |
@@ -55,3 +57,9 @@ Mit derselben Android-Umgebung und OpenSSL prüft `bash tools/test/signatur.sh` 
 3. Sichere eine Expedition mit Kartenmarkierung. Exportiere die Datei über die Android-Dateiauswahl und importiere sie in einen leeren Platz. Prüfe zusätzlich den separaten Profiltransfer.
 4. Prüfe Haptik, Gyroskop, Kameraausschnitt und die Bildrate in einer längeren Partie auf echter Hardware.
 5. Verbinde zwei Geräte im selben WLAN und danach über einen Hotspot. Teste Raumsuche, QR-Code, Rückkehr nach Netzunterbruch und das Beenden eines dedizierten Hosts. Die lokalen Netzwerktests decken Funknetz, Firewall und die Energiesparregeln des Geräteherstellers nicht ab.
+
+## Online-Crossplay
+
+Installiere im Projektstamm die Serverabhängigkeiten mit `npm ci --prefix online --ignore-scripts`. `npm test --prefix online` prüft private und öffentliche Räume, Kapazität, Ping, Rückkehr, Absender und Versionen. Node.js ab 22 wird benötigt.
+
+Baue dann mit `python3 tools/build-web.py` die PC-Datei. Setze wie beim LAN-Test `CHROME` und `PLAYWRIGHT_CORE`. `node tools/test/crossplay.cjs` startet ein lokales Relay und spielt mit zwei Browserprofilen. `WEB_FILE` überschreibt den Pfad zur HTML-Datei, `APK_WEB` kann auf die aus der APK entpackte `assets/www/index.html` zeigen. Standardmässig lädt das Touch-Profil die lokale `index.html`. Die native LAN-Schnittstelle wird simuliert. Für einen bereits gestarteten Testserver setze `RELAY_TEST_URL` auf seine HTTPS-Adresse ohne abschliessenden Schrägstrich. Der Test eröffnet kurz eine öffentliche Arena. Verwende dafür eine eigene Testinstanz.

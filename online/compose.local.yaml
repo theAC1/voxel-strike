@@ -1,0 +1,12 @@
+# Einzelplatz-Test ohne öffentliche Ports, DNS oder Zertifikate.
+services:
+  relay:
+    build: .
+    environment:
+      BIND: 0.0.0.0
+      GAME_FILE: /app/voxel-strike.html
+    ports:
+      - "127.0.0.1:8787:8787"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]

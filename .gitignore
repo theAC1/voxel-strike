@@ -6,3 +6,6 @@ android/.preview/
 *.p12
 *.pfx
 dist/
+
+online/node_modules/
+online/.env

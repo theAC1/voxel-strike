@@ -338,7 +338,7 @@ addMod('waveBanner',(t,w)=>{
 });
 addMod('waveSub',t=>!coreOn()?t:(G.waveState==='inter'
   ?'Bauphase · Angriff in '+Math.max(0,Math.ceil(G.interT))+' s'+(isAuth()&&!isTouchActive()?' · Enter = sofort (+◆)':'')
-  :'Angriff · '+(enemies.length+G.queue.length)+' Gegner übrig'));
+  :'Angriff · '+(waveAlive()+G.queue.length)+' Gegner übrig'));
 
 /* ---------- Netz und Spielstand ---------- */
 on('snap',x=>{

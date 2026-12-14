@@ -14,7 +14,7 @@ function handleReq(k,d,from){
     case 'open':if(Number.isInteger(d.x)&&Number.isInteger(d.y)&&Number.isInteger(d.z))openCrate(d.x,d.y,d.z);break;
     case 'edits':reqEdits(d.l);break;
     case 'pick':{const l=loot.find(q=>q.id===d.id);if(l&&mod('pickOk',true,l,from))emitEv('lootDel',{id:l.id,by:from});break;}
-    case 'shot':if(Array.isArray(d.l)&&d.l.length<=72&&d.l.every(Number.isFinite))emitEv('shot',{l:d.l,by:from});break;
+    case 'shot':if(Array.isArray(d.l)&&d.l.length<=72&&d.l.every(Number.isFinite))emitEv('shot',{l:d.l,by:from,f:has(FLIGHT,d.f)?d.f:undefined});break;
     case 'proj':
       if(PLAYER_PROJ.includes(d.k)&&validVec(d.p)&&validVec(d.v))emitEv('proj',{k:d.k,p:d.p,v:d.v,by:from});
       break;
@@ -54,6 +54,7 @@ function handleEv(k,d){
     case 'lootDel':onLootDel(d);break;
     case 'shot':
       if(d.by===NET.id||!Array.isArray(d.l))break;
+      if(has(FLIGHT,d.f)){replayFlight(d);break;}
       for(let i=0;i+5<d.l.length;i+=6)addTracer(d.l[i],d.l[i+1],d.l[i+2],d.l[i+3],d.l[i+4],d.l[i+5],[1,.9,.5],.03,.07);
       if(d.by===-1){const t=turrets.get(d.ti);if(t)t.flash=.07;if(d.l.length>=3)sfxAt('turret',d.l[0],d.l[1],d.l[2],.8);}
       else if(d.l.length>=3)sfxAt('rifle',d.l[0],d.l[1],d.l[2],.7);
@@ -126,6 +127,8 @@ function startWave(){
   fire('waveStart',G.wave);
   emitEv('banner',{a:'WELLE '+G.wave,b:mod('waveBanner',boss?'Boss-Welle: '+ENEMY[bossOfWave(G.wave)].name+'!':G.queue.length+' Gegner im Anmarsch'+(wv?' · '+wv.name+'-Gegner darunter':''),G.wave),ms:2800,s:'horn',w:1});
 }
+// Beim Rückzug bleiben Gegner im Gewölbe. Sie gehören zu keiner Welle.
+const waveAlive=()=>enemies.reduce((n,e)=>n+(!e.vr&&!e.dead?1:0),0);
 function updateWaves(dt){
   if(NET.headless&&!NET.players.size)return;                          /* Headless-Server wartet, bis mindestens 1 Spieler da ist */
   if(G.waveState==='inter'){
@@ -134,16 +137,22 @@ function updateWaves(dt){
     return;
   }
   if(G.queue.length){
+    // Keine Verstärkung aus der Oberwelt, solange alle in einem Raum kämpfen.
+    const live=frameTargets.filter(t=>!t.dead&&!t.core);
+    if(live.length&&live.every(t=>{
+      const i=inVault(t.x,t.y+.4,t.z)-1;
+      return i>=0&&G.vaults[i]?.a>=0;
+    }))return;
     G.spawnT-=dt;
-    const maxAlive=Math.min(38,(7+G.wave*2)*(1+.4*(playerCount()-1)));
-    if(G.spawnT>0||enemies.length>=maxAlive)return;
+    const maxAlive=Math.min(30,(5+G.wave*1.4)*(1+.4*(playerCount()-1)));
+    if(G.spawnT>0||waveAlive()>=maxAlive)return;
     const t=G.queue[0],D=ENEMY[t],elite=!D.boss&&!D.pack&&G.wave>=rule('eliteFrom')&&runRnd('elite',G.wave,G.queue.length)<mod('eliteChance',Math.min(.2,.04+G.wave*.006));
     const e=spawnEnemyNear(t,elite);
-    G.spawnT=e?Math.max(.25,.8-G.wave*.03):.3;
+    G.spawnT=e?Math.max(.6,1.35-G.wave*.04):.6;
     if(!e)return;
     G.queue.shift();
     if(D.boss){G.bossId=e.id;emitEv('banner',{a:D.name.toUpperCase(),b:'Der Boss ist erschienen',ms:3200,s:'boss'});}
-  }else if(!enemies.length)waveCleared();
+  }else if(!waveAlive())waveCleared();
 }
 function waveCleared(){
   G.waveState='inter';
@@ -200,9 +209,12 @@ function addKillScore(d){
 }
 
 /* ---------- Ablauf ---------- */
-function newRun(seed){
+function newRun(seed,size=EXP_SIZE,wide=true){
+  const layoutChanged=wideVaults!==wide;
+  wideVaults=wide;
+  const resized=resizeWorld(worldSize(G.mode,size));
   resetRunState();
-  if(mod('regen',seed!==worldSeed||edits.size>0||mod('regenWorld',false),seed)){genWorld(seed);markAllDirty();rebuildMinimap();}
+  if(resized||layoutChanged||mod('regen',seed!==worldSeed||edits.size>0||mod('regenWorld',false),seed)){genWorld(seed);markAllDirty();rebuildMinimap();}
   giveStartKit();
   const s=spawnPoint();
   resetPlayer(s[0],s[1],s[2]);

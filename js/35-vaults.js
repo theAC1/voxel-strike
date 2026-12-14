@@ -4,7 +4,7 @@
    Welt       on('gen') baut die Anlagen nach allen anderen Bauten, nur aus dem Seed (eigener Zufallsstrom, nie Math.random). Die Raumliste
               vaults leitet jeder Client selbst ab; sie wird weder gespeichert noch gesendet. Räume liegen zwischen Höhe 3 und 12 ganz im Fels,
               die Hülle aus Gewölbestein (Blöcke 56–61, alle in FIXED_BLOCKS) hält Wasser, Höhlen und Spitzhacken draussen. Innen darf gebaut werden.
-   Räume      combat (Türen zu, zwei Schübe) · trap (Geräte aus 32-devices.js als «Weltgeräte»: Feld w, ohne Energie, ohne Besitzer, nicht abbaubar) ·
+   Räume      combat (ein Trupp, offener Rückweg) · trap (Geräte aus 32-devices.js als «Weltgeräte»: Feld w, ohne Energie, ohne Besitzer, nicht abbaubar) ·
               dark (keine Lampen, Kriecher aus Nischen) · store (zwei Kisten, Automat) · guard (Wächter mit Zusatzfähigkeit je Biom) · treasure (Truhe).
    Ablauf     Nur der Host: vaultAuth() löst Räume aus, lässt Gegner erscheinen und hält die Türen im Sollzustand (Türen = normale Block-Edits).
               Ein Kampf ruht, sobald kein stehender Spieler mehr im Raum ist (Tod, Abgang, am Boden): die Türen öffnen, der Stand bleibt.
@@ -52,9 +52,11 @@ Object.assign(PING_BLOCKS,{[B.VCHEST]:'Gewölbetruhe',[B.VDOOR]:'Gewölbetür'})
 LOOT_RARITY.vault=[0,0,62,38];                                       /* Truhe: nur episch und legendär */
 
 /* n = Gewölbe je Welt · pitch = Rastermass der Räume · keep = Abstand zum Startlager · seen = ab hier gilt ein Eingang als gesehen */
+// Vor dem Ausbau gespeicherte Welten behalten Grundriss, Fallen und Blockindizes.
+let wideVaults=true;
 const VCFG={n:4,pitch:15,keep:45,maxQ:36,seen:26,spike:8,mineR:3.5,mineDmg:55,chestR:7,poolR:2.1,poolT:9};
 const VDIR=[[1,0],[0,1],[-1,0],[0,-1]];                              /* wie DEV_DIR: Index = Blickrichtung eines Geräts */
-/* h = halbe Innenmasse von–bis · H = Raumhöhe · fight = Türen schliessen bis alle Gegner tot sind */
+/* h = halbe Innenmasse von–bis · H = Raumhöhe · fight = der Weg nach vorn schliesst sich bis zum Sieg */
 const VKIND={
   combat:  {name:'Kampfraum',    h:[4,5],H:5,css:'#ff6a5a',fight:true},
   trap:    {name:'Fallenraum',   h:[4,5],H:4,css:'#ffb04a'},
@@ -67,7 +69,7 @@ const VKIND={
 const VGUARD={
   [BIOME.SWAMP]: {k:'pool',  name:'Sumpfwächter', info:'hinterlässt Giftpfützen',cd:3.2},
   [BIOME.ASH]:   {k:'ember', name:'Glutwächter',  info:'wirft Glutbrocken',cd:5},
-  [BIOME.SHROOM]:{k:'brood', name:'Sporenwächter',info:'ruft Kriecher',cd:9},
+  [BIOME.SHROOM]:{k:'brood', name:'Sporenwächter',info:'ruft Kriecher',cd:18},
   [BIOME.DESERT]:{k:'burrow',name:'Dünenwächter', info:'gräbt sich ein und taucht neben dir auf',cd:7},
   [BIOME.SNOW]:  {k:'frost', name:'Frostwächter', info:'Frostpuls',cd:6},
   [BIOME.AUTUMN]:{k:'charge',name:'Laubwächter',  info:'stürmt in gerader Linie',cd:6}
@@ -149,7 +151,7 @@ function vaultPath(rnd,i0,j0,n){
 }
 /* Höhe des Geländes ohne Wasser und Eis, nach oben bei 14 gedeckelt (darüber liegen die Höhlen, darunter ist der Fels dicht) */
 function vaultTop(x,z){
-  let y=14;
+  let y=SEA+1;
   for(;y>0;y--){const t=blocks[x+z*WX+y*WX*WZ];if(t&&t!==B.WATER&&t!==B.ICE)break;}
   return y;
 }
@@ -164,7 +166,7 @@ function vaultNatural(x,z){
 /* Platz und Grundriss für ein Gewölbe suchen, dessen Eingang im Biom bio liegt (any = irgendwo). Liefert die Raumliste oder null.
    Gelesen wird nur weiter als VCFG.keep vom Lager entfernt – dort sind die Welten aller Modi gleich. */
 function vaultPlan(rnd,bio,camp,any){
-  const C=VCFG,seeds=any?[]:biomeSeeds.filter(p=>p[2]===bio),mx0=WX/2,mz0=WZ/2;
+  const C=VCFG,pitch=wideVaults?17:C.pitch,width=wideVaults?2:1,seeds=any?[]:biomeSeeds.filter(p=>p[2]===bio),mx0=WX/2,mz0=WZ/2;
   if(!any&&!seeds.length)return null;
   const far=(x,z,r)=>Math.hypot(x-camp.bx,z-camp.bz)>=C.keep+r&&Math.hypot(x-mx0,z-mz0)>=C.keep+r;
   for(let tries=0,max=any?500:170;tries<max;tries++){
@@ -174,17 +176,17 @@ function vaultPlan(rnd,bio,camp,any){
     const d=VDIR[(rnd()*4)|0],n=5+((rnd()*3)|0),side=(rnd()*3)|0,pp=[-d[1],d[0]];
     if(mx<24||mz<24||mx>WX-25||mz>WZ-25||(!any&&biomeMap[mx+mz*WX]!==bio)||!far(mx,mz,8))continue;
     const g=groundFeet(mx,mz);
-    if(g<SEA+3||g>30)continue;
-    const kinds=vaultKinds(rnd,n),hs=kinds.map(k=>{const h=VKIND[k].h,w=h[1]-h[0]+1;return [h[0]+((rnd()*w)|0),h[0]+((rnd()*w)|0)];});
+    if(g<SEA+3||g>SEA+17)continue;
+    const kinds=vaultKinds(rnd,n),hs=kinds.map(k=>{const h=VKIND[k].h,w=h[1]-h[0]+1;const base=wideVaults&&VKIND[k].fight?6:h[0];return [base+((rnd()*w)|0),base+((rnd()*w)|0)];});
     const i0=d[0]>0?2:(d[0]<0?0:side),j0=d[1]>0?2:(d[1]<0?0:side),path=vaultPath(rnd,i0,j0,n);
     if(!path)continue;
     /* Türöffnung des ersten Raums: von der gewünschten Mündung aus die geschätzte Treppenlänge zurück */
-    const sx=mx-d[0]*(g-3),sz=mz-d[1]*(g-3),h0=d[0]?hs[0][0]:hs[0][1];
-    const ox=sx-d[0]*(h0+1)-7-C.pitch*i0,oz=sz-d[1]*(h0+1)-7-C.pitch*j0;
+    const sx=mx-d[0]*(g-3-(SEA-13)),sz=mz-d[1]*(g-3-(SEA-13)),h0=d[0]?hs[0][0]:hs[0][1];
+    const ox=sx-d[0]*(h0+1)-7-pitch*i0,oz=sz-d[1]*(h0+1)-7-pitch*j0;
     const rooms=[];
     let ok=true;
     for(let r=0;r<n&&ok;r++){
-      const k=kinds[r],hx=hs[r][0],hz=hs[r][1],X=ox+7+C.pitch*path[r][0],Z=oz+7+C.pitch*path[r][1];
+      const k=kinds[r],hx=hs[r][0],hz=hs[r][1],X=ox+7+pitch*path[r][0],Z=oz+7+pitch*path[r][1];
       if(X-hx<8||Z-hz<8||X+hx>WX-9||Z+hz>WZ-9||!far(X,Z,9))ok=false;
       rooms.push({i:r,k,cx:X,cz:Z,hx,hz,H:VKIND[k].H,x0:X-hx,x1:X+hx,z0:Z-hz,z1:Z+hz,y0:0,y1:0,nd:0,doors:[]});
     }
@@ -198,17 +200,17 @@ function vaultPlan(rnd,bio,camp,any){
       if(r<n-1)R.doors.push(door(R,[Math.sign(rooms[r+1].cx-R.cx),Math.sign(rooms[r+1].cz-R.cz)]));
     }
     for(let r=0;r<n-1;r++){
-      const a=rooms[r].doors[1],b=rooms[r+1].doors[0],u=a.u,w0=Math.abs(u[1]),w1=Math.abs(u[0]);
+      const a=rooms[r].doors[1],b=rooms[r+1].doors[0],u=a.u,w0=width*Math.abs(u[1]),w1=width*Math.abs(u[0]);
       cors.push({r,u,ax:a.x,az:a.z,len:Math.abs(b.x-a.x)+Math.abs(b.z-a.z),
         x0:Math.min(a.x,b.x)-w0,x1:Math.max(a.x,b.x)+w0,z0:Math.min(a.z,b.z)-w1,z1:Math.max(a.z,b.z)+w1});
     }
     /* Fels über den Räumen: die Hülle reicht bis fy+7 und darf nirgends aus dem Gelände ragen */
-    let low=14;
+    let low=SEA+1;
     const scan=(x0,z0,x1,z1)=>{for(let z=z0;z<=z1&&low>=10;z++)for(let x=x0;x<=x1;x++){const t=vaultTop(x,z);if(t<low){low=t;if(low<10)return;}}};
     for(const R of rooms)scan(R.x0-1,R.z0-1,R.x1+1,R.z1+1);
     for(const c of cors)scan(c.x0-w01(c.u,1),c.z0-w01(c.u,0),c.x1+w01(c.u,1),c.z1+w01(c.u,0));
     if(low<10)continue;
-    const fy=Math.min(5,low-7);
+    const fy=Math.min(SEA-8,low-7);
     /* Treppe: vom ersten Raum nach aussen, je Schritt eine Stufe höher, bis sie das Gelände erreicht */
     let Q=0,f=0;
     for(let q=1;q<=C.maxQ;q++){
@@ -234,13 +236,17 @@ function vaultPlan(rnd,bio,camp,any){
     const bb=[1e9,1e9,-1e9,-1e9],grow=(x,z)=>{bb[0]=Math.min(bb[0],x);bb[1]=Math.min(bb[1],z);bb[2]=Math.max(bb[2],x);bb[3]=Math.max(bb[3],z);};
     for(const R of rooms){grow(R.x0-1,R.z0-1);grow(R.x1+1,R.z1+1);}
     for(const s of [-4,4]){grow(sx+pp[0]*s,sz+pp[1]*s);grow(sx+d[0]*(Q+5)+pp[0]*s,sz+d[1]*(Q+5)+pp[1]*s);}
+    if(FRONTIER.mines.some(m=>m.x>=bb[0]-8&&m.x<=bb[2]+8&&m.z>=bb[1]-8&&m.z<=bb[3]+8))continue;
     if(vaults.some(o=>bb[0]<o.bb[2]+6&&bb[2]>o.bb[0]-6&&bb[1]<o.bb[3]+6&&bb[3]>o.bb[1]-6))continue;
     /* fertig: Höhen, Türzellen, Wegpunkte */
     const V={n:vaults.length,bio:any?biomeMap[ex+ez*WX]:bio,fy,d,rooms,cors,st:{x:sx,z:sz,Q},f,ent:[ex+.5,f,ez+.5],bb,ytop:f+5,
       nodes:[[ex+.5,f,ez+.5],[sx+d[0]+.5,fy+1,sz+d[1]+.5]],traps:[],flames:[],niches:[],chest:-1,gt:rnd()<.5?'brute':'shield'};
     for(const R of rooms){
       R.y0=fy+1;R.y1=fy+R.H;
-      for(const D of R.doors)for(let s=-1;s<=1;s++)for(let y=fy+1;y<=fy+3;y++)D.cells.push(bIdx(D.x-D.u[1]*s,y,D.z+D.u[0]*s));
+      for(const D of R.doors){
+        const w=!R.i&&D===R.doors[0]?1:width;
+        for(let s=-w;s<=w;s++)for(let y=fy+1;y<=fy+3;y++)D.cells.push(bIdx(D.x-D.u[1]*s,y,D.z+D.u[0]*s));
+      }
       V.nodes.push([R.doors[0].x+.5,fy+1,R.doors[0].z+.5],[R.cx+.5,fy+1,R.cz+.5]);
       R.nd=V.nodes.length-1;
       if(R.doors[1])V.nodes.push([R.doors[1].x+.5,fy+1,R.doors[1].z+.5]);
@@ -260,11 +266,11 @@ function vaultFoot(x,y,z){for(let yy=y-1,k=0;yy>0&&k<12&&!solid(x,yy,z);yy--,k++
 function vaultBuild(V,rnd){
   const fy=V.fy,d=V.d,pp=[-d[1],d[0]],S=V.st,f=V.f;
   for(const R of V.rooms)vaultBox(R.x0,R.y0,R.z0,R.x1,R.y1,R.z1);
-  /* Gänge: Röhre 3×3 von Türöffnung zu Türöffnung (ohne Stirnwände) */
+  const wall=wideVaults?3:2;
   for(const c of V.cors){
     const u=c.u,q=[-u[1],u[0]];
-    for(let t=0;t<=c.len;t++)for(let s=-2;s<=2;s++)for(let y=fy;y<=fy+4;y++)
-      gset(c.ax+u[0]*t+q[0]*s,y,c.az+u[1]*t+q[1]*s,Math.abs(s)===2||y===fy||y===fy+4?B.VAULT:B.AIR);
+    for(let t=0;t<=c.len;t++)for(let s=-wall;s<=wall;s++)for(let y=fy;y<=fy+4;y++)
+      gset(c.ax+u[0]*t+q[0]*s,y,c.az+u[1]*t+q[1]*s,Math.abs(s)===wall||y===fy||y===fy+4?B.VAULT:B.AIR);
     const A=V.rooms[c.r].k,Bk=V.rooms[c.r+1].k;
     if(c.len>=5&&A!=='dark'&&Bk!=='dark')gset(c.ax+u[0]*(c.len>>1),fy+4,c.az+u[1]*(c.len>>1),B.VLAMP);
   }
@@ -340,12 +346,13 @@ const VFURN={
   },
   /* Dunkler Gang: der Raum ist bis auf zwei Stollen und die Mitte zugemauert; in den Wänden sitzen Nischen */
   dark(V,R){
+    const w=wideVaults?2:1;
     for(let y=R.y0;y<=R.y1;y++)for(let z=R.z0;z<=R.z1;z++)for(let x=R.x0;x<=R.x1;x++)
-      gset(x,y,z,Math.abs(x-R.cx)<=1&&Math.abs(z-R.cz)<=1?B.AIR:B.VAULT);
+      gset(x,y,z,Math.abs(x-R.cx)<=w&&Math.abs(z-R.cz)<=w?B.AIR:B.VAULT);
     R.doors.forEach((D,k)=>{
       const u=D.u,h=u[0]?R.hx:R.hz,na=k?4:3;
-      for(let a=2;a<=h;a++)for(let s=-1;s<=1;s++)for(let y=R.y0;y<=R.y1;y++)gset(R.cx+u[0]*a-u[1]*s,y,R.cz+u[1]*a+u[0]*s,B.AIR);
-      for(const s of [-2,2]){
+      for(let a=w+1;a<=h;a++)for(let s=-w;s<=w;s++)for(let y=R.y0;y<=R.y1;y++)gset(R.cx+u[0]*a-u[1]*s,y,R.cz+u[1]*a+u[0]*s,B.AIR);
+      for(const s of [-w-1,w+1]){
         const x=R.cx+u[0]*na-u[1]*s,z=R.cz+u[1]*na+u[0]*s;
         gset(x,R.y0,z,B.AIR);gset(x,R.y0+1,z,B.AIR);
         V.niches.push([R.i,x+.5,R.y0,z+.5]);
@@ -413,7 +420,7 @@ function vaultSpawn(V,R,type,elite,tag,at){
   const D=ENEMY[type],sc=elite?1.32:1.1;
   for(let k=0;k<28;k++){
     const x=at&&k<1?at[0]:R.x0+.6+Math.random()*(R.x1-R.x0-.2),z=at&&k<1?at[1]:R.z0+.6+Math.random()*(R.z1-R.z0-.2),y=R.y0;
-    if(overlaps(x,y,z,D.hw*sc,D.hh*sc)||(k<18&&!at&&frameTargets.some(q=>!q.dead&&!q.core&&Math.hypot(q.x-x,q.z-z)<3.5)))continue;
+    if(overlaps(x,y,z,D.hw*sc,D.hh*sc)||(frameTargets.some(q=>!q.dead&&!q.core&&Math.abs(q.y-y)<4&&Math.hypot(q.x-x,q.z-z)<4.5)||enemies.some(e=>!e.dead&&Math.hypot(e.x-x,e.y-y,e.z-z)<1.8)))continue;
     const e=makeEnemy(type,x,y,z,!!elite,(BIOMES[V.bio]||BIOMES[0]).variant||0);
     e.vr=tag;e.vv=V.n+1;e.vw=vaultNode(V,x,y,z);
     enemies.push(e);
@@ -422,15 +429,12 @@ function vaultSpawn(V,R,type,elite,tag,at){
   }
   return null;
 }
-/* Schub b (0, 1) eines Kampfraums: wächst mit der Tiefe des Raums, der Welle und der Spielerzahl */
-function vaultBatch(V,R,b){
-  const pool=['walker','runner','spitter','crawler','shield','phantom'].filter(t=>ENEMY[t].from<=G.wave+3),out=[];
-  let budget=(4+R.i*1.1+G.wave*.45+b*1.5)*(1+.5*(playerCount()-1));
-  while(budget>0&&out.length<14){
-    const t=pickRandom(pool),k=ENEMY[t].pack||1;
-    for(let i=0;i<k;i++)out.push(t);
-    budget-=ENEMY[t].cost*k;
-  }
+/* Ein Trupp pro Raum, keine zweite Welle im Rücken. */
+function vaultBatch(){
+  const pool=['walker','runner','spitter','shield'].filter(t=>ENEMY[t].from<=G.wave+2);
+  const out=['walker','crawler'];
+  const n=Math.min(6,2+playerCount());
+  while(out.length<n)out.push(pickRandom(pool));
   return out;
 }
 function vaultSay(i,r,s){emitEv('vroom',{v:i,r,s});}
@@ -440,33 +444,39 @@ function vaultFight(i,r){
   vaultSay(i,r,1);
 }
 function vaultSpawnBatch(V,S,R,tag){
-  const b=S.bs[R.i]++;
+  S.bs[R.i]++;
   if(R.k==='guard'){
     if(VT.gd.some(e=>e.vg===V.n+1))return;
     const e=vaultSpawn(V,R,V.gt,true,tag,[R.cx+.5,R.cz+.5]);
     if(!e){S.bs[R.i]--;return;}
     e.vg=V.n+1;e.va=3;e.vc=0;
-    e.hp=e.maxHp=e.hp*1.5*(1+.5*(playerCount()-1));
+    e.hp=e.maxHp=e.hp*1.08*(1+.4*(playerCount()-1));
     VT.gd.push(e);
     vaultSay(V.n,R.i,4);
     return;
   }
-  for(const t of vaultBatch(V,R,b))vaultSpawn(V,R,t,false,tag);
+  let placed=0;
+  for(const t of vaultBatch())if(vaultSpawn(V,R,t,false,tag))placed++;
+  if(!placed)S.bs[R.i]--;
 }
-/* Kriecher aus den Nischen des dunklen Gangs: einmal je Gewölbe, in zwei Wellen */
+/* Kriecher aus den Nischen des dunklen Gangs: einmal je Raum */
 function vaultAmbush(V,r){
   const seed=worldSeed,go=()=>{
     if(worldSeed!==seed||vaults[V.n]!==V||G.over)return;
+    if(!frameTargets.some(p=>!p.dead&&vaultRoomAt(V,p.x,p.y+.4,p.z)===r))return;
+    let count=0;
     for(const nc of V.niches){
+      if(count>=Math.min(4,1+playerCount()))break;
+      if(frameTargets.some(p=>!p.dead&&Math.hypot(nc[1]-p.x,nc[3]-p.z)<3))continue;
       if(nc[0]!==r||overlaps(nc[1],nc[2],nc[3],.33,.65))continue;
       const e=makeEnemy('crawler',nc[1],nc[2],nc[3],false,(BIOMES[V.bio]||BIOMES[0]).variant||0);
-      e.vv=V.n+1;e.vw=vaultNode(V,e.x,e.y,e.z);
+      count++;e.vr=V.n*8+r+1;e.vv=V.n+1;e.vw=vaultNode(V,e.x,e.y,e.z);
       enemies.push(e);
       emitEv('fx',{k:'spawn',x:r2(e.x),y:r2(e.y+.3),z:r2(e.z)});
     }
     emitEv('fx',{k:'screech',x:r2(V.rooms[r].cx+.5),y:V.fy+2,z:r2(V.rooms[r].cz+.5)});
   };
-  timers.push({t:.7,fn:go});timers.push({t:3.4,fn:go});
+  timers.push({t:1.2,fn:go});
 }
 /* Zusatzfähigkeit des Wächters */
 function vaultGuardAct(V,e,dt,pl){
@@ -495,10 +505,10 @@ function vaultGuardAct(V,e,dt,pl){
       break;
     case 'brood':{
       const tag=V.n*8+R.i+1;
-      if((VT.tags.get(tag)||0)>6){e.va=2;break;}
+      if((VT.tags.get(tag)||0)>1){e.va=6;break;}
       e.atk=1;
       emitEv('fx',{k:'screech',x:r2(e.x),y:r2(e.y),z:r2(e.z)});
-      for(let i=0;i<2+playerCount();i++)vaultSpawn(V,R,'crawler',false,tag);
+      for(let i=0;i<Math.min(2,playerCount());i++)vaultSpawn(V,R,'crawler',false,tag);
       break;
     }
     case 'burrow':{
@@ -531,16 +541,16 @@ function vaultCellBusy(i,pl){
   for(const e of enemies)if(!e.dead&&boxHitsCell(e.x,e.y,e.z,e.hw,e.hh,p[0],p[1],p[2]))return true;
   return false;
 }
-/* Türen in den Sollzustand bringen: zu ist der laufende Kampfraum und die Schatzkammer vor dem Sieg über den Wächter.
+/* Im Kampf schliesst sich die vordere Tür. Die Schatzkammer bleibt bis zum Sieg über den Wächter zu.
    Läuft dauernd – so öffnet sich auch nach dem Laden mitten im Kampf oder nach einem Abbruch alles wieder von selbst. */
 function vaultDoors(pl){
   const l=[];
   vaults.forEach((V,i)=>{
     const S=G.vaults[i],last=V.rooms.length-1;
     for(const R of V.rooms){
-      const shut=S.a===R.i||(R.i===last&&!vaultDone(S,vaultGuardRoom(V)));
+      // Nur der Weg vorwärts schliesst sich. Rückzug bleibt jederzeit möglich.
       for(const D of R.doors){
-        if(R.i===last&&D!==R.doors[0])continue;
+        const shut=(S.a===R.i&&D===R.doors[1])||(R.i===last&&!vaultDone(S,vaultGuardRoom(V)));
         let n=l.length;
         for(const c of D.cells){
           const t=blocks[c];
@@ -576,12 +586,12 @@ function vaultAuth(dt){
         }else if(p.x>R.x0+1.6&&p.x<R.x1-.6&&p.z>R.z0+1.6&&p.z<R.z1-.6){vaultFight(i,p.r);break;}
       }
     }else{
-      const r=S.a,R=V.rooms[r],tag=i*8+r+1,alive=VT.tags.get(tag)||0,need=R.k==='guard'?1:2;
+      const r=S.a,R=V.rooms[r],tag=i*8+r+1,alive=VT.tags.get(tag)||0,need=1;
       S.out=here.some(p=>p.ok&&p.r===r)?0:S.out+dt;
       S.t-=dt;S.t2+=dt;
       if(S.out>.6){S.a=-1;vaultSay(i,r,3);}                            /* niemand mehr im Raum: der Kampf ruht, die Türen öffnen */
       else if(S.bs[r]<need){
-        if(S.t<=0&&(S.bs[r]===0||alive<=1||S.t2>28)){vaultSpawnBatch(V,S,R,tag);S.t=1;S.t2=0;}
+        if(S.t<=0&&S.out===0){vaultSpawnBatch(V,S,R,tag);S.t=1;S.t2=0;}
       }else if(alive===0&&S.t<=0){
         S.c|=1<<r;S.a=-1;
         vaultSay(i,r,2);
@@ -589,8 +599,8 @@ function vaultAuth(dt){
     }
     for(const e of VT.gd){
       if(e.vg!==i+1)continue;
-      vaultGuardAct(V,e,dt,pl);
       const gr=vaultGuardRoom(V),fight=S.a===gr;
+      if(fight&&S.out===0)vaultGuardAct(V,e,dt,pl);
       if(fight&&!G.bossId)G.bossId=e.id;                               /* Lebensbalken oben: wie ein Boss */
       else if(!fight&&G.bossId===e.id)G.bossId=0;
     }
@@ -625,6 +635,18 @@ function vaultWay(e,V,j){
 /* Wegpunkt erreicht? Gegner halten von ihrem Ziel Abstand (groundMove) und holen in Reichweite zum Schlag aus – vorher gilt der Punkt als erreicht */
 const vaultNear=(e,n)=>Math.hypot(n[0]-e.x,n[2]-e.z)<e.hw+Math.max(1.25,ENEMY[e.type].reach-.2);
 addMod('target',(t,e)=>{
+  if(e.vr){
+    const V=vaults[(e.vr-1)>>3],r=(e.vr-1)&7;
+    if(!V)return null;
+    // Im Koop zählt der nächste Spieler im Raum, niemals ein Gast hinter der Tür.
+    let best=Infinity;t=null;
+    for(const p of frameTargets){
+      if(p.dead||p.core||vaultRoomAt(V,p.x,p.y+.4,p.z)!==r)continue;
+      const d=Math.hypot(e.x-p.x,e.z-p.z);
+      if(d<best){best=d;t=p;}
+    }
+    return t;
+  }
   if(!t||!vaults.length)return t;
   const ve=inVault(e.x,e.y+.4,e.z),vt=t.core?0:inVault(t.x,t.y+.4,t.z);
   if(!ve&&!vt){e.vv=e.vr||e.vg?e.vv:0;return t;}
@@ -657,7 +679,7 @@ function vaultSpot(V,R,D){
   }
   return null;
 }
-/* Wellengegner für Spieler unter Tage: am Treppenfuss und im letzten offenen Raum; im verschlossenen Kampfraum bei den Spielern.
+/* Wellengegner für Spieler unter Tage: am Treppenfuss und im letzten offenen Raum. Laufende Kämpfe bleiben frei.
    Bosse passen nicht durch die Gänge und warten am Eingang. In der Kernverteidigung hat der Reaktor schon entschieden (v). */
 addMod('spawnSpot',(v,type,ts)=>{
   if(v||!vaults.length||!Array.isArray(ts)||!ts.length||!has(ENEMY,type))return v;
@@ -665,10 +687,9 @@ addMod('spawnSpot',(v,type,ts)=>{
   if(!vn)return v;
   const V=vaults[vn-1],S=G.vaults[vn-1],D=ENEMY[type];
   if(!S||D.boss)return [V.ent[0],V.ent[1]+(D.fly?6:0),V.ent[2]];
-  const rp=t.vw?-1:vaultRoomAt(V,t.x,t.y+.4,t.z);
-  if(S.a>=0&&rp===S.a)return vaultSpot(V,V.rooms[rp],D)||[V.rooms[rp].cx+.5,V.rooms[rp].y0,V.rooms[rp].cz+.5];
-  let fr=S.a>=0?S.a-1:V.rooms.length-1;                               /* letzter offener Raum: vor dem ersten ungelösten Kampf ist Schluss */
-  if(S.a<0)for(const R of V.rooms)if(VKIND[R.k].fight&&!vaultDone(S,R.i)){fr=R.i-1;break;}
+  if(S.a>=0)return [V.ent[0],V.ent[1]+(D.fly?6:0),V.ent[2]];
+  let fr=V.rooms.length-1;                               /* letzter offener Raum: vor dem ersten ungelösten Kampf ist Schluss */
+  for(const R of V.rooms)if(VKIND[R.k].fight&&!vaultDone(S,R.i)){fr=R.i-1;break;}
   if(fr===V.rooms.length-1&&!vaultDone(S,vaultGuardRoom(V)))fr--;
   const p=fr>=0&&V.rooms[fr].k!=='dark'&&Math.random()<.5?vaultSpot(V,V.rooms[fr],D):null;
   if(p)return p;
@@ -719,7 +740,7 @@ EV.vroom=d=>{
   const V=vaults[d.v],R=V&&V.rooms[d.r];
   if(!Number.isInteger(d.v)||!Number.isInteger(d.r)||!R)return;
   const x=R.cx+.5,y=R.y0+1,z=R.cz+.5,near=inVault(P.x,P.y+.4,P.z)===d.v+1;
-  if(d.s===1){sfxAt('vtDoor',x,y,z,1.4);if(near)showBanner(R.k==='guard'?'WÄCHTERRAUM':'KAMPFRAUM','Die Türen schliessen sich',2200);}
+  if(d.s===1){sfxAt('vtDoor',x,y,z,1.4);if(near)showBanner(R.k==='guard'?'WÄCHTERRAUM':'KAMPFRAUM','Gold markiert den offenen Rückweg',2200);}
   else if(d.s===2){
     sfxAt('clear',x,y,z,1.2);burst(x,y+1,z,[.5,1,.85],18,5,null,{em:1,grav:2});
     if(near)showBanner(R.k==='guard'?'WÄCHTER BESIEGT':'RAUM GERÄUMT',R.k==='guard'?'Die Schatzkammer steht offen':'Die Türen öffnen sich',2600);
@@ -820,7 +841,7 @@ addMod('env',env=>{
   const F=[.010,.014,.020];
   env.fog=v3mix(env.fog,F,k);env.hor=v3mix(env.hor,F,k);env.zen=v3mix(env.zen,F,k);
   env.fogNear=lerp(env.fogNear,7,k);env.fogFar=lerp(env.fogFar,52,k);
-  env.amb=v3mix(env.amb,[.050,.058,.072],k);
+  env.amb=v3mix(env.amb,[.105,.122,.15],k);
   env.lightCol=env.lightCol.map(c=>c*(1-k));env.sunC=env.sunC.map(c=>c*(1-k));
   env.cloud*=1-k;env.night*=1-k;
   return env;
@@ -932,6 +953,17 @@ on('hudSlow',()=>{
   if(V&&V.rooms[VT.room])VT.hud.lastChild.style.color=VKIND[V.rooms[VT.room].k].css;
 });
 on('draw',far=>{
+  const V=vaults[VT.in-1];
+  if(V)for(const R of V.rooms){
+    const D=R.doors[0],[dx,dz]=D.u;
+    if(camDist(D.x,R.y0,D.z)>32||blocks[D.cells[0]]===B.VDOOR)continue;
+    const gold=[1,.53,.09],w=R.i&&wideVaults?2.58:1.58;
+    mBegin(batOpaque,D.x+.5-dx*.56,R.y0,D.z+.5-dz*.56,Math.atan2(-dx,-dz),1,0);
+    for(const side of [-1,1]){
+      mBox(side*w,1.55,0,.11,2.9,.07,gold,0,.91);
+      for(const y of [3.13,3.46])mSeg(side*.49,y,0,0,y+.25,0,.105,gold,1);
+    }
+  }
   for(const q of VT.pools){
     if(camDist(q.x,q.y,q.z)>far)continue;
     const f=Math.min(1,q.t/1.5)*(.8+.2*Math.sin(time*3+q.x)),r=VCFG.poolR*1.7;

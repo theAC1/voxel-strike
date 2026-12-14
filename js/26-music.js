@@ -1,7 +1,7 @@
 'use strict';
 /* ---------------- Dynamische Musik (Issue #5) ----------------
    Vollständig erzeugt, keine Dateien. Eine Kennzahl steuert alles: die Spannung (0 bis 1). Sie gleitet über etwa 3 s
-   zum Zielwert der Spiellage (musGoal). Vier Spuren kommen nacheinander dazu: Fläche (immer), Bass ab 0,3,
+   zum Zielwert der Spiellage (musGoal). Die Fläche trägt in Ruhe ein leises Glockenmotiv. Dazu kommen Bass ab 0,3,
    Schlagwerk ab 0,5, Melodie ab 0,7; unter 30 % Leben zusätzlich ein Herzschlag. Biom und Tageszeit färben
    (MUS_BIOME), übernommen wird beides am Taktanfang.
 
@@ -11,8 +11,8 @@
    Geplant wird nur, wenn der AudioContext läuft und der Regler über 0 steht. Jede Stimme gibt ihre Knoten bei
    'ended' wieder frei; mehr als MUS_MAXV Stimmen gleichzeitig werden nicht geplant.
    musicDebug() liefert den Zustand für das Prüfskript (tools/test/musik.js). */
-const MUS_MAXV=12,MUS_LOOK=.12,MUS_TAU=1,MUS_LP_OPEN=16000,MUS_LP_PAUSE=700;
-const MUS_DET=[-7,6,-4,8];            /* Verstimmung der vier Sägezahn-Stimmen der Fläche in Cent */
+const MUS_MAXV=12,MUS_LOOK=.12,MUS_TAU=1,MUS_LP_OPEN=16000,MUS_LP_PAUSE=390;
+const MUS_DET=[-7,6,-4,8];            /* Verstimmung der vier Stimmen der Fläche in Cent */
 /* Je Biom (Reihenfolge wie BIOMES): root = Grundton (MIDI) · sc = Tonleiter in Halbtönen · bpm = Tempo
    prog = Stufenfolge, je zwei Takte · open = leere Quinten statt Terzschichtung · po = Fläche und Melodie höher
    thin = Fläche und Bass leiser (dünner Klang) */
@@ -26,7 +26,15 @@ const MUS_BIOME=[
   {root:51,sc:[0,2,4,6,8,10],bpm:100,prog:[0,1,2,1]},                   /* Pilzwald: Ganzton */
   {root:45,sc:[0,2,3,5,7,9,10],bpm:94,prog:[0,3,0,6]}                   /* Herbstwald: dorisch */
 ];
-const MUS_ARP8=[0,1,2,3,2,1,2,-1],MUS_ARP16=[0,1,2,3,2,1,0,1,2,3,2,3,2,1,0,-1];     /* gebrochene Akkorde, -1 = Atempause */
+/* Ruf und Antwort über vier Takte. Die Zahlen sind Akkordtöne, -1 lässt Platz.
+   Die zweite Takthälfte variiert den Anfang, im vierten Takt bleibt ein Auftakt. */
+const MUS_LEAD=[
+  [0,-1,2,1,3,-1,2,-1],
+  [1,2,-1,0,-1,1,2,-1],
+  [0,-1,2,1,3,2,-1,1],
+  [2,1,0,-1,-1,-1,0,2]
+];
+const MUS_BASS=[[0,3,6,8,11,14],[0,3,6,8,10,13,15]];
 const mu={ac:null,duck:null,lp:null,bus:null,padLP:null,padG:null,bassLP:null,hatF:null,snF:null,nz:null,pad:null,padEnd:0,
   tens:.1,goal:.1,calcT:0,heart:false,cut:0,pg:-1,biome:0,night:false,bpm:96,sd:.15,bar:-1,step:0,next:0,chord:[48,52,55,60],
   vo:[],live:0,n:0,peak:0,skipped:0,log:[],bars:[],busGoal:-1,lpGoal:-1,duckT:0,cb:false,lvl:1,boss:0};
@@ -81,7 +89,10 @@ function musGraph(){
 function musMix(t){
   const pz=state==='paused',bus=document.visibilityState==='hidden'?0:(pz?.5:1),lp=pz?MUS_LP_PAUSE:MUS_LP_OPEN;
   if(bus!==mu.busGoal){mu.busGoal=bus;mu.bus.gain.setTargetAtTime(bus,t,.08);}
-  if(lp!==mu.lpGoal){mu.lpGoal=lp;mu.lp.frequency.setTargetAtTime(lp,t,.1);}
+  if(lp!==mu.lpGoal){
+    mu.lpGoal=lp;mu.lp.frequency.setTargetAtTime(lp,t,.1);
+    mu.lp.Q.setTargetAtTime(pz?-10:0,t,.1);     /* auch den Bass in der Pause zurücknehmen */
+  }
 }
 /* Wie viele Stimmen klingen irgendwann zwischen t0 und t1? Geplant wird in zeitlicher Folge, darum ist das beim Start einer Stimme genau */
 function musCount(t0,t1){
@@ -129,13 +140,28 @@ function musBar(t){
   if(!mu.pad){
     mu.pad=mu.chord.map((m,i)=>{
       const o=AC.createOscillator();
-      o.type='sawtooth';o.detune.value=MUS_DET[i];o.frequency.value=musHz(o._m=m+po);
+      o.type=i===0||i===2?'triangle':'sawtooth';o.detune.value=MUS_DET[i];o.frequency.value=musHz(o._m=m+po);
       o.connect(mu.padLP);o.start(t);mu.live++;
       return o;
     });
   }else mu.pad.forEach((o,i)=>{const m=mu.chord[i]+po;if(o._m!==m)o.frequency.setTargetAtTime(musHz(o._m=m),t,.07);});
   mu.bars.push({n:mu.bar,t,bi:mu.biome,night:mu.night,bpm:mu.bpm,ch:mu.chord[0],pad:mu.chord[0]+po});
   if(mu.bars.length>12)mu.bars.shift();
+}
+/* Die Intervalle des Fundsignals (Grundton, Quinte, None, Dezime)
+   an die jeweilige Skala anpassen, im Folgetakt leise abwärts antworten. */
+function musChimes(st,t,b){
+  const slot=mu.bar&3,reply=slot===1;
+  if(slot>1||mu.tens>=.4)return;
+  const k=reply?[4,10,13].indexOf(st):[0,5,8,11].indexOf(st);
+  if(k<0)return;
+  const fifth=b.sc.findIndex(x=>x>=6);
+  const d=b.prog[(mu.bar>>1)%b.prog.length],n=b.sc.length;
+  const degree=d+[0,fifth,n+1,n+2][reply?2-k:k];
+  const m=b.root+12+b.sc[degree%n]+12*Math.floor(degree/n);
+  const level=(reply?.038:.056)*(1-musLv(.3))*(mu.night?.68:1);
+  musOsc('chime','sine',m,t,mu.sd*5,level,.018,mu.duck);
+  if(!reply)musOsc('chime','sine',m+12,t,mu.sd*1.6,level*.2,.009,mu.duck);
 }
 /* Ein Sechzehntel planen (st = 0..15 im Takt) */
 function musStep(st,t){
@@ -146,15 +172,20 @@ function musStep(st,t){
     if(pg!==mu.pg)mu.padG.gain.setTargetAtTime(mu.pg=pg,t,.5);
   }
   const lb=musLv(.3),ld=musLv(.5),lm=musLv(.7);
-  if(lb>0&&!(st&1))musOsc('bass','sawtooth',c[0]-12,t,sd*1.6,(st&3?.34:.44)*lb*thin,.008,mu.bassLP);
+  musChimes(st,t,b);
+  if(lb>0&&MUS_BASS[mu.bar&1].includes(st)){
+    const m=st===6?c[2]-12:st>=14?c[0]:c[0]-12;
+    musOsc('bass','sawtooth',m,t,sd*(st&3?1.32:2.3),(st&3?.31:.44)*lb*thin,.008,mu.bassLP);
+  }
   if(ld>0){                                                            /* Schlagwerk: wird mit der Spannung dichter */
     if(st===0||st===8||(T>=.65&&st===10)||(T>=.8&&(st===4||st===12))||(T>=.95&&st===14))musOsc('drum','sine',-125,t,.15,.5*ld,.003,mu.duck,45);
     if(T>=.6&&(st===4||st===12))musNoise('drum',t,.11,.3*ld,mu.snF);
     if(T>=.85||(!(st&1)&&(T>=.7||(st&3)===2)))musNoise('drum',t,.04,(st&1?.07:.11)*ld,mu.hatF);
   }
-  if(lm>0){                                                            /* Melodie: Achtel, ab 0,9 Sechzehntel */
-    const k=T>=.9?MUS_ARP16[st]:(st&1?-1:MUS_ARP8[st>>1]);
-    if(k>=0)musOsc('mel','triangle',c[k]+24,t,sd*1.6,.13*lm,.006,mu.duck);
+  if(lm>0){
+    const phrase=MUS_LEAD[mu.bar&3],k=phrase[st>>1];
+    if(!(st&1)&&k>=0)musOsc('mel','triangle',c[k]+24,t,sd*1.76,.126*lm,.006,mu.duck);
+    if((st&1)&&T>=.9&&k>=0)musOsc('mel','sine',c[(k+2)%4]+12,t,sd*.92,.114*lm,.004,mu.duck);
   }
   if(mu.heart&&(st&3)<2)musOsc('heart','sine',-(st&3?74:86),t,st&3?.11:.13,st&3?.3:.4,.004,mu.duck,st&3?44:48);
 }
@@ -167,6 +198,10 @@ function musStop(t){
   mu.pad=null;mu.padEnd=t+.32;
 }
 function updateMusic(dt){
+  if(NET.headless){
+    if(AC&&mu.ac===AC&&mu.pad)musStop(AC.currentTime);
+    return;
+  }
   if((mu.calcT-=dt)<=0){
     mu.calcT=.12;mu.goal=musGoal();
     mu.heart=(state==='playing'||state==='paused')&&!P.dead&&P.hp>0&&P.hp<maxHp()*.3;

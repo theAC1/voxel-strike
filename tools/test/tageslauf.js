@@ -132,12 +132,15 @@ window.addEventListener('load',()=>setTimeout(()=>{
     nextWave();clearWave(false);
     const p=projs.find(q=>q.kind==='supply');ok(p&&p.dw===1,'Kiste merkt sich ihre Welle');
     ok(G.interT<=2,'Schnelle Wellen: '+G.interT);
-    let n=0;while(projs.some(q=>q.kind==='supply')&&n++<600){step(1);P.hp=maxHp();}
+    // Nur die Ladung dieses Abwurfs prüfen. Inzwischen kann ein Gegner eigene Beute verlieren.
+    let n=0,previous;
+    while(projs.includes(p)&&n++<600){previous=new Set(loot.map(l=>l.id));step(1);P.hp=maxHp();}
+    const cargo=loot.filter(l=>!previous.has(l.id));
     ok(G.wave>=2,'die nächste Welle läuft schon');
-    const exp=dailySupply(1),got=loot.filter(l=>l.k==='weapon');
+    const exp=dailySupply(1),got=cargo.filter(l=>l.k==='weapon');
     eq(got.length,1,'eine Waffe in der Kiste');
     eq(JSON.stringify(got[0].w),JSON.stringify(exp[0].w),'Waffe der Kiste');
-    eq(loot.map(l=>l.k).join(),exp.map(l=>l.k).join(),'Inhalt der Kiste');
+    eq(cargo.map(l=>l.k).join(),exp.map(l=>l.k).join(),'Inhalt der Kiste');
     eq(JSON.stringify(dailySupply(1)),JSON.stringify(exp),'zweimal gefragt');
     return weaponLabel(exp[0].w)+' + '+exp.slice(1).map(l=>l.k).join(',');
   });
@@ -376,7 +379,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
   T('ausserhalb: regeln und rechenwerte wie vorher',()=>{
     blank();solo();startSolo('waves');boot();arena();
     eq(G.daily,'');eq(G.muts.length,0);eq(rule('saves'),'free');eq(gravNow(),GRAV);eq(maxHp(),100);eq(maxArmor(),100);eq(throwMax('frag'),THROW.frag.max);
-    eq(kitNow(),JSON.stringify([['pick','pistol'],'pistol',{frag:2,molotov:1,frost:0},BUILD_LIST.map(b=>b===B.PLANK?24:(b===B.BRICK?12:(b===B.PAD?2:0))),1,0,'rekrut',0]),'Startausrüstung');
+    eq(kitNow(),JSON.stringify([['pick','pistol'],'pistol',{frag:2,molotov:1,frost:0},BUILD_LIST.map(b=>b===B.PLANK?24:(b===B.BRICK?12:(b===B.PAD?2:b===B.LAMP?6:0))),1,0,'rekrut',0]),'Startausrüstung');
     ok($('dailyHud').classList.contains('hidden')&&$('dailyPause').classList.contains('hidden'),'HUD und Pausenmenü ohne Herausforderung');
     const e=foe('walker',0,-5);
     eq(mod('hitDmg',100,e,{head:false}),100);eq(mod('hitDmg',100,e,{head:true}),100);

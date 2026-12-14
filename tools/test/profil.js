@@ -253,20 +253,25 @@ window.addEventListener('load',()=>setTimeout(()=>{
     eq(PF.auras.length,1,'echter Tastendruck KeyZ');
     return 'Rang 1: 60 s, Rang 2: 48 s';
   });
-  T('pionier: sofort-barrikade 3 × 2 aus stein, rang 3 aus metall',()=>{
+  T('pionier: Brustwehr mit Licht, Seitenflügeln und verstärktem Rang 3',()=>{
     fresh();classes();run('pionier');
     const cnt=b=>{let n=0;for(let x=CX-6;x<=CX+6;x++)for(let z=CZ-6;z<=CZ+6;z++)for(let y=AY+1;y<AY+5;y++)if(getB(x,y,z)===b)n++;return n;};
     const mats=JSON.stringify(inv.mats);
     key();eq(PR.ablCd,45);step(1);
-    eq(cnt(B.BRICK),6,'6 Blöcke Stein');eq(JSON.stringify(inv.mats),mats,'kostet kein Material');
-    const z=CZ-2;for(let x=CX-1;x<=CX+1;x++)for(let y=AY+1;y<=AY+2;y++)eq(getB(x,y,z),B.BRICK,'Wand 3 breit, 2 hoch, zwei Blöcke vor dem Spieler ('+x+','+y+')');
+    eq(cnt(B.RAMPART),15,'Brustwehr und Flügel');eq(cnt(B.LAMP),2,'Laternen');eq(JSON.stringify(inv.mats),mats,'kostet kein Material');
+    const z=CZ-2;
+    eq(getB(CX,AY+1,z),B.RAMPART);eq(getB(CX,AY+2,z),B.AIR,'Durchblick');
+    for(const sign of [-1,1]){
+      eq(getB(CX+2*sign,AY+1,CZ),B.RAMPART,'Flügel');
+      eq(getB(CX+2*sign,AY+3,z),B.LAMP,'Licht');
+    }
     ok(!solid(Math.floor(P.x),AY+1,Math.floor(P.z))&&!solid(Math.floor(P.x),AY+2,Math.floor(P.z)),'Spieler steht frei');
     /* nach Osten gedreht steht sie quer zur Blickrichtung */
     own('rank2_pionier','rank3_pionier');run('pionier');yaw=-Math.PI/2;key();eq(PR.ablCd,36);step(1);
-    eq(cnt(B.METAL),6,'Rang 3: Metall');eq(cnt(B.BRICK),0);for(let zz=CZ-1;zz<=CZ+1;zz++)eq(getB(CX+2,AY+1,zz),B.METAL,'quer zum Blick');
+    eq(cnt(B.ARMOUR),15,'Rang 3: Metall');eq(cnt(B.RAMPART),0);for(let zz=CZ-1;zz<=CZ+1;zz++)eq(getB(CX+2,AY+1,zz),B.ARMOUR,'quer zum Blick');
     /* kein Platz: nichts gebaut, keine Abklingzeit */
     run('pionier');for(let x=CX-3;x<=CX+3;x++)for(let y=AY+1;y<=AY+4;y++)gset(x,y,CZ-2,B.GLASS);
-    key();step(1);eq(PR.ablCd,0,'ohne Platz keine Abklingzeit');eq(cnt(B.METAL),0);
+    key();step(1);eq(PR.ablCd,0,'ohne Platz keine Abklingzeit');eq(cnt(B.ARMOUR),0);
     return 'Wand steht, Material unberührt';
   });
   T('scharfschütze: markieren im blickfeld, durch wände, +25 % schaden, 8 s / 12 s',()=>{

@@ -116,7 +116,10 @@ function collectLights(){
   for(const l of lights){const k=l.t/l.max;cand.push([camDist(l.x,l.y,l.z)-l.rad,l.x,l.y,l.z,l.rad,l.r*k,l.g*k,l.b*k]);}
   for(const p of lamps.values()){
     const d=camDist(p[0],p[1],p[2]);
-    if(d<60){const c=LIGHT_BLOCKS[p[3]]||LIGHT_BLOCKS[B.LAMP];cand.push([d,p[0],p[1],p[2],c[3],c[0],c[1],c[2]]);}
+    if(d<60){
+      const c=LIGHT_BLOCKS[p[3]]||LIGHT_BLOCKS[B.LAMP],k=p[3]===B.LAMP?lanternFlicker(p[0],p[2]):1;
+      cand.push([d,p[0],p[1],p[2],c[3],c[0]*k,c[1]*k,c[2]*k]);
+    }
   }
   for(const f of fires){const k=Math.min(1,f.t)*(.8+.2*Math.sin(time*23+f.x));cand.push([camDist(f.x,f.y,f.z)-f.r*3,f.x,f.y+.8,f.z,f.r*3.4,1*k,.5*k,.14*k]);}
   for(const p of projs){const c=PROJ[p.kind].col;if(p.kind!=='grenade'&&p.kind!=='frost'&&p.kind!=='rock'&&p.kind!=='supply')cand.push([camDist(p.x,p.y,p.z)-6,p.x,p.y,p.z,7,c[0],c[1],c[2]]);}

@@ -258,3 +258,10 @@ body.touch-ui:has(#menu:not(.hidden)) #toasts div{background:#081422ed;color:#e2
 body.touch-ui #menu.is-lobby,#menu.is-loading{
   background:linear-gradient(110deg,#07121fba,#030916dc),var(--island-art) center/cover #091724
 }
+
+/* Platz für die Kartenfunde. Mit dem Mausrad wandert die Auswahl ins Bild. */
+body:not(.touch-ui) #slots:has(.discovery.own){
+  max-width:58vw;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+  flex-wrap:nowrap;justify-content:flex-start;
+}
+body:not(.touch-ui) #slots:has(.discovery.own) .slot{flex-shrink:0}
