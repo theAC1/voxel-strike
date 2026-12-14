@@ -252,13 +252,14 @@ const GEN_VERSION=3;               /* Version des Weltgenerators: weicht sie im 
 const MODES={
   waves:{name:'Überleben',desc:'Sammle Beute, baue Deckung und überlebe die nächste Welle.',
     waves:true,core:false,missions:false,relics:false,supply:true,respawn:'solo-end',saves:'free',
-    firstT:14,interT:15,bossT:0,budgetMul:1,eliteFrom:4,variantFrom:4,regenBase:60,priceMul:1,scoreMul:1},
+    firstT:14,interT:15,bossT:0,budgetMul:1,wavePressure:null,eliteFrom:4,variantFrom:4,regenBase:60,priceMul:1,scoreMul:1},
   core:{name:'Kernverteidigung',desc:'Schütze den Reaktor mit Mauern, Fallen und Geschützen.',
     core:true,devices:true,respawn:'always',firstT:75,interT:45,bossT:60,budgetMul:1.15},
   expedition:{name:'Expedition',desc:'Erkunde die Insel, erfülle Aufträge und fertige Ausrüstung.',
     waves:false,missions:true,supply:false,respawn:'always',variantFrom:99},
   hardcore:{name:'Hardcore',desc:'Wähle nach jeder Welle ein Relikt. Beim Tod endet der Lauf.',
-    relics:true,respawn:'never',saves:'suspend',budgetMul:1.25,eliteFrom:2,variantFrom:2,regenBase:30,priceMul:1.5,scoreMul:1.5},
+    relics:true,respawn:'never',saves:'suspend',budgetMul:1.5,
+    wavePressure:{hp:1.12,dmg:1.15,interval:.85,extra:2},eliteFrom:2,variantFrom:2,regenBase:30,priceMul:1.5,scoreMul:1.5},
   vs:{name:'Klassisch VS',desc:'Wähle Arena, Teams und Bots für ein Duell im LAN.',
     waves:false,core:false,missions:false,relics:false,supply:false,pvp:true,respawn:'always',saves:'none',regenBase:100,priceMul:1,scoreMul:1}
 };

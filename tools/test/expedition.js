@@ -104,7 +104,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
     must(live.every(e=>enemies.includes(e)&&!e.tgt&&expCampD(e.x,e.z)>=25),'Reviere verschwinden oder verfolgen Spieler im Lager');
     const dayCap=wildLimit();
     night();must(wildLimit()>dayCap,'Nachtbudget');
-    enemies=[];EXP.roamT=24;expRoam(23);must(!enemies.length,'sofortiger Ersatz');
+    enemies=[];EXP.roamT=wildInterval();expRoam(15);must(!enemies.length,'sofortiger Ersatz');
     expRoam(2);must(enemies.length>0&&enemies.length<=2,'Nachschub nicht begrenzt');
     day();calm();
   });

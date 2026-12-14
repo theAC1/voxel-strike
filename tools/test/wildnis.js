@@ -9,18 +9,27 @@ window.addEventListener('load',()=>setTimeout(()=>{
   start(816312);
   T('Bei Spielbeginn bewohnt, auch in der Ferne',()=>{
     ok(WX===EXP_SIZE&&WZ===EXP_SIZE&&DAY_LENGTH===1200,'Grösse oder Tageslänge');
-    ok(enemies.length===21&&enemies.every(e=>e.exR&&!e.tgt&&e.type!=='phantom'),'Startgruppe');
+    ok(enemies.length===40&&enemies.every(e=>e.exR&&!e.tgt&&e.type!=='phantom'),'Startgruppe');
     const distances=enemies.map(e=>Math.hypot(P.x-e.x,P.z-e.z));
     ok(Math.min(...distances)>=32&&Math.max(...distances)>120,'Verteilung');
+    ok(enemies.filter(e=>expCampD(e.x,e.z)<80).length>=8,'kaum Reviere am Lager');
+    ok(enemies.filter(e=>expCampD(e.x,e.z)>120).length>=8,'kaum Reviere in der Ferne');
+    for(const e of enemies){
+      const d=ENEMY[e.type],v=variantOf(e);
+      ok(Math.abs(e.hp-d.hp*(v?.hp??1)*1.1)<.001&&e.hp===e.maxHp,'Leben '+e.type);
+      ok(Math.abs(e.dmg-d.dmg*(v?.dmg??1)*1.08)<.001,'Stärke '+e.type);
+    }
     step(120);
     ok(enemies.some(e=>Math.hypot(e.x-e.homeX,e.z-e.homeZ)>.6)&&enemies.every(e=>!e.tgt),'Patrouillen');
   });
   T('Begrenzter Nachschub, erstes Phantom in der Nacht',()=>{
-    enemies=[];EXP.roamT=38;expRoam(37);
+    ok(EXP.roamT===26&&wildLimit()===40,'Tagesrhythmus');
+    expRoam(26);ok(enemies.length===40,'Überbevölkerung');
+    enemies=[];expRoam(25);
     ok(!enemies.length,'zu früh');expRoam(1.1);
     ok(enemies.length>=1&&enemies.length<=2&&enemies.every(e=>Math.hypot(P.x-e.x,P.z-e.z)>=48),'Abstand oder Menge');
-    G.dayT=.75;expRoam(39);ok(enemies.some(e=>e.type==='phantom'),'kein Phantom');
-    const n=enemies.length;expRoam(23);ok(n===enemies.length,'zu schnell');G.dayT=.25;
+    G.dayT=.75;ok(wildLimit()===50,'Nachtlimit');expRoam(26);ok(enemies.some(e=>e.type==='phantom'),'kein Phantom');
+    const n=enemies.length;ok(EXP.roamT===16,'Nachtrhythmus');expRoam(15);ok(n===enemies.length,'zu schnell');G.dayT=.25;
   });
   T('Gegnerrufe im Bestiarium',()=>{
     const old=BOOK.type,voices=new Set();
@@ -48,8 +57,8 @@ window.addEventListener('load',()=>setTimeout(()=>{
   };
   const wall=t=>{for(let y=51;y<56;y++)for(let z=45;z<=51;z++)setBlock(55,y,z,t);};
   T('Artspezifische Sichtweite bei Tag und Nacht',()=>{
-    ok(!foe('walker',66).tgt&&foe('runner',66).tgt===NET.id&&!foe('crawler',62).tgt,'Tag');
-    G.dayT=.75;ok(foe('crawler',62).tgt===NET.id,'Nacht');G.dayT=.25;
+    ok(foe('walker',67).tgt===NET.id&&!foe('walker',69).tgt&&foe('runner',74).tgt===NET.id&&!foe('crawler',65).tgt,'Tag');
+    G.dayT=.75;ok(foe('crawler',65).tgt===NET.id,'Nacht');G.dayT=.25;
   });
   T('Flucht um die Ecke und Rückkehr ins Revier',()=>{
     const e=foe('walker',62);step(24);ok(e.tgt===NET.id,'kein Ziel');

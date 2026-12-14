@@ -144,12 +144,15 @@ function updateWaves(dt){
       return i>=0&&G.vaults[i]?.a>=0;
     }))return;
     G.spawnT-=dt;
-    const maxAlive=Math.min(30,(5+G.wave*1.4)*(1+.4*(playerCount()-1)));
+    const pressure=rule('wavePressure');
+    const maxAlive=Math.min(30,(5+G.wave*1.4+(pressure?.extra??0))*(1+.4*(playerCount()-1)));
     if(G.spawnT>0||waveAlive()>=maxAlive)return;
     const t=G.queue[0],D=ENEMY[t],elite=!D.boss&&!D.pack&&G.wave>=rule('eliteFrom')&&runRnd('elite',G.wave,G.queue.length)<mod('eliteChance',Math.min(.2,.04+G.wave*.006));
     const e=spawnEnemyNear(t,elite);
-    G.spawnT=e?Math.max(.6,1.35-G.wave*.04):.6;
+    G.spawnT=e?Math.max(.6,(1.35-G.wave*.04)*(pressure?.interval??1)):.6;
     if(!e)return;
+    // Nur reguläre Wellengegner verstärken. Bosse und Gewölbe behalten ihre eigenen Werte.
+    if(pressure&&!D.boss){e.hp=e.maxHp=e.maxHp*pressure.hp;e.dmg*=pressure.dmg;}
     G.queue.shift();
     if(D.boss){G.bossId=e.id;emitEv('banner',{a:D.name.toUpperCase(),b:'Der Boss ist erschienen',ms:3200,s:'boss'});}
   }else if(!waveAlive())waveCleared();

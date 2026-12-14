@@ -15,6 +15,8 @@ Die veröffentlichten Pakete findest du unter [GitHub Releases](https://github.c
 
 ### Spielupdates ab 0.4.8
 
+**Balancing-Update der Beta 0.5.0** · Wer bereits 0.5.0 spielt, lädt die [aktualisierten Dateien](https://github.com/theAC1/voxel-strike/releases/tag/v0.5.0) einmal manuell herunter. Unter Android kannst du Build 501 direkt über Build 500 installieren. Am PC sichere deinen Spielstand und ersetze die HTML-Datei am bisherigen Speicherort.
+
 Die HTML-Einzeldatei und die Android-App prüfen beim Start online die GitHub-Releases. Eine erfolgreiche Prüfung gilt sechs Stunden. Nur bei einer neueren Version erscheint im Hauptmenü der grüne Updatehinweis. Über **Einstellungen → Allgemein → Spielupdates** kannst du jederzeit selbst prüfen oder die Automatik ausschalten. Die Anfrage an GitHub enthält keine Spielstände. Zum Spielen brauchst du keine Internetverbindung.
 
 - **PC** · Sichere wichtige Spielstände samt Profil und Sammlung vor dem Wechsel. Wähle **HTML laden**, schliesse die alte Version und ersetze die bisherige Datei am gleichen Speicherort unter demselben Namen. Öffne sie im selben Browserprofil. Eine Kopie mit „(1)“ im Namen kann einen eigenen Speicher verwenden.
@@ -84,7 +86,8 @@ Nach «Neues Spiel» wählst du zuerst den Modus, dann die Klasse. Jeder Modus h
 - Die übrigen Funde liegen in Bunkern und auf Türmen. Öffne Türen und bediene Lichtschalter mit `E` oder der Touch-Aktion. Im Turm trägt dich das Sprungfeld auf die Plattform. Ein Fund gehört im Koop dem ersten Spieler, der ihn vom Sockel nimmt. Über das Inventar kannst du ihn für andere ablegen.
 - Beim Start sind schon Streuner auf der Insel. Sie ruhen, patrouillieren und reagieren je nach Art auf unterschiedliche Distanzen. In der Sammlung unter **Gegner** kannst du ihre Rufe anhören.
 - **Flucht** gelingt hinter einer Ecke oder über Distanz. Nach zwei bis vier Sekunden ohne Sichtkontakt geben Streuner die Suche auf. Auch am Rand ihres Reviers drehen sie um. Das Lager ist ein Rückzugsort.
-- Tagsüber kann alle 38 Sekunden eine Gruppe von höchstens zwei Streunern hinzukommen, nachts alle 24 Sekunden. Sie erscheinen mindestens 48 Meter von lebenden Spielern entfernt. Nachts steigt die Obergrenze und Kills bringen 50 % mehr Splitter. Wilde Phantome erscheinen nur nachts und brennen bei Tag unter freiem Himmel.
+- Neue Expeditionen starten auf Rang 1 mit bis zu 40 Streunern. Nachts steigt die Obergrenze auf 50. Mit jedem Rang kommen zwei Plätze hinzu. Auf älteren, kleineren Karten sind es entsprechend weniger. Rund um das Lager und in der Nähe von Fundorten triffst du häufiger auf Patrouillen.
+- Solange Platz ist, kann tagsüber alle 26 Sekunden eine Gruppe von höchstens zwei Streunern hinzukommen, nachts alle 16 Sekunden. Sie erscheinen mindestens 48 Meter von lebenden Spielern entfernt. Nachts bringen Kills 50 % mehr Splitter. Wilde Phantome erscheinen nur nachts und brennen bei Tag unter freiem Himmel.
 - **Laternen** findest du im Baumodus (`B`). Du startest mit sechs Stück. Im Rucksack kannst du zwei weitere aus zwei Holz und einem Stein bauen. In zehn Metern Umkreis verhindern sie neue Streuner, sofern keine Wand das Licht abschirmt. Vorhandene Gegner können den Lichtkreis betreten.
 - Sechs Rohstoffe aus den Biomen (Kristallstaub, Glutstein, Frostkern, Giftdrüse, Kaktusfaser, Harz) werden an der Werkbank zu
   Brand-, Frost- und Giftmunition, Heiltrank, Feuer- und Kälteschutz, Molotow-Cocktail und Frostgranate.
@@ -92,6 +95,7 @@ Nach «Neues Spiel» wählst du zuerst den Modus, dann die Klasse. Jeder Modus h
 - Wer stirbt, steigt im Lager wieder ein, verliert ein Viertel der Splitter und lässt die Rohstoffe als Beutel am Todesort zurück.
 
 **Hardcore im Detail**
+- Solo beginnt die erste reguläre Welle mit 18 Gegnern. Bis zu neun davon können gleichzeitig angreifen. Gewöhnliche Wellengegner haben 12 % mehr Leben und 15 % mehr Grundschaden als in Überleben. Bosse und Gewölbewachen behalten ihre eigenen Werte.
 - Nach jeder Welle stehen drei Reliktkarten zur Wahl, jede dritte Welle ist eine Fluchkarte dabei (stark, aber mit Preis),
   nach Boss-Wellen sind die Karten mindestens selten. 24 Relikte, weitere 12 über das Profil.
 - Leben erholen sich von selbst nur bis 30. Eine laufende Runde lässt sich unterbrechen und fortsetzen, aber nicht zurückladen.

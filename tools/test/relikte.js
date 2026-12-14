@@ -60,6 +60,26 @@ window.addEventListener('load',()=>setTimeout(()=>{
     eq(relicCount(),0);eq(Object.keys(RELICS).length,24);
     return state+' modus='+G.mode+' relikte='+Object.keys(RELICS).length;
   });
+  T('Hardcore erhöht nur den Druck der Wellen',()=>{
+    const oldSpot=findSpawnSpot;
+    try{
+      findSpawnSpot=()=>[P.x+10,P.y,P.z];
+      G.wave=1;G.waveState='combat';G.queue=buildWaveQueue(1,1);
+      eq(G.queue.length,18,'erste Welle');
+      for(let i=0;i<10;i++){G.spawnT=0;updateWaves(.01);}
+      eq(waveAlive(),9,'gleichzeitige Gegner');
+      const e=enemies[0],base=makeEnemy('walker',e.x,e.y,e.z,false,e.v);
+      near(e.hp,base.hp*1.12,.001);near(e.dmg,base.dmg*1.15,.001);
+      eq(e.hp,e.maxHp);
+      enemies=[];G.queue=['walker'];G.spawnT=0;updateWaves(.01);
+      near(G.spawnT,1.31*.85,.001,'Abstand');
+      enemies=[];G.queue=['boss'];G.spawnT=0;updateWaves(.01);
+      eq(enemies[0].hp,ENEMY.boss.hp,'Bossleben');
+      G.mode='waves';eq(rule('wavePressure'),null);eq(buildWaveQueue(1,1).length,12,'Überleben');
+    }finally{
+      findSpawnSpot=oldSpot;G.mode='hardcore';G.wave=0;G.bossId=0;arena();
+    }
+  });
   T('tabelle RELICS',()=>{
     const tags=new Set(),r=[0,0,0,0];let cu=0,m3=0;
     for(const k in RELICS){

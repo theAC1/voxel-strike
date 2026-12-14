@@ -2,11 +2,12 @@
 /* Nur freie Streuner der Expedition. Wellen, Aufträge und Gewölbe haben eigene Ziele.
    Sichtweite bei Tag/Nacht, maximale Verfolgung ab Reviermitte, Gedächtnis in Sekunden. */
 const WILD={
-  walker: [13,19,27,3],runner:[21,27,38,4],crawler:[9,17,23,2],
-  spitter:[23,26,32,3],bomber:[14,18,24,2],shield:[16,20,26,3],
-  brute:[12,16,24,4],drone:[26,30,42,4],shaman:[19,23,28,3],phantom:[0,29,40,4]
+  walker: [18,24,29,3],runner:[26,32,40,4],crawler:[13,21,25,2],
+  spitter:[26,30,36,3],bomber:[18,22,27,2],shield:[20,25,30,3],
+  brute:[16,21,27,4],drone:[30,35,44,4],shaman:[23,27,32,3],phantom:[0,33,42,4]
 };
-const WILD_CAP=36,LANTERN_R=10;
+// Auch nachts Platz für Aufträge und Beschwörungen lassen.
+const WILD_CAP=58,LANTERN_R=10;
 const wildGround=new Set([B.GRASS,B.DIRT,B.STONE,B.SAND,B.SNOW,B.MUD,B.ASH,B.BASALT,B.ICE,B.MYCEL,B.MOSS,B.SANDSTONE]);
 // Das Licht muss den Punkt erreichen. Der letzte Block des Strahls darf die Lichtquelle selbst sein.
 function lanternLight(x,y,z){
@@ -37,12 +38,19 @@ function wildHome(e,rnd=Math.random){
   e.homeX=e.x;e.homeZ=e.z;e.yaw=rnd()*Math.PI*2;
   e.idleT=rnd()*3;e.walk=false;e.senseT=rnd()*.35;e.memory=0;e.tgt=0;
 }
-function wildGroup(initial,limit,rnd){
+function wildGroup(initial,limit,rnd,area){
   const night=expNight(),types=EXP_ROAM.slice(0,G.exp.rank).flat();
   const needPhantom=night&&!initial&&!enemies.some(e=>e.exR&&!e.dead&&e.type==='phantom');
   if(night)types.push('phantom','phantom','phantom');
   for(let n=0;n<48;n++){
-    const x=Math.floor(rnd()*WX),z=Math.floor(rnd()*WZ),bi=biomeAt(x,z);
+    // Bei Wasser, Steilhängen oder belegten Revieren auf die ganze Insel ausweichen.
+    let x,z;
+    if(area&&n<24){
+      const a=area.angle+(rnd()-.5)*area.arc,r=area.min+rnd()*area.width;
+      x=Math.floor(area.x+Math.cos(a)*r);z=Math.floor(area.z+Math.sin(a)*r);
+      if(x<5||z<5||x>=WX-5||z>=WZ-5)continue;
+    }else{x=Math.floor(rnd()*WX);z=Math.floor(rnd()*WZ);}
+    const bi=biomeAt(x,z);
     const local=[['walker','runner'],['runner','bomber'],['walker','shield'],['brute','drone'],
       ['crawler','spitter'],['bomber','runner'],['crawler','shaman'],['crawler','walker']][bi].filter(t=>types.includes(t));
     const pool=local.length&&rnd()<.45?local:types,ty=needPhantom?'phantom':pool[Math.floor(rnd()*pool.length)];
@@ -55,6 +63,7 @@ function wildGroup(initial,limit,rnd){
       const p=i?wildSpot(x+(i===1?3:-3),z+Math.floor(rnd()*5)-2,ty,initial):spot;
       if(!p)continue;
       const e=makeEnemy(ty,...p,false,ty==='phantom'?0:undefined);
+      e.hp=e.maxHp=e.maxHp*1.1;e.dmg*=1.08;
       e.exR=1;wildHome(e,rnd);
       enemies.push(e);added++;
     }
@@ -63,19 +72,38 @@ function wildGroup(initial,limit,rnd){
   return 0;
 }
 function wildLimit(){
-  return Math.min(WILD_CAP,Math.round((19+G.exp.rank*2+(expNight()?10:0))*WX/EXP_SIZE));
+  return Math.min(WILD_CAP,Math.round((38+G.exp.rank*2+(expNight()?10:0))*WX/EXP_SIZE));
 }
+const wildInterval=()=>expNight()?16:26;
 function seedWildlife(){
   refreshTargets();
   const rnd=mulberry32(worldSeed^0x6ac198),cap=wildLimit();
-  for(let i=0;i<cap&&enemies.length<cap;i++)wildGroup(true,cap-enemies.length,rnd);
-  EXP.roamT=35;
+  const seedGroup=area=>{
+    const room=cap-enemies.length;
+    if(room>0)wildGroup(true,room,rnd,area);
+  };
+  // Reviere auf alle Ausgänge verteilen. Der Schutzkreis des Lagers bleibt frei.
+  const arc=Math.PI/4,offset=rnd()*arc;
+  for(let i=0;i<8;i++)seedGroup({x:EXP.camp.x,z:EXP.camp.z,angle:offset+i*arc,arc,min:39,width:32});
+  // Einige Expeditionen führen direkt zum Lift, andere zu einer Echo-Station.
+  const sites=[...ATLAS.sites,...FRONTIER.mines,...[...FRONTIER.finds.values()].filter(f=>f.y>SEA)];
+  for(const p of rndShuffle(sites,rnd).slice(0,8)){
+    seedGroup({x:p.x,z:p.z,angle:0,arc:Math.PI*2,min:10,width:10});
+  }
+  for(let i=0;i<cap&&enemies.length<cap;i++)seedGroup();
+  EXP.roamT=wildInterval();
 }
 function expRoam(dt){
   if((EXP.roamT-=dt)>0)return;
-  EXP.roamT=expNight()?24:38;
+  EXP.roamT=wildInterval();
   const room=wildLimit()-enemies.filter(e=>e.exR&&!e.dead).length;
-  if(room>0&&enemies.length<44)wildGroup(false,Math.min(room,2),Math.random);
+  if(room<=0||enemies.length>=62)return;
+  // Nachschub bevorzugt dünn besiedelte Wege. Keine Gruppe direkt im Blickfeld.
+  const walkers=frameTargets.filter(t=>!t.dead&&!t.core&&t.y>=SEA&&!inVault(t.x,t.y+.4,t.z));
+  const focus=walkers.length?pickRandom(walkers):null;
+  const sparse=focus&&enemies.filter(e=>!e.dead&&Math.hypot(e.x-focus.x,e.z-focus.z)<80).length<6;
+  const area=sparse?{x:focus.x,z:focus.z,angle:0,arc:Math.PI*2,min:50,width:35}:null;
+  wildGroup(false,Math.min(room,2,62-enemies.length),Math.random,area);
 }
 function wildWalk(e,x,z,speed,dt){
   const dx=x-e.x,dz=z-e.z,l=Math.hypot(dx,dz);

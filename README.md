@@ -24,6 +24,8 @@
 
 Auf dem Rückweg hörst du, ob die Schritte hinter dir über Holz oder Stein kommen. Türen dämpfen den Klang. Verlierst du deine Verfolger aus dem Blick, kannst du ihnen entkommen. Bei Nacht halten Laternen neue Streuner auf Abstand.
 
+**Balancing-Update für 0.5.0** · In der Expedition begegnen dir mehr Streuner rund um das Lager und an Fundorten. Hardcore startet solo mit 18 Gegnern. Falls du die erste 0.5.0 schon hast, lade die HTML-Datei oder die APK oben erneut herunter. Die automatische Prüfung meldet nur höhere Versionsnummern.
+
 **Spielupdates** · Ab Beta 0.4.8 melden die PC-Datei und die Android-App neue Versionen direkt im Hauptmenü. Unter **Einstellungen → Allgemein → Spielupdates** kannst du selbst prüfen oder die Automatik abschalten. [So funktioniert das Update](SPIELANLEITUNG.md#spielupdates-ab-048)
 
 **Schon gespielt?** Lass die bisherige Android-App installiert und öffne die signierte APK als Update. Beim Wechsel zwischen Geräten oder von der Vorschau kannst du unter **Spielstände** dein Profil und deine Sammlung mitnehmen. [So geht der Umzug](SPIELANLEITUNG.md#losspielen)
