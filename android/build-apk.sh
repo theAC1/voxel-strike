@@ -111,7 +111,9 @@ unset KEYSTORE_PASS
 verification="$("$BT/apksigner" verify --verbose --print-certs "$OUT/signed.apk")"
 printf '%s\n' "$verification"
 if [ -n "${EXPECTED_CERT_SHA256:-}" ]; then
-  grep -Fxq "Signer #1 certificate SHA-256 digest: $EXPECTED_CERT_SHA256" <<< "$verification" || {
+  # Die Build-Tools verwenden je nach Version „Signer #1“ oder „V3.0 Signer:“.
+  actual="$(awk '/ certificate SHA-256 digest: / {print $NF}' <<< "$verification" | sort -u)"
+  [ "$actual" = "$EXPECTED_CERT_SHA256" ] || {
     echo "Zertifikat stimmt nicht mit der erwarteten Signatur überein." >&2; exit 1;
   }
 fi

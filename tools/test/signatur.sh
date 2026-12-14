@@ -20,7 +20,7 @@ reject() {
     echo "Fehler beim erwarteten Abbruch für $1" >&2; exit 1
   fi
 }
-cert() { "$bt/apksigner" verify --print-certs "$1" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}'; }
+cert() { "$bt/apksigner" verify --print-certs "$1" | awk '/ certificate SHA-256 digest: / {print $NF}' | sort -u; }
 
 reject KEYSTORE
 export KEYSTORE="$tmp/missing.p12"
