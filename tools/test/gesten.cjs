@@ -140,6 +140,23 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core');
     await touch('touchCancel');
     assert.ok(await page.evaluate(()=>!MOB.joyId&&!MOB.fireId&&!MOB.lookId&&!firing&&!touchIn.f&&!touchIn.sprint));
     console.log('OK  Drei Finger · Laufen, Kamera und Aktion zugleich, sauberer Abbruch');
+    await page.evaluate(()=>{switchWeapon('pistol');hudSlots();UI.slots.scrollLeft=0;});
+    const sprint=async()=>{
+      j.y=281;await touch('touchStart',j);
+      j.y-=65;await touch('touchMove',j);
+    };
+    const barFinger=async(selector,dx=0)=>{
+      const box=await page.locator(selector).boundingBox();
+      const finger={id:2,x:box.x+box.width/2,y:box.y+box.height/2};
+      await touch('touchStart',j,finger);
+      if(dx){finger.x+=dx;await touch('touchMove',j,finger);}
+      await touch('touchEnd',finger);
+    };
+    await sprint();
+    await barFinger('#slots .slot:first-child');
+    assert.ok(await page.evaluate(()=>inv.cur==='pick'&&MOB.joyId!==null&&touchIn.sprint),'Wechsel im Sprint');
+    await touch('touchEnd');
+    console.log('OK  Zweiter Finger wechselt den Slot bei gehaltenem Sprint');
     await tap('#atlasOpen');
     await page.waitForFunction(()=>currentScreen==='atlas');
     await shot('finger-atlas');
@@ -163,6 +180,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core');
       switchWeapon('pick');hudSlow();UI.slots.scrollLeft=0;
     });
     const b=await page.locator('#slots').boundingBox();
+    await sprint();
+    await barFinger('#slots .slot:nth-child(2)',-80);
+    assert.ok(await page.evaluate(()=>UI.slots.scrollLeft>5&&inv.cur==='pick'&&touchIn.sprint),'Wischen im Sprint');
+    await touch('touchEnd');
+    await page.evaluate(()=>{UI.slots.scrollLeft=0;});
     await swipe(b.x+b.width-18,b.y+b.height/2,-b.width*.75);
     const s=await page.evaluate(()=>[UI.slots.scrollLeft,inv.cur]);
     console.log('Waffenleiste nach Wischen',s);
@@ -180,8 +202,10 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core');
     await swipe(mats.x+mats.width-20,mats.y+mats.height/2,-mats.width*.7);
     assert.ok(await page.evaluate(()=>UI.buildBar.querySelector('.mats').scrollLeft>5&&build.mat===0),'Materialleiste');
     console.log('OK  Karte, Wischen, Wahl der Zoomstufe und Materialleiste');
-    await touch('touchStart',{id:1,x:100,y:280});
-    await touch('touchMove',{id:1,x:100,y:210});
+    await page.evaluate(()=>{UI.buildBar.querySelector('.mats').scrollLeft=0;});
+    await sprint();
+    await barFinger('#buildBar .mat:nth-child(2)');
+    assert.ok(await page.evaluate(()=>build.mat===1&&touchIn.sprint),'Materialwechsel im Sprint');
     await page.setViewportSize({width:390,height:844});
     await page.waitForFunction(()=>UI.tRotate.open&&state==='paused');
     await touch('touchCancel'); // Der physische Kontakt endet beim Drehen.

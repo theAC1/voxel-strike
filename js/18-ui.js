@@ -115,6 +115,7 @@ function menuBack(){
   if(QCOMM.open){closeQuickComm();return true;}
   if(state==='playing'){if(NET.headless)lanHeadlessBack();else pauseGame();return true;}
   switch(currentScreen){
+    case 'updates':showScreen(gameUpdates.back);break;
     case 'inventory':closeInventory();break;
     case 'atlas':closeAtlas();break;
     case 'pause':case 'expEnd':resumeGame();break;
@@ -189,6 +190,7 @@ function refreshMain(){
   UI.profileCount.textContent=MARK_SIGN+' '+fmt(PROF.marks);
   const platform=lanHasNative()?'Android  /  Offline & LAN':location.protocol==='file:'?'Offline':'LAN  /  '+location.host;
   UI.mainFoot.replaceChildren(el('span','compact-version',release+' · '),platform);
+  gameUpdates.footer();
 }
 function refreshPause(){
   const mp=NET.mode!=='solo';

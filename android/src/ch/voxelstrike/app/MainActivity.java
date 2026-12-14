@@ -35,7 +35,26 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private long lastBackMs = 0L;
 
+    private final AppUpdates updates = new AppUpdates(this, status -> {
+        if (webView != null && GAME_URL.equals(webView.getUrl()) && !isDestroyed()) {
+            webView.evaluateJavascript("gameUpdates.nativeStatus(" + org.json.JSONObject.quote(status) + ")", null);
+        }
+    });
+
     public class LanBridge {
+        @JavascriptInterface
+        public boolean isPreview() { return !"ch.voxelstrike.app".equals(getPackageName()); }
+
+        @JavascriptInterface
+        public void downloadUpdate(String version, String sha) {
+            runOnUiThread(() -> updates.download(version, sha));
+        }
+
+        @JavascriptInterface
+        public void installUpdate() {
+            runOnUiThread(() -> updates.install());
+        }
+
         @JavascriptInterface
         public void touchFeedback(boolean accent) {
             runOnUiThread(() -> {

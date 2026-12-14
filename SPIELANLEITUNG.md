@@ -1,10 +1,10 @@
-# Voxel Strike · Spielanleitung zur Beta 0.4.7
+# Voxel Strike · Spielanleitung zur Beta 0.4.8
 
 Erkunde eine Voxelinsel, verteidige den Reaktor oder tritt in der Arena an. Du kannst alleine spielen, Bots hinzufügen oder im eigenen WLAN eine Partie eröffnen. Auf Smartphones läuft das Spiel im **Querformat**. Alle Modelle, Grafiken und Klänge sind lokal verfügbar.
 
 ## Losspielen
 
-Alle drei Pakete findest du im [Release 0.4.7 · Polarlicht](https://github.com/theAC1/voxel-strike/releases/tag/v0.4.7).
+Die veröffentlichten Pakete findest du unter [GitHub Releases](https://github.com/theAC1/voxel-strike/releases).
 
 | Gerät | Einstieg |
 |---|---|
@@ -13,7 +13,16 @@ Alle drei Pakete findest du im [Release 0.4.7 · Polarlicht](https://github.com/
 | PC als LAN-Server | Entpacke `voxel-strike-lan.zip`. Starte im Ordner `voxel-strike` die Datei `start-multiplayer.bat` unter Windows oder `node server.js` unter Linux und macOS. Du brauchst [Node.js](https://nodejs.org) ab Version 18. |
 | Handy im Browser | Scanne den QR-Code beim Host oder öffne die angezeigte lokale Adresse im Browser. Drehe das Gerät ins Querformat. |
 
-**Update auf Android** · Die signierte Beta (`ch.voxelstrike.app`, Build 408) aktualisiert den bisherigen Build 407 mit der Bezeichnung «4.7». Lass die installierte App dafür auf dem Gerät. Die lokale Vorschau (`ch.voxelstrike.preview`) hat einen eigenen Speicher. Nutze beim Wechsel **Spielstände → Export** und wähle bei Bedarf «Profil und Sammlung» beim Export und Import.
+### Spielupdates ab 0.4.8
+
+Die HTML-Einzeldatei und die Android-App prüfen beim Start online die GitHub-Releases. Eine erfolgreiche Prüfung gilt sechs Stunden. Nur bei einer neueren Version erscheint im Hauptmenü der grüne Updatehinweis. Über **Einstellungen → Allgemein → Spielupdates** kannst du jederzeit selbst prüfen oder die Automatik ausschalten. Die Anfrage an GitHub enthält keine Spielstände. Zum Spielen brauchst du keine Internetverbindung.
+
+- **PC** · Sichere wichtige Spielstände samt Profil und Sammlung vor dem Wechsel. Wähle **HTML laden**, schliesse die alte Version und ersetze die bisherige Datei am gleichen Speicherort unter demselben Namen. Öffne sie im selben Browserprofil. Eine Kopie mit „(1)“ im Namen kann einen eigenen Speicher verwenden.
+- **Android** · Wähle **APK laden** und nach der Prüfung **Installieren**. Falls Android eine Freigabe verlangt, erlaube die Installation für Voxel Strike, kehre zurück und tippe erneut auf **Installieren**. Bestätige den Android-Dialog. Lass die reguläre App installiert, damit ihre Daten erhalten bleiben.
+- **Vorschau** · Die lokale Vorschau nutzt einen eigenen Speicher. Ein Update aus GitHub installiert oder aktualisiert die reguläre App separat. Übertrage deine Spielstände bei Bedarf per Export und Import.
+- **LAN** · Der Host aktualisiert das entpackte LAN-Paket zwischen zwei Partien. Browser-Gäste laden beim erneuten Verbinden die Version des Hosts.
+
+Mit 0.4.7 oder älter musst du die erste Version mit Updateprüfung noch einmal von GitHub herunterladen.
 
 Im Quellcode-Checkout kannst du die Pakete unter `dist/` [selbst bauen](#pakete-erstellen).
 
@@ -130,6 +139,8 @@ Raketen unter die eigenen Füsse geben einen Raketensprung (kostet Leben).
 
 **Laptop / Touchpad:** In den Einstellungen lässt sich «Zielen umschalten» aktivieren; kurze Touchpad-Tipper und Zwei-Finger-Scrollen sind abgefedert. Falls das Betriebssystem das Touchpad beim Halten von WASD blockiert (Handballenerkennung), hilft unter Windows *Einstellungen → Bluetooth und Geräte → Touchpad → Empfindlichkeit → Höchste Empfindlichkeit* (Linux: *Touchpad beim Tippen deaktivieren* ausschalten) – oder direktes Spielen mit `WASD`, Pfeiltasten, `K` und `L`.
 
+Halte den Stick gedrückt und tippe mit dem anderen Daumen auf die Waffen- oder Materialleiste. Wischen scrollt die Leiste und behält die Auswahl bei. Unter **Einstellungen → Steuerung** kannst du Touch und Maus getrennt einstellen. Beide starten bei 2,00.
+
 Unter **Einstellungen** findest du auch Empfindlichkeit, Zielhilfe, Gyroskop, Vibration, Auflösung und Bildratenlimit. Verfügbare Sensorfunktionen hängen von Gerät und Browser ab.
 
 ## Was drin ist
@@ -212,7 +223,9 @@ Unter **Einstellungen** findest du auch Empfindlichkeit, Zielhilfe, Gyroskop, Vi
 - Für eine reguläre APK benötigt `bash android/build-apk.sh` den vorhandenen Signaturschlüssel. Setze `KEYSTORE` auf den Dateipfad und übergib `KEYSTORE_PASS` und `KEY_ALIAS` über die Umgebung. Fehlt eine Angabe, bricht der Build ab. Mit `EXPECTED_CERT_SHA256` lässt sich der erwartete Zertifikatsfingerabdruck prüfen. Der GitHub-Build prüft ihn vor der Ausgabe von `dist/voxel-strike.apk` gegen die signierte Beta 0.4.7.
 - Für einen Wechsel zwischen Installationen kannst du unter **Spielstände** einen Stand mit der Option «Profil und Sammlung» exportieren. Importiere ihn im Ziel in einen freien Platz. Zum Übernehmen des Profils aktiviere die Option auch beim Import. Sichere vorher das dortige Profil, wenn du es behalten willst.
 
-Die [Prüfanleitung](https://github.com/theAC1/voxel-strike/blob/v0.4.7/tools/test/README.md) beschreibt die automatisierten Tests.
+Für die Updateprüfung muss ein veröffentlichter GitHub-Release einen Tag wie `v0.4.9` tragen. Auch als Vorabversion markierte Releases zählen. Verwende `voxel-strike.html` und `voxel-strike.apk` als Dateinamen. Erhöhe für jede Version `VERSION`, `versionName` und den Android-`versionCode`. Die App prüft den SHA-256-Wert aus den Release-Daten, den Paketnamen, die Version und das Signaturzertifikat.
+
+Die [Prüfanleitung](https://github.com/theAC1/voxel-strike/blob/main/tools/test/README.md) beschreibt die automatisierten Tests.
 
 ## Aufbau
 

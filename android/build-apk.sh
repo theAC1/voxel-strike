@@ -48,7 +48,7 @@ mkdir -p "$OUT/assets/www" "$OUT/gen" "$OUT/classes" "$OUT/dex" "$(dirname "$APK
 # Lokale Vorschau mit eigener App-ID und getrennten Daten neben der regulären APK installieren.
 MANIFEST="$ROOT/android/AndroidManifest.xml"
 if [ "$PREVIEW" = 1 ]; then
-  sed 's/package="ch.voxelstrike.app"/package="ch.voxelstrike.preview"/;s/android:label="VOXEL STRIKE"/android:label="Voxel Strike Preview"/' "$MANIFEST" > "$OUT/AndroidManifest.xml"
+  sed 's/ch.voxelstrike.app.updates/ch.voxelstrike.preview.updates/;s/package="ch.voxelstrike.app"/package="ch.voxelstrike.preview"/;s/android:label="VOXEL STRIKE"/android:label="Voxel Strike Preview"/' "$MANIFEST" > "$OUT/AndroidManifest.xml"
   MANIFEST="$OUT/AndroidManifest.xml"
 fi
 

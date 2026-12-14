@@ -65,6 +65,20 @@ window.addEventListener('load',()=>setTimeout(()=>{
     for(const c of ['Digit8','Digit9','Digit0']){key(c);ok(inv.cur==='pick',c+' ohne die Waffe darf nichts wählen');}
     return r.join(' ')+' tasten 1–7 ok';
   });
+  T('Sprengsatz an der Schrotflinte · ein Impuls und sichere Landung',()=>{
+    home(-1.55);
+    const w=take('shotgun',3,'boom');
+    use('shotgun');P.hp=100;P.armor=0;reqs=[];
+    fireWeapon(w,WEAPONS.shotgun);
+    ok(reqs.filter(([k])=>k==='boom').length===1,'Mehrfacher Sprengsatz');
+    ok(reqs.find(([k])=>k==='shot')[1].l.length===6*WEAPONS.shotgun.pellets,'Unvollständige Salve');
+    ok(P.vy>0&&P.vy<22&&P.hp>90,'Rückstoss '+P.vy+' bei '+P.hp+' HP');
+    const hp=P.hp;step(150,1/60);
+    ok(P.grounded&&!P.dead&&P.hp>=hp,'Fallschaden auf ebenem Boden');
+    onBoom({x:P.x,y:P.y+.899,z:P.z,by:NET.id,k:'plasma',dmg:22,r:1.9});
+    ok(P.vy>0&&P.vy<=20,'Impuls im Zentrum '+P.vy);
+    home();
+  });
   T('finden: Beute ab Welle 4, 6, 9',()=>{
     const r=[],want={3:'',4:'xbow',5:'xbow',6:'flame,saw,xbow',8:'flame,saw,xbow',9:'flame,saw,tesla,xbow'};
     for(const w of [3,4,5,6,8,9]){

@@ -7,7 +7,7 @@ const GUIDE=[
   ['grap','Haken',74,25,'Greifhaken','Halte Haken, während du eine Wand oder einen Vorsprung ansiehst. Lass los, um mit dem Schwung weiterzufliegen.'],
   ['use','Benutzen',49,27,'Interagieren','Schau auf ein Ziel und tippe die grüne Taste an. Am Reaktor öffnet ein Tipp das Terminal, Gedrückthalten repariert. Beim Aufheben oder bei der Gerätereparatur stoppt ein zweiter Tipp die Aktion.'],
   ['fire','Feuer',83,69,'Aktion und Visier','Tippe auf Ziel, um das Visier zu öffnen oder zu schliessen. Halte die rechte Feuertaste und ziehe zum Umsehen. Mit ↻ lädst du nach.'],
-  ['slots','Leiste',48,85,'Ausrüstung wählen','Wische über die untere Leiste und tippe den gewünschten Gegenstand an. Mit Typ wechselst du den Wurfgegenstand. Halten zeigt die Flugbahn, Loslassen wirft.'],
+  ['slots','Leiste',48,85,'Ausrüstung wählen','Halte den Stick und tippe mit dem anderen Daumen auf einen Gegenstand. Wische zum Scrollen. Mit Typ wechselst du den Wurfgegenstand. Halten zeigt die Flugbahn, Loslassen wirft.'],
   ['bld','Bau',18,39,'Bauen und abbauen','Wähle unten ein Material. Mit Form wechselst du zwischen Block, Wand, Boden und Treppe. Halte Abbau, um Material zu sammeln. Tippe wieder auf Bau zum Beenden.'],
   ['inv','INV',40,10,'Inventar und Stufen','Öffne INV, um Gegenstände zu vergleichen, Ausrüstung zu verbessern und Punkte zu verteilen. Im Einzelspiel pausiert dabei die Welt. Im LAN läuft sie weiter.'],
   ['map','Karte',89,11,'Ziele und Team','Tippe ausserhalb der Arena auf die Minikarte. Wähle einen Ort oder eine Echo-Station. Im Koop kannst du das Ziel per Team-Ping teilen. Funk öffnet die Schnellnachrichten.']

@@ -33,7 +33,7 @@ const MOB={
   dash:null,grap:null,thr:null,thrType:null,use:null,bld:null,cls:null,
   med:null,cell:null,top:null,pause:null,inv:null,invBadge:null,lamp:null,
   wave:null,coreN:null,ping:null,fs:null,
-  items:{},layout:{},
+  items:{},layout:{},barTouch:null,
   joyId:null,joyOx:0,joyOy:0,joySprinting:false,
   lookId:null,lookX:0,lookY:0,lastLookT:0,
   fireId:null,fireX:0,fireY:0,fireLId:null,
@@ -182,6 +182,7 @@ function mobEndUse(cancel){
   }else if(has(KEYUP,'KeyE'))KEYUP.KeyE({code:'KeyE'});
 }
 function mobResetAll(){
+  MOB.barTouch=null;
   if(MOB.useLatch||MOB.useId!==null)mobEndUse(true);
   MOB.hint.kind=MOB.hint.label='';
   MOB.joyId=MOB.lookId=MOB.fireId=MOB.fireLId=MOB.thrId=MOB.jumpId=MOB.grapId=MOB.useId=MOB.mineId=MOB.btnLookId=null;
@@ -429,9 +430,9 @@ function bindMobileControls(){
     const nv=v*dpi;
     /* Langsam (<4 px): 0.90× für präzise Headshots · Schnell (>8 px): sanft bis 1.85× für 180°-Wende */
     const curve=nv<4?.90:clamp(.90+(nv-4)*.045,.90,1.85);
-    const k=1.32*(SET.touchSens||1)*dpi*curve*(mult||1);
+    const k=1.32*dpi*curve*(mult||1);
     MOB.lastLookT=performance.now();
-    applyLookDelta(dx*k,dy*k);
+    applyLookDelta(dx*k,dy*k,SET.touchSens);
   };
   /* Hilfsfunktion: Kampf-Buttons rechts erlauben nahtloses Mit-Zielen beim Ziehen (>4 px) */
   const attachBtnLook=(btn,onDown,onUp)=>{
@@ -730,6 +731,8 @@ function bindMobileControls(){
   const sanitizeTouches=e=>{
     if(!isTouchActive()||MOB.editing)return;
     const alive=e.touches;
+    const bar=MOB.barTouch;
+    if(bar&&!mobTouchById(alive,bar.id)&&!mobTouchById(e.changedTouches,bar.id))MOB.barTouch=null;
     if(MOB.joyId!==null&&!mobTouchById(alive,MOB.joyId))endJoy();
     if(MOB.lookId!==null&&!mobTouchById(alive,MOB.lookId))endLook();
     if(MOB.fireId!==null&&!mobTouchById(alive,MOB.fireId))endFire();
@@ -757,28 +760,52 @@ function bindMobileControls(){
 
 /* Waffenleiste und Bauleiste direkt antippbar */
 function bindMobileHUDDelegation(){
-  const pickSlot=e=>{
-    if(MOB.editing||!isTouchActive()||state!=='playing')return;
-    const s=e.target&&e.target.closest?e.target.closest('.slot'):null;
-    if(!s||!s.parentNode)return;
-    e.preventDefault();e.stopPropagation();mobVibe(8);
-    const i=Array.prototype.indexOf.call(s.parentNode.children,s);
-    if(i>=0&&i<WEAPON_ORDER.length)switchWeapon(WEAPON_ORDER[i]);
-  };
-  /* Klick nach dem Tippen lässt horizontales Wischen zu, ohne eine Waffe auszulösen. */
-  UI.slots.addEventListener('click',pickSlot);
-
-  const pickMat=e=>{
-    if(MOB.editing||!isTouchActive()||state!=='playing'||!build.on)return;
-    const m=e.target&&e.target.closest?e.target.closest('.mat'):null;
-    if(!m||!m.parentNode)return;
-    e.preventDefault();e.stopPropagation();mobVibe(8);
-    const i=Array.prototype.indexOf.call(m.parentNode.children,m);
-    if(i>=0&&i<BUILD_LIST.length){build.mat=i;sfx('ui');}
-  };
-
-  UI.buildBar.addEventListener('click',pickMat);
-
+  function bindBar(bar,selector,building){
+    const enabled=()=>!MOB.editing&&isTouchActive()&&state==='playing'&&!!build.on===building;
+    function choose(item){
+      if(!enabled()||!item||!bar.contains(item))return;
+      const i=Array.prototype.indexOf.call(item.parentElement.children,item);
+      if(building){build.mat=i;sfx('ui');}
+      else if(inv.weapons[WEAPON_ORDER[i]])switchWeapon(WEAPON_ORDER[i]);
+      else return;
+      mobVibe(8);
+    }
+    // Bei gehaltenem Stick erzeugt der zweite Finger keinen synthetischen Klick.
+    bar.addEventListener('touchstart',e=>{
+      const t=e.changedTouches[0],item=t.target.closest(selector);
+      if(!enabled()||!item||MOB.barTouch)return;
+      const row=item.parentElement,manual=e.touches.length>1;
+      if(manual&&e.cancelable)e.preventDefault();
+      const scale=manual?row.getBoundingClientRect().width/row.offsetWidth:1;
+      MOB.barTouch={bar,item,id:t.identifier,x:t.clientX,y:t.clientY,scroll:row.scrollLeft,manual,scale};
+    },{passive:false});
+    const track=e=>{
+      const g=MOB.barTouch;
+      if(g?.bar!==bar)return;
+      const t=mobTouchById(e.changedTouches,g.id);
+      if(!t)return;
+      const row=g.item.parentElement,dx=t.clientX-g.x;
+      if(!row||Math.hypot(dx,t.clientY-g.y)>10||row.scrollLeft!==g.scroll)g.drag=true;
+      // Ein Finger scrollt nativ. Mit Stick blockiert der Browser das Scrollen.
+      if(e.type==='touchmove'){
+        if(g.manual&&g.drag&&row)row.scrollLeft=g.scroll-dx/g.scale;
+        return;
+      }
+      MOB.barTouch=null;
+      if(e.type==='touchcancel')return;
+      if(e.cancelable)e.preventDefault();
+      if(!g.drag)choose(g.item);
+    };
+    bar.addEventListener('touchmove',track,{passive:true});
+    bar.addEventListener('touchend',track,{passive:false});
+    bar.addEventListener('touchcancel',track,{passive:true});
+    bar.addEventListener('click',e=>{
+      if(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents)return;
+      choose(e.target.closest(selector));
+    });
+  }
+  bindBar(UI.slots,'.slot',false);
+  bindBar(UI.buildBar,'.mat',true);
 }
 
 /* ---------- Interaktiver Layout-Editor ---------- */

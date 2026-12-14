@@ -21,6 +21,18 @@ window.addEventListener('load',()=>setTimeout(()=>{
     return 'desktop ready';
   });
 
+  T('Waffenwechsel bei gehaltenem W und Shift',()=>{
+    const press=(type,code)=>dispatchEvent(new KeyboardEvent(type,{code,shiftKey:true}));
+    switchWeapon('pistol');
+    try{
+      press('keydown','KeyW');press('keydown','ShiftLeft');step(5);
+      press('keydown','Digit3');step(2);
+      assert(inv.cur==='rifle'&&P.sprinting,'Wechsel im Sprint');
+    }finally{
+      for(const code of ['Digit3','ShiftLeft','KeyW'])press('keyup',code);
+    }
+  });
+
   T('tastatur gleichzeitig: WASD + Pfeile + K/L',()=>{
     const x0=P.x,z0=P.z,yaw0=yaw,pitch0=pitch,mag0=inv.weapons.rifle.mag;
     switchWeapon('rifle');step(12);
@@ -113,6 +125,24 @@ window.addEventListener('load',()=>setTimeout(()=>{
     updateHUD(.033);
     assert(!UI.prompt.textContent.includes('Maus einzufangen'),'Maus-Hinweis darf im Touch-Modus nicht erscheinen');
     return 'touch-ui aktiv';
+  });
+
+  T('Kamera startet bei 2 und Touch ist unabhängig von der Maus',()=>{
+    const mouse=SET.sens,touch=SET.touchSens,original=yaw;
+    const turn=()=>{
+      const before=yaw;
+      fireTouch(MOB.look,'touchstart',9,500,200);
+      fireTouch(MOB.look,'touchmove',9,520,200);
+      fireTouch(MOB.look,'touchend',9,520,200);
+      return before-yaw;
+    };
+    try{
+      assert(mouse===2&&touch===2,'Standardwerte');
+      const d=turn();SET.sens=1;
+      assert(d>0&&Math.abs(turn()-d)<1e-6,'Mausregler beeinflusst Touch');
+      SET.touchSens=1;
+      assert(Math.abs(2*turn()-d)<1e-6,'Touchregler');
+    }finally{SET.sens=mouse;SET.touchSens=touch;yaw=original;}
   });
 
   T('android analog-stick bewegung + auto-sprint',()=>{

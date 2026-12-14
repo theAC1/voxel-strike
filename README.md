@@ -1,9 +1,9 @@
-<h1 align="center"><img src="docs/images/polarlicht.png" width="100%" alt="Voxel Strike · Polarlicht · Beta 0.4.7"></h1>
+<h1 align="center"><img src="docs/images/polarlicht.png" width="100%" alt="Voxel Strike · Polarlicht · Beta 0.4.8"></h1>
 
 <p align="center"><strong>Ein Voxel-Shooter für Android und PC. Allein, zu sechst im Koop oder gegeneinander im WLAN.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/theAC1/voxel-strike/releases/tag/v0.4.7"><strong>Beta 0.4.7</strong></a> ·
+  <a href="https://github.com/theAC1/voxel-strike/releases/tag/v0.4.8"><strong>Beta 0.4.8</strong></a> ·
   <a href="SPIELANLEITUNG.md#steuerung">Steuerung</a> ·
   <a href="SPIELANLEITUNG.md#zusammen-spielen">Eine Partie hosten</a> ·
   <a href="https://github.com/theAC1/voxel-strike/issues">Feedback</a>
@@ -13,9 +13,13 @@
 
 | Download | So startest du |
 | :-- | :-- |
-| **[Android · APK](https://github.com/theAC1/voxel-strike/releases/download/v0.4.7/voxel-strike.apk)** | Installieren und das Handy quer halten. Du kannst direkt auf dem Handy eine Partie für dein WLAN eröffnen. |
-| **[PC · Offline-HTML](https://github.com/theAC1/voxel-strike/releases/download/v0.4.7/voxel-strike.html)** | Herunterladen und im Browser öffnen. Alles steckt in einer Datei. Du brauchst WebGL2. |
-| **[LAN-Server · ZIP](https://github.com/theAC1/voxel-strike/releases/download/v0.4.7/voxel-strike-lan.zip)** | Entpacken und mit [Node.js ab 18](https://nodejs.org/) starten. Unter Windows genügt ein Doppelklick auf `start-multiplayer.bat`. Auf Linux und macOS läuft `node server.js`. |
+| **[Android · APK](https://github.com/theAC1/voxel-strike/releases/download/v0.4.8/voxel-strike.apk)** | Installieren und das Handy quer halten. Du kannst direkt auf dem Handy eine Partie für dein WLAN eröffnen. |
+| **[PC · Offline-HTML](https://github.com/theAC1/voxel-strike/releases/download/v0.4.8/voxel-strike.html)** | Herunterladen und im Browser öffnen. Alles steckt in einer Datei. Du brauchst WebGL2. |
+| **[LAN-Server · ZIP](https://github.com/theAC1/voxel-strike/releases/download/v0.4.8/voxel-strike-lan.zip)** | Entpacken und mit [Node.js ab 18](https://nodejs.org/) starten. Unter Windows genügt ein Doppelklick auf `start-multiplayer.bat`. Auf Linux und macOS läuft `node server.js`. |
+
+**Neu in 0.4.8** · Wechsle beim Sprinten mit dem zweiten Daumen die Ausrüstung. Maus und Touch starten bei 2,00 und lassen sich getrennt einstellen. Die Schrotflinte mit «Sprengsatz» löst pro Salve nur noch eine Explosion aus.
+
+**Spielupdates** · Lade 0.4.8 einmal hier herunter. Danach melden die PC-Datei und die Android-App neue Versionen direkt im Hauptmenü. Unter **Einstellungen → Allgemein → Spielupdates** kannst du selbst prüfen oder die Automatik abschalten. [So funktioniert das Update](SPIELANLEITUNG.md#spielupdates-ab-048)
 
 **Schon gespielt?** Lass die bisherige Android-App installiert und öffne die signierte APK als Update. Beim Wechsel zwischen Geräten oder von der Vorschau kannst du unter **Spielstände** dein Profil und deine Sammlung mitnehmen. [So geht der Umzug](SPIELANLEITUNG.md#losspielen)
 

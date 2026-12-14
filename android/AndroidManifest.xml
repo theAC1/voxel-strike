@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="ch.voxelstrike.app"
-    android:versionCode="408"
-    android:versionName="0.4.7">
+    android:versionCode="409"
+    android:versionName="0.4.8">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
 
@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
 
     <application
@@ -18,6 +19,12 @@
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="true"
         android:theme="@style/AppTheme">
+
+        <provider
+            android:name="ch.voxelstrike.app.UpdateProvider"
+            android:authorities="ch.voxelstrike.app.updates"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <activity
             android:name="ch.voxelstrike.app.MainActivity"

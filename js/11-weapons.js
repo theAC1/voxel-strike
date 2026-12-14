@@ -114,14 +114,16 @@ function fireWeapon(inst,d){
       [dir[0]*sp,dir[1]*sp,dir[2]*sp],{dmg:st.dmg*(d.proj==='rocket'?boomMul():1),r:d.radius,bp:d.bp});
   }else{
     const segs=[];let best=0;
-    for(let i=0;i<d.pellets;i++)best=Math.max(best,hitscan(spreadDir(spread),inst,d,st,segs));
+    // Alle Projektile einer Salve teilen sich einen Sprengsatz am ersten Einschlag.
+    const salvo=d.pellets>1&&inst.affix==='boom'?{exploded:false}:null;
+    for(let i=0;i<d.pellets;i++)best=Math.max(best,hitscan(spreadDir(spread),inst,d,st,segs,salvo));
     if(best>0){G.stats.hits++;showHitmarker(best>1);}
     request('shot',{l:segs});
   }
   if(inst.mag<=0)startReload();
 }
 /* Trefferabfrage für eine Kugel. Rückgabe: 0 = nichts, 1 = Treffer, 2 = Kopftreffer */
-function hitscan(dir,inst,d,st,segs){
+function hitscan(dir,inst,d,st,segs,salvo){
   const ox=eyeX,oy=eyeY,oz=eyeZ;
   const bh=rayVoxel(ox,oy,oz,dir[0],dir[1],dir[2],d.range),wallT=bh?bh.t:d.range;
   const hits=[];
@@ -139,13 +141,13 @@ function hitscan(dir,inst,d,st,segs){
     const fall=t<=d.fall[0]?1:(t>=d.fall[1]?.5:lerp(1,.5,(t-d.fall[0])/(d.fall[1]-d.fall[0])));
     /* Schildträger: Treffer von vorn prallen ab – Kopf treffen oder von der Seite angreifen */
     const blocked=!!D.shield&&!head&&dir[0]*Math.sin(e.yaw)+dir[2]*Math.cos(e.yaw)<-.3;
-    hitEnemy(e,st.dmg*fall*(head?mod('headMul',d.head*(1+.12*perk('crit')),inst):1)*(blocked?.15:1),head,dir,ox+dir[0]*t,hy,oz+dir[2]*t,inst,blocked);
+    hitEnemy(e,st.dmg*fall*(head?mod('headMul',d.head*(1+.12*perk('crit')),inst):1)*(blocked?.15:1),head,dir,ox+dir[0]*t,hy,oz+dir[2]*t,inst,blocked,salvo);
     res=Math.max(res,head?2:1);
   }
   if(hits.length>=maxHits)end=hits[maxHits-1][0];
   const ex=ox+dir[0]*end,ey=oy+dir[1]*end,ez=oz+dir[2]*end;
   res=Math.max(res,mod('hitscanPvp',0,{ox,oy,oz,dir,inst,d,st,wallT:end}));
-  if(end===wallT&&bh)bulletHitBlock(bh,ex,ey,ez,inst);
+  if(end===wallT&&bh)bulletHitBlock(bh,ex,ey,ez,inst,salvo);
   const m=W.zoom>.85&&d.ads&&d.ads.style!=='iron'?[ox+dir[0]*.6-upV[0]*.08,oy+dir[1]*.6-upV[1]*.08,oz+dir[2]*.6-upV[2]*.08]:W.muzzle;
   addTracer(m[0],m[1],m[2],ex,ey,ez,d.pierce?[.6,.9,1]:[1,.9,.5],d.pierce?.06:.03,d.pierce?.25:.07);
   segs.push(r2(m[0]),r2(m[1]),r2(m[2]),r2(ex),r2(ey),r2(ez));
@@ -153,7 +155,12 @@ function hitscan(dir,inst,d,st,segs){
 }
 const BLOOD={walker:[.5,.12,.14],runner:[.6,.1,.1],spitter:[.5,.8,.2],bomber:[1,.5,.1],drone:[.6,.62,.7],brute:[.45,.1,.2],boss:[.7,.15,.5],
   crawler:[.4,.7,.2],shield:[.5,.12,.14],phantom:[.3,.9,.9],shaman:[.4,.8,.3],queen:[.5,.85,.2],warden:[.6,.62,.7]};
-function hitEnemy(e,dmg,head,dir,x,y,z,inst,blocked){
+function impactBonus(inst,x,y,z,salvo){
+  if(inst?.affix!=='boom'||salvo?.exploded)return;
+  if(salvo)salvo.exploded=true;
+  request('boom',{x:r2(x),y:r2(y),z:r2(z),r:1.9,dmg:22,bp:0,k:'plasma'});
+}
+function hitEnemy(e,dmg,head,dir,x,y,z,inst,blocked,salvo){
   dmg=Math.max(1,Math.round(mod('hitDmg',dmg,e,{head,inst,blocked})));
   e.flash=.18;
   const shield=crystalShield(e),shown=mod('enemyDmg',dmg,e,NET.id);
@@ -164,17 +171,17 @@ function hitEnemy(e,dmg,head,dir,x,y,z,inst,blocked){
   dmgNumber(x,y,z,Math.round(shown),head);
   sfx(blocked?'ping':(head?'head':'hit'));
   if(head)G.stats.heads++;
-  if(inst&&inst.affix==='boom')request('boom',{x:r2(x),y:r2(y),z:r2(z),r:1.9,dmg:22,bp:0,k:'plasma'});
+  impactBonus(inst,x,y,z,salvo);
   fire('hit',e,{dmg,head,inst,blocked,x,y,z,dir});
 }
-function bulletHitBlock(bh,x,y,z,inst){
+function bulletHitBlock(bh,x,y,z,inst,salvo){
   const t=getB(bh.x,bh.y,bh.z),bd=BLOCKS[t];
   if(!bd)return;
   burst(x+bh.nx*.03,y+bh.ny*.03,z+bh.nz*.03,bd.col,6,2.6,[bh.nx,bh.ny,bh.nz]);
   if(t===B.METAL||t===B.ORE)burst(x,y,z,[1,.85,.4],3,4,[bh.nx,bh.ny,bh.nz],{em:1});
   if(t===B.GLASS){request('edits',{l:[bIdx(bh.x,bh.y,bh.z),0]});sfxAt('glass',x,y,z);}
   else if(t===B.BARREL)request('barrel',{x:bh.x,y:bh.y,z:bh.z});
-  if(inst.affix==='boom')request('boom',{x:r2(x),y:r2(y),z:r2(z),r:1.9,dmg:22,bp:0,k:'plasma'});
+  impactBonus(inst,x,y,z,salvo);
 }
 
 /* ---------- Spitzhacke: Nahkampf und Abbau ---------- */
@@ -402,7 +409,8 @@ function onBoom(d){
   if(dist>=reach)return;
   const hostile=d.by===0||d.k==='barrel'||(rule('pvp')&&d.by>0&&d.by!==NET.id),mine=d.by===NET.id;
   if(!hostile&&!mine)return;
-  const f=1-clamp(dist/reach,0,1),kb=(hostile?9:17)*f/(dist||1);
+  // Der minimale Aufwärtsanteil von 0.4 darf nahe am Zentrum den Impuls nicht vervielfachen.
+  const f=1-clamp(dist/reach,0,1),kb=(hostile?9:17)*f/Math.max(dist,.4);
   P.vx+=dx*kb;P.vy+=Math.max(dy,.4)*kb+3*f;P.vz+=dz*kb;P.grounded=false;      /* Raketensprung */
   damagePlayer(mod('boomDmgIn',Math.min(70,d.dmg*f*(hostile?1:.3)),d,hostile),d.x,d.z,!hostile);
   if(hostile&&d.st)applyStatus(d.st);

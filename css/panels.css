@@ -149,3 +149,18 @@ body.touch-ui #dailyHud span{display:none}
   .daily-col .daily-stats b{font-size:15px}
   .daily-col .daily-stats>div{padding:4px}
 }
+
+/* Versionszeile und Update-Dialog */
+#mainFoot .update-link{
+  display:inline-flex;align-items:center;gap:7px;color:inherit;font:inherit;letter-spacing:inherit;
+  padding:8px 0;margin:-6px 0;cursor:pointer;border:0;background:none
+}
+#mainFoot .update-link:is(.available,:hover,:focus-visible){color:var(--accent)}
+#mainFoot .update-link svg,#updateGet svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2}
+[data-screen=updates] .pane{width:min(570px,100%)}
+.sheet .card-body>.update-body{flex:0 1 auto;min-height:0;overflow:auto;touch-action:pan-y;padding:5px 4px}
+#updateEdition{font:700 13px/1.4 monospace;color:var(--cyan)}
+#updateStatus{font-size:clamp(19px,3.2vw,26px);line-height:1.15;margin:6px 0}
+#updateHint{font-size:14px;color:var(--secondary);line-height:1.4;margin:8px 0 16px}
+.update-body .field{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);gap:12px}
+.update-body .toggle{flex:none}

@@ -92,9 +92,9 @@ function onLockChange(){
   clearKeys();stopGrapple();
   if(state==='playing')pauseGame();
 }
-function applyLookDelta(mx,my){
+function applyLookDelta(mx,my,sensitivity=SET.sens){
   mx=clamp(mx||0,-280,280);my=clamp(my||0,-280,280);
-  const s=.0022*SET.sens*Math.min(1,Math.tan(fovCur*Math.PI/360)/Math.tan(SET.fov*Math.PI/360));     /* im Visier feinfühliger */
+  const s=.0022*sensitivity*Math.min(1,Math.tan(fovCur*Math.PI/360)/Math.tan(SET.fov*Math.PI/360));     /* im Visier feinfühliger */
   yaw-=mx*s;pitch=clamp(pitch-my*s,-1.55,1.55);
   swayX=clamp(swayX+mx*.00010,-.028,.028);swayY=clamp(swayY+my*.00010,-.028,.028);
 }

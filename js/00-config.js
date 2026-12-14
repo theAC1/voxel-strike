@@ -3,7 +3,7 @@
    VOXEL STRIKE – Konstanten und Datentabellen
    (Blöcke, Waffen, Gegner, Seltenheiten, Beute)
    ============================================================ */
-const VERSION='0.4.7';
+const VERSION='0.4.8';
 const WX=256,WY=64,WZ=256,CH=16,NCX=WX/CH,NCZ=WZ/CH,SEA=13,GRAV=26;
 
 const B={AIR:0,GRASS:1,DIRT:2,STONE:3,LOG:4,LEAF:5,SAND:6,BEDROCK:7,WATER:8,SNOW:9,PLANK:10,BRICK:11,

@@ -29,6 +29,7 @@ node tools/test/gesten.cjs
 node tools/test/lan.cjs
 ```
 
+- `updates.cjs` prüft die gebaute Einzeldatei mit simulierten GitHub-Releases, einem fehlgeschlagenen Abruf und einer manuellen Prüfung bei abgeschalteter Automatik.
 - `gesten.cjs` sendet Touch-Ereignisse an Chromium. Der Lauf beginnt vor dem Drehen, wechselt ins Querformat und prüft unter anderem sieben Menüs auf 568 × 320 Pixeln, gleichzeitige Eingabe mit drei Fingern, den gespiegelten Stick, Leisten und den Unterschied zwischen Tippen und Halten am Reaktor. `SHOTS=1` speichert zusätzlich Bildschirmfotos.
 - Mit gesetztem `PLAYWRIGHT_CORE` verbindet `lan.cjs` je zwei getrennte Spielinstanzen für Expedition, Hardcore und Arena. Der Test unterbricht die Verbindung und überprüft Ausrüstung, Weltänderungen, Spielstand, Team und Rundenwechsel.
 
@@ -38,6 +39,7 @@ node tools/test/lan.cjs
 python3 tools/build-web.py
 python3 tools/test/pakete.py
 WEB_FILE=dist/voxel-strike.html node tools/test/gesten.cjs
+node tools/test/updates.cjs
 ```
 
 Mit `WEB_FILE` bleiben Netzwerkzugriffe während des Tests gesperrt. Zusätzlich prüft der Lauf den Export eines Spielstands samt Kartenmarkierung. Der Paketvergleich prüft, ob die HTML-Datei aktuell ist und ob alle erwarteten Dateien im LAN-Archiv mit dem Checkout übereinstimmen.
