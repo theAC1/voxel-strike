@@ -1,4 +1,8 @@
 tools/test/.out/
 android/build/
 android/.preview/
+*.keystore
+*.jks
+*.p12
+*.pfx
 dist/

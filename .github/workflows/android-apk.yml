@@ -1,5 +1,8 @@
 name: Android APK
 
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
   push:
@@ -21,6 +24,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: JDK 17 einrichten
         uses: actions/setup-java@v4
@@ -34,12 +39,19 @@ jobs:
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > /tmp/vs-release.p12
-            export KEYSTORE=/tmp/vs-release.p12
-          fi
+          set -euo pipefail
+          : "${KS_B64:?ANDROID_KEYSTORE_B64 fehlt}"
+          : "${KEYSTORE_PASS:?ANDROID_KEYSTORE_PASS fehlt}"
+          : "${KEY_ALIAS:?ANDROID_KEY_ALIAS fehlt}"
+          umask 077
+          KEYSTORE="$(mktemp "$RUNNER_TEMP/voxel-strike.XXXXXXXX")"
+          trap 'rm -f -- "$KEYSTORE"' EXIT
+          printf '%s' "$KS_B64" | base64 --decode > "$KEYSTORE"
+          unset KS_B64
+          export KEYSTORE
+          # Öffentlicher Zertifikatsfingerabdruck der Beta 0.4.7.
+          export EXPECTED_CERT_SHA256=8cf75c1cc5afd5abe873e12fecb925ed1d8d86b6829d82f137ca99b9617efecc
           bash android/build-apk.sh dist/voxel-strike.apk
-          rm -f /tmp/vs-release.p12
 
       - name: APK als Artefakt hochladen
         uses: actions/upload-artifact@v4

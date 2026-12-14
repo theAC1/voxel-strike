@@ -44,6 +44,8 @@ Mit `WEB_FILE` bleiben Netzwerkzugriffe während des Tests gesperrt. Zusätzlich
 
 Nach `PREVIEW=1 bash android/build-apk.sh` prüft `python3 tools/test/pakete.py --android` zusätzlich die Spieldateien in der Vorschau-APK. Mit `--apk dist/voxel-strike.apk` vergleicht das Skript die Spieldateien einer signierten APK mit dem Checkout. Das Build-Skript selbst prüft die Signatur. Voraussetzungen stehen in der [Bauanleitung](../../SPIELANLEITUNG.md#pakete-erstellen).
 
+Mit derselben Android-Umgebung und OpenSSL prüft `bash tools/test/signatur.sh` in einer temporären Kopie, ob fehlende Zugangsdaten und ein falsches Zertifikat die Ausgabe verhindern. Der Test baut die Vorschau zweimal und vergleicht die Signaturen. Er verwendet ausschliesslich temporäre Testschlüssel.
+
 ## Gerätetest vor einer Veröffentlichung
 
 1. Installiere die Vorschau auf einem Testgerät. Aktualisiere sie später mit demselben Vorschau-Schlüssel und prüfe, ob der vorhandene Spielstand unter **Fortsetzen** geöffnet wird.
